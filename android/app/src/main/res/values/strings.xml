@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Görme Asistanı</string>
+    <string name="camera_permission_needed">Engelleri algılayabilmem için kamera izni gerekiyor.</string>
+    <string name="grant_camera_permission">Kamera iznini ver</string>
+    <string name="tts_test_button">Ses testi: Merhaba de</string>
+    <string name="tts_hello">Merhaba. Görme asistanı hazır.</string>
+    <string name="tts_initializing">Ses motoru hazırlanıyor…</string>
+    <string name="tts_ready">Ses motoru hazır</string>
+    <string name="arcore_checking">ARCore derinlik desteği kontrol ediliyor…</string>
+    <string name="arcore_supported">ARCore derinlik: destekleniyor</string>
+    <string name="arcore_unsupported">ARCore derinlik: yok (%1$s)</string>
+    <string name="camera_preview_description">Arka kamera önizlemesi</string>
+</resources>
