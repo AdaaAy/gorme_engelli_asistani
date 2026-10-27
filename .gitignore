@@ -1,0 +1,64 @@
+# ===== Gizli dosyalar (ASLA commit'leme) =====
+local.properties
+secrets.properties
+*.env
+.env*
+!.env.example
+google-services.json
+*.jks
+*.keystore
+keystore.properties
+
+# ===== Android / Gradle =====
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+.kotlin/
+
+# ===== IDE =====
+.idea/
+*.iml
+.vscode/
+.fleet/
+.DS_Store
+Thumbs.db
+
+# ===== Model ağırlıkları ve büyük veri =====
+# Modeller benchmark sonrası LFS veya release asset olarak dağıtılacak (bkz. README).
+*.pt
+*.pth
+*.onnx
+*.tflite
+*.litertlm
+*.ckpt
+*.safetensors
+*.bin
+*.h5
+*.engine
+ml/weights/
+ml/runs/
+ml/datasets/
+benchmark/data/
+benchmark/results/raw/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+wandb/
+
+# ===== Loglar =====
+*.log
+*.jsonl

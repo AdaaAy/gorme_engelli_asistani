@@ -1,0 +1,16 @@
+# Satır sonlarını normalize et (Windows/macOS/Linux ortak çalışma)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+
+*.jar binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.ogg binary
+
+# Git LFS notu: Model ağırlıkları şu an .gitignore'da. Uygulamaya model gömmeye
+# karar verildiğinde (benchmark sonrası) `git lfs install` çalıştırıp şu satırları açın:
+# *.tflite filter=lfs diff=lfs merge=lfs -text
+# *.onnx   filter=lfs diff=lfs merge=lfs -text
