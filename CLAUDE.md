@@ -1,8 +1,12 @@
 # CLAUDE.md
 
-Görme engelli kullanıcılar için Android çevre asistanı (bitirme projesi, 2 kişi).
-Yaya navigasyonu + yürürken engel uyarısı + ESHOT otobüs modu (hat numarası OCR, durak
-takibi, sesli iniş teyidi). Otobüs içi asistan ve GPS'siz bina içi navigasyon **kapsam dışı**.
+Görme engelli kullanıcılar için Android **toplu taşıma asistanı** (bitirme projesi + TÜBİTAK
+2209-A, 2 kişi). Kapsam yalnızca toplu taşıma yolculuğudur (ADR 0004): durağa yürüme (durağa
+yaya yönlendirmesi + yürürken engel uyarısı), doğru hattı bulma (ESHOT hat numarası OCR),
+doğru durakta inme (durak takibi, sesli iniş teyidi). Otobüs içi yönlendirme (kapı/giriş, boş
+koltuk, kart okutucu ve dur butonu, inme kapısı; ADR 0003) bitirme projesinde kapsamda,
+2209-A başvurusunda ileri çalışmadır. Genel amaçlı yaya navigasyonu ve GPS'siz bina içi
+navigasyon **kapsam dışı**.
 
 ## Repo yapısı
 
@@ -17,7 +21,8 @@ takibi, sesli iniş teyidi). Otobüs içi asistan ve GPS'siz bina içi navigasyo
 
 ```bash
 ./gradlew assembleDebug          # debug APK
-./gradlew installDebug           # bağlı cihaza kur
+./gradlew installBitirmeDebug    # bağlı cihaza kur (sunum sürümü, toplu taşıma kapalı)
+./gradlew installTubitakDebug    # toplu taşıma açık sürüm (applicationId sonu .tubitak)
 ./gradlew test                   # tüm JVM unit testleri
 ./gradlew :core:test             # yalnızca core (en hızlı geri bildirim)
 ./gradlew connectedAndroidTest   # cihaz/emülatör testleri
@@ -89,4 +94,4 @@ Kesin kurallar:
 
 - Android (UI, ses, navigasyon, ESHOT): Ada
 - Model araştırma, export, benchmark (`ml/`): ekip arkadaşı
-- Test cihazı: Samsung Galaxy Tab A9+. İkinci cihaz henüz belli değil.
+- Test cihazları: Samsung Galaxy Tab A9+ (tablet) ve bir Android telefon (model henüz belli değil).

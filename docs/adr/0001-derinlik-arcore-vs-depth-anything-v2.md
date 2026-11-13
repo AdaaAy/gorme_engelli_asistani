@@ -11,8 +11,8 @@ seviyesini (uyar / dur) doğrudan belirliyor ve güvenlik açısından kritik.
 
 Kısıtlar:
 
-1. **Cihaz farkı.** Ekipte iki test cihazı var. Biri Samsung Galaxy Tab A9+, diğeri henüz
-   belli değil. ARCore Depth API yalnızca Google'ın desteklenen cihazlar listesindeki
+1. **Cihaz farkı.** Ekipte iki test cihazı var: Samsung Galaxy Tab A9+ (tablet) ve bir Android
+   telefon (model henüz belirlenmedi). ARCore Depth API yalnızca Google'ın desteklenen cihazlar listesindeki
    modellerde çalışıyor. Ekibin beklentisi, desteğin yalnızca bir cihazda olacağı yönünde.
    **Tab A9+'ın Depth desteği henüz doğrulanmadı.** İskelet uygulama bunu açılışta
    ekranda gösteriyor (`ArCoreDepthProvider.availability()`).
@@ -81,5 +81,5 @@ Kısıtlar:
 ## Açık sorular
 
 - Tab A9+ ARCore Depth destekliyor mu? (Uygulamanın açılış ekranından doğrulanacak.)
-- İkinci cihazın modeli ve ARCore desteği ne?
+- İkinci cihaz bir Android telefon. Modeli ve ARCore Depth desteği ne?
 - Metrik ince ayarlı DAv2 varyantı, göreli model ile kalibrasyon yaklaşımından daha mı iyi?

@@ -4,6 +4,8 @@ import android.content.Context
 import com.gormeasistani.audio.AndroidTtsSpeaker
 import com.gormeasistani.audio.SpeechOutput
 import com.gormeasistani.perception.arcore.ArCoreDepthProvider
+import com.gormeasistani.core.time.MonotonicClock
+import com.gormeasistani.core.time.SystemMonotonicClock
 import com.gormeasistani.perception.depth.DepthProvider
 
 /**
@@ -16,6 +18,16 @@ import com.gormeasistani.perception.depth.DepthProvider
  */
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
+
+    /**
+     * Toplu taşıma (ESHOT) modu bu sürümde açık mı? Flavor ile belirlenir (`bitirme` kapalı,
+     * `tubitak` açık). Kapalıyken transit nesneleri hiç oluşturulmamalı ve UI girişi
+     * gösterilmemeli. Engel uyarısı yolu bu bayraktan etkilenmez.
+     */
+    val transitEnabled: Boolean = BuildConfig.TRANSIT_ENABLED
+
+    /** Gecikme ölçümü ve kare zaman damgaları için tek ortak saat. */
+    val clock: MonotonicClock = SystemMonotonicClock
 
     val speech: SpeechOutput by lazy { AndroidTtsSpeaker(appContext) }
 

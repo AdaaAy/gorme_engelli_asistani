@@ -1,0 +1,129 @@
+package com.gormeasistani.audio.guidance
+
+import com.gormeasistani.audio.AlertCue
+import com.gormeasistani.audio.SpeechPriority
+import com.gormeasistani.core.metrics.InMemoryLatencyRecorder
+import com.gormeasistani.core.metrics.PipelineStage
+import com.gormeasistani.core.model.Direction
+import com.gormeasistani.core.model.Meters
+import com.gormeasistani.core.safety.Guidance
+import com.gormeasistani.core.safety.Guidance.StopAndScan.Reason
+import com.gormeasistani.core.safety.Risk
+import com.gormeasistani.core.time.MonotonicClock
+import kotlin.time.Duration.Companion.seconds
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GuidanceAnnouncerTest {
+    private var nowNs = 0L
+    private val clock = MonotonicClock { nowNs }
+    private val log = EventLog()
+    private val cues = FakeCuePlayer(log)
+    private val speech = FakeSpeech(log)
+    private val latency = InMemoryLatencyRecorder()
+
+    private val announcer = GuidanceAnnouncer(
+        cues = cues,
+        speech = speech,
+        messages = { guidance -> if (guidance is Guidance.Clear) null else "mesaj" },
+        gate = AnnouncementGate(clock, repeatInterval = 3.seconds),
+        clock = clock,
+        latency = latency,
+    )
+
+    private fun warn(level: Risk, direction: Direction = Direction.AHEAD, frameTs: Long = 0) =
+        Guidance.Warn(frameTs, level, direction, Meters(1.0))
+
+    @Test
+    fun cueIsPlayedBeforeSpeech() {
+        announcer.announce(warn(Risk.MEDIUM))
+
+        assertEquals(listOf("cue:OBSTACLE_AHEAD", "speak:NORMAL"), log.events)
+    }
+
+    @Test
+    fun criticalWarn_playsStopCue_andFlushesSpeech() {
+        announcer.announce(warn(Risk.CRITICAL))
+
+        assertEquals(listOf(AlertCue.STOP), cues.played)
+        assertEquals(SpeechPriority.CRITICAL, speech.spoken.single().second)
+    }
+
+    @Test
+    fun highWarn_flushesSpeech_butUsesDirectionCue() {
+        announcer.announce(warn(Risk.HIGH, Direction.SLIGHT_LEFT))
+
+        assertEquals(listOf(AlertCue.OBSTACLE_LEFT), cues.played)
+        assertEquals(SpeechPriority.CRITICAL, speech.spoken.single().second)
+    }
+
+    @Test
+    fun lowRiskWarn_queuesSpeechWithoutInterrupting() {
+        announcer.announce(warn(Risk.LOW, Direction.RIGHT))
+
+        assertEquals(listOf(AlertCue.OBSTACLE_RIGHT), cues.played)
+        assertEquals(SpeechPriority.NORMAL, speech.spoken.single().second)
+    }
+
+    @Test
+    fun stopAndScan_playsCue_andFlushesSpeech() {
+        announcer.announce(Guidance.StopAndScan(0, Reason.LOW_CONFIDENCE))
+
+        assertEquals(listOf(AlertCue.STOP_AND_SCAN), cues.played)
+        assertEquals(SpeechPriority.CRITICAL, speech.spoken.single().second)
+    }
+
+    @Test
+    fun cueUnavailable_fallsBackToSpeechOnly() {
+        cues.canPlay = false
+
+        announcer.announce(warn(Risk.CRITICAL))
+
+        assertTrue(cues.played.isEmpty())
+        assertEquals(1, speech.spoken.size)
+    }
+
+    @Test
+    fun clear_saysNothing() {
+        announcer.announce(Guidance.Clear(0))
+
+        assertTrue(log.events.isEmpty())
+    }
+
+    @Test
+    fun repeatedIdenticalGuidance_isAnnouncedOnce() {
+        repeat(10) { announcer.announce(warn(Risk.MEDIUM)) }
+
+        assertEquals(1, speech.spoken.size)
+        assertEquals(1, cues.played.size)
+    }
+
+    @Test
+    fun audioStarted_isRecordedOnce_againstSourceFrame() {
+        latency.record(frameTimestampNs = 7, stage = PipelineStage.FRAME_CAPTURED, timeNs = 0)
+        nowNs = 30_000_000
+
+        announcer.announce(warn(Risk.MEDIUM, frameTs = 7))
+
+        // Hem ses sinyali hem TTS çağrıldı ama süre ilk sesten (30 ms) ölçülür.
+        assertEquals(
+            listOf(30.0),
+            latency.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED),
+        )
+    }
+
+    @Test
+    fun audioStarted_isRecordedOnSpeechFallbackToo() {
+        cues.canPlay = false
+        latency.record(frameTimestampNs = 7, stage = PipelineStage.FRAME_CAPTURED, timeNs = 0)
+        nowNs = 80_000_000
+
+        announcer.announce(warn(Risk.MEDIUM, frameTs = 7))
+
+        assertEquals(
+            listOf(80.0),
+            latency.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED),
+        )
+    }
+}

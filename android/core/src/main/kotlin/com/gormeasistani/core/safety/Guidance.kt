@@ -30,7 +30,15 @@ sealed interface Guidance {
         override val sourceFrameTimestampNs: Long,
         val reason: Reason,
     ) : Guidance {
-        enum class Reason { LOW_CONFIDENCE, CAMERA_UNAVAILABLE, PIPELINE_STALLED, POOR_VISIBILITY }
+        enum class Reason {
+            LOW_CONFIDENCE,
+            CAMERA_UNAVAILABLE,
+            PIPELINE_STALLED,
+            POOR_VISIBILITY,
+
+            /** Engel görüldü ama güvenilir mesafe yok; yön/risk seviyesi verilemez. */
+            DEPTH_UNAVAILABLE,
+        }
     }
 
     data class Clear(override val sourceFrameTimestampNs: Long) : Guidance

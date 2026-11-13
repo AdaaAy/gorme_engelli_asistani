@@ -16,6 +16,22 @@ android {
         versionName = "0.1.0"
     }
 
+    // İki sürüm tek koddan çıkar. `bitirme`: sunum sürümü, toplu taşıma kapalı.
+    // `tubitak`: toplu taşıma açık; yan yana kurulabilsin diye farklı applicationId alır.
+    flavorDimensions += "kapsam"
+    productFlavors {
+        create("bitirme") {
+            dimension = "kapsam"
+            buildConfigField("boolean", "TRANSIT_ENABLED", "false")
+        }
+        create("tubitak") {
+            dimension = "kapsam"
+            applicationIdSuffix = ".tubitak"
+            versionNameSuffix = "-tubitak"
+            buildConfigField("boolean", "TRANSIT_ENABLED", "true")
+        }
+    }
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = false
@@ -33,6 +49,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

@@ -1,0 +1,26 @@
+package com.gormeasistani.core.metrics
+
+/**
+ * Hattın aşamalarından geçen karelerin zaman damgalarını toplar. Zamanı çağıran verir
+ * (kayıtçı saat bilmez), böylece `FRAME_CAPTURED` gibi geçmiş bir an da doğru yazılır
+ * ve testlerde sahte saat gerekmez.
+ */
+interface LatencyRecorder {
+    /**
+     * @param frameTimestampNs Karenin kimliği (`Frame.timestampNs`).
+     * @param timeNs Aşamanın gerçekleştiği monoton zaman.
+     */
+    fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long)
+}
+
+/** Ölçüm istenmediğinde kullanılır; hiçbir şey yapmaz. */
+object NoOpLatencyRecorder : LatencyRecorder {
+    override fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long) = Unit
+}
+
+/** Birden fazla kayıtçıya aynı olayı iletir (örn. canlı istatistik + JSONL dosyası). */
+class CompositeLatencyRecorder(private val recorders: List<LatencyRecorder>) : LatencyRecorder {
+    override fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long) {
+        recorders.forEach { it.record(frameTimestampNs, stage, timeNs) }
+    }
+}

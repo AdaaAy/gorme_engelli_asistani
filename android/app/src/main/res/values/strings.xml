@@ -11,4 +11,16 @@
     <string name="arcore_supported">ARCore derinlik: destekleniyor</string>
     <string name="arcore_unsupported">ARCore derinlik: yok (%1$s)</string>
     <string name="camera_preview_description">Arka kamera önizlemesi</string>
+
+    <!-- ARCore derinlik testi (kalibrasyon/ölçüm aracı) -->
+    <string name="depth_probe_open_button">ARCore derinlik testi</string>
+    <string name="depth_probe_back_button">Geri dön</string>
+    <string name="depth_probe_view_description">ARCore kamera görüntüsü. Ekranın ortasındaki noktanın mesafesi ölçülür.</string>
+    <string name="depth_probe_starting">ARCore başlatılıyor. Tableti yavaşça sağa sola hareket ettirin.</string>
+    <string name="depth_probe_distance">Merkez mesafe: %1$.2f m</string>
+    <string name="depth_probe_unmeasurable">Merkez mesafe: ölçülemedi. Tableti yavaşça hareket ettirin.</string>
+    <string name="depth_probe_valid_ratio">Geçerli piksel: %%%1$d</string>
+    <string name="depth_probe_error_camera">Kamera başka bir işlem tarafından kullanılıyor. Geri dönüp tekrar deneyin.</string>
+    <string name="depth_probe_error_depth">Bu cihazda ARCore derinlik desteklenmiyor.</string>
+    <string name="depth_probe_error_session">ARCore başlatılamadı.</string>
 </resources>

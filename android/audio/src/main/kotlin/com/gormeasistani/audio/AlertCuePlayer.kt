@@ -16,7 +16,7 @@ interface AlertCuePlayer {
 
 /**
  * SoundPool sesleri belleğe önceden çözer, bu yüzden çalma neredeyse anlıktır.
- * Ses dosyaları (`res/raw/*.ogg`) henüz eklenmedi; `app` modülü eşlemeyi (cue -> R.raw.x) verir.
+ * Ses dosyaları (`res/raw` altındaki .ogg dosyaları) henüz eklenmedi; `app` modülü eşlemeyi (cue -> R.raw.x) verir.
  */
 class SoundPoolCuePlayer(
     context: Context,

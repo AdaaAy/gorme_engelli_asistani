@@ -40,6 +40,9 @@ class ArCoreDepthProvider(context: Context) : DepthProvider {
             } finally {
                 session.close()
             }
+        } catch (e: SecurityException) {
+            // Oturum açmak kamera izni ister; bu cihaz desteği hakkında bir bilgi değildir.
+            Availability.Unsupported("Kamera izni verilmemiş, destek bilinmiyor")
         } catch (e: Exception) {
             Availability.Unsupported("ARCore oturumu açılamadı: ${e.javaClass.simpleName}")
         }

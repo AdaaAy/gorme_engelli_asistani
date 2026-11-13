@@ -22,4 +22,6 @@ dependencies {
     implementation(project(":perception"))
     implementation(libs.arcore)
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(libs.junit)
 }

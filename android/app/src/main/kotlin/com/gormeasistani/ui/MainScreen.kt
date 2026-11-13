@@ -65,9 +65,21 @@ fun MainScreen(container: AppContainer) {
     val speechState by container.speech.state.collectAsStateWithLifecycle()
 
     // ARCore yalnızca bilgi amaçlı sorgulanır; desteklenmese de uygulama normal çalışır.
+    // ARCore oturumu açmak kamera izni ister: izin verilmeden sorarsak SecurityException alırız.
+    // Bu yüzden izin gelene kadar bekler (satırda "kontrol ediliyor" görünür), izin gelince sorar.
     var arCoreAvailability by remember { mutableStateOf<Availability?>(null) }
-    LaunchedEffect(Unit) {
-        arCoreAvailability = container.arCoreDepth.availability()
+    LaunchedEffect(hasCameraPermission) {
+        if (hasCameraPermission) {
+            arCoreAvailability = container.arCoreDepth.availability()
+        }
+    }
+
+    // ARCore ve CameraX aynı kamerayı paylaşamaz: test ekranı açıkken önizleme ekrandan kalkar
+    // (CameraSession kamerayı bırakır), geri dönünce yeniden bağlanır.
+    var showDepthProbe by remember { mutableStateOf(false) }
+    if (showDepthProbe) {
+        DepthProbeScreen(onBack = { showDepthProbe = false })
+        return
     }
 
     Scaffold { innerPadding ->
@@ -83,7 +95,7 @@ fun MainScreen(container: AppContainer) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (hasCameraPermission) {
-                    CameraPreview(Modifier.fillMaxSize())
+                    CameraPreview(container, Modifier.fillMaxSize())
                 } else {
                     PermissionPrompt(
                         onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
@@ -126,16 +138,31 @@ fun MainScreen(container: AppContainer) {
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
+
+                // Test yalnızca ARCore derinliği destekleyen cihazda gösterilir.
+                if (arCoreAvailability == Availability.Supported) {
+                    Button(
+                        onClick = { showDepthProbe = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 72.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.depth_probe_open_button),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CameraPreview(modifier: Modifier = Modifier) {
+private fun CameraPreview(container: AppContainer, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val cameraSession = remember { CameraSession() }
+    val cameraSession = remember { CameraSession(container.clock) }
     val surfaceRequest by cameraSession.surfaceRequest.collectAsStateWithLifecycle()
 
     // Ekrandan çıkınca bu coroutine iptal olur ve CameraSession kamerayı bırakır.
