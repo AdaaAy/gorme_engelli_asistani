@@ -57,3 +57,23 @@ Lint çalıştırır; paket imzasını, üç modelin özetlerini ve hizalamayı 
 Ağırlıklar/APK Git'e eklenmez. Kurulum: `Telefona Kur.cmd`.
 
 Kaynak: https://docs.ultralytics.com/models/yoloe/ (sabit istemlerle ONNX aktarımı).
+
+## 13 Kasım 2026 — İlk gerçek cihaz doğrulaması
+
+POCO X6 Pro (2311DRK48G) üzerinde 0.4.0 ve instrumentation paketi kuruldu.
+İlk test girişiminde USB bağlantısı kesildi; bağlantı yenilendikten sonraki
+`modelsRunOnAndroidAndMatchReference` testi `OK (1 test)` ile tamamlandı (20,229 sn).
+Üç modelin sayısal kontrolleri ve Android Bitmap ön işleme denemeleri geçti.
+
+Kamera kapalı, CPU, model başına iki iş parçacığı; 3 ısınma + 30 ölçüm:
+
+| Model | Ortalama çıkarım | P95 çıkarım |
+|---|---:|---:|
+| YOLO26n | 36,28 ms | 41,15 ms |
+| YOLOE-26n / 97 istem | 44,78 ms | 48,55 ms |
+| Depth Anything V2 Metric Outdoor | 481,45 ms | 493,06 ms |
+
+Kaynak yerel rapor: `reports/android-device-0.4.0.json`. Bu süreler kamera, ön/son
+işleme ve ekrana çizim sürelerini içermez. Bitmap testi birer örnekte çalışmıştır;
+canlı FPS veya saha doğruluğu sonucu değildir. Kamera hizası, model geçişi, gerçek
+engel başarısı, mesafe hatası ve uzun süreli ısınma henüz doğrulanmadı.
