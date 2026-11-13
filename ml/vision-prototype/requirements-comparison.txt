@@ -1,0 +1,10 @@
+# Comparison uses an overlay venv; the original desktop/mobile environment stays pinned.
+rfdetr==1.11.2
+transformers==5.22.0
+timm==1.0.27
+faster-coco-eval==1.7.2
+tensorboard==2.20.0
+calflops==0.3.2
+ftfy==6.3.1
+gdown==5.2.1
+openai-clip==1.0.1

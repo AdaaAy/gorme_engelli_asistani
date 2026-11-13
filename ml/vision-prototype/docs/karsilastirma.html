@@ -1,0 +1,184 @@
+<!doctype html><html lang=tr><meta charset=utf-8><title>Model karşılaştırma rehberi</title><style>body{font:17px/1.65 system-ui;max-width:1000px;margin:40px auto;padding:0 24px;color:#172b42;background:#f6f8fb}table{border-collapse:collapse;width:100%;background:white}td,th{border:1px solid #d4dce6;padding:12px;text-align:left}h1,h2{line-height:1.25}h2{margin-top:40px}code{background:#e4ebf5}a{color:#175dbc}</style><main><h1>Model karşılaştırma: nasıl kullanacağım?</h1>
+<p>Masaüstündeki <strong>Model Karşılaştırma</strong> kısayoluna çift tıkla. VS Code açman gerekmiyor.
+Proje klasöründeki <strong>Karsilastirma Ac.vbs</strong> de aynı pencereyi açar.
+Mevcut Görme Asistanı penceresinde sağ üstte <strong>Modelleri karşılaştır…</strong> düğmesi bulunur.</p>
+<h2>1. Dosyaları ekle, karşılaştırmayı başlat</h2>
+<ol>
+<li><strong>Dosya ekle…</strong> ile birden fazla fotoğraf veya video seç. <strong>Klasör ekle…</strong> alt klasörleri de tarar.</li>
+<li>İlk denemede işaretli dört nesne modeli kalsın. Yol/kaldırım için PIDNet ve SegFormer'ı, mesafe için Depth Anything'i ayrıca işaretleyebilirsin.</li>
+<li><strong>Karşılaştırmayı başlat</strong> düğmesine bas. İlk açılışta modellerin yüklenmesini bekle; ilerleme altta görünür.</li>
+<li>Sonuç ekranında soldan bir görüntü seç. <strong>Sonuç A</strong> ve <strong>Sonuç B</strong> listelerinden karşılaştıracağın iki modeli seç.</li>
+<li><strong>A için not ekle</strong> ile A'daki modelin kaçırdığı nesneleri ve yanlış tespitlerini yaz. Bu kayıt o görüntüye ve o modele bağlanır.</li>
+<li><strong>Raporu aç</strong> ile sonuçların tamamını tarayıcıda incele. Bu rapor yerel bir dosyadır; internete görüntü göndermez.</li>
+</ol>
+<p><strong>Örnek fotoğraf ekle</strong> düğmesiyle kendi fotoğrafların gelmeden deneyebilirsin.
+Her çalıştırma ayrı klasöre kaydolur. Sonradan <strong>Önceki sonucu aç…</strong> ile bu klasörü seçebilirsin.
+Bir model hata verirse diğerleri çalışmaya devam eder. Hatalı satıra çift tıklayınca hata açıklaması görünür.
+<strong>Durdur</strong> veya pencereyi kapatma, devam eden işi durdurur; tamamlanmış sonuçlar korunur.</p>
+<h2>2. Hangi model neyi karşılaştırıyor?</h2>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Bakacağımız konu</th>
+<th>Sınırı</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>YOLO26n</td>
+<td>Şu anki nesne modelimiz; başlangıç referansı</td>
+<td>80 COCO sınıfı</td>
+</tr>
+<tr>
+<td>YOLOE-26n</td>
+<td>Daha geniş nesne/engel isimleriyle tespit</td>
+<td>Yazılan bir ismi gerçekten tanıdığını test etmeliyiz</td>
+</tr>
+<tr>
+<td>DEIMv2-N</td>
+<td>YOLO dışındaki küçük nesne modeli</td>
+<td>80 COCO sınıfı</td>
+</tr>
+<tr>
+<td>RF-DETR Nano</td>
+<td>Transformer tabanlı nesne modeli</td>
+<td>80 COCO sınıfı; “Nano” adı modellerin aynı büyüklükte olduğu anlamına gelmez</td>
+</tr>
+<tr>
+<td>PIDNet-S</td>
+<td>Yol, kaldırım, direk, araç gibi alanların boyanması</td>
+<td>Cityscapes 19 sınıfı; merdiven ve çukur sınıfı yok</td>
+</tr>
+<tr>
+<td>SegFormer-B0</td>
+<td>Aynı alanları farklı bir mimariyle boyama</td>
+<td>Cityscapes 19 sınıfı; merdiven ve çukur sınıfı yok</td>
+</tr>
+<tr>
+<td>Depth Anything V2 Metric Outdoor Small</td>
+<td>Mevcut dış ortam mesafe tahmininin kontrolü</td>
+<td>Tek kameradan tahmin; gerçek metreyle karşılaştırılmalı</td>
+</tr>
+</tbody>
+</table>
+<p>YOLOE için COCO sınıflarına ek olarak <strong>direk, yol babası, çöp kutusu, bariyer, trafik konisi,
+elektrikli scooter, merdiven, kaldırım kenarı, çukur, açık rögar, ağaç, ağaç dalı, tente, kapı,
+otobüs durağı, yaya geçidi, hissedilebilir zemin</strong> istemleri tanımlı. İngilizce model istemleri
+<code>scripts/comparison_catalog.py</code> içindeki <code>EXTRA_PROMPTS</code> alanındadır. İstem listesini değiştirmek
+yeni eğitim değildir; sonuçları iyileştirebilir veya kötüleştirebilir. Kullanılan liste rapora kaydedilir.</p>
+<p>Bu paket ilk eleme içindir. Nesne kutularını, zemin haritasını ve mesafeyi tek bir başarı puanında
+karıştırmıyoruz. Mesafe tarafında şu an <strong>bir</strong> model var; alternatif derinlik modeli karşılaştırması henüz eklenmedi.
+Görsel dil modeliyle serbest sahne anlatımı, OCR ve telefona yeni model aktarımı bu paketin parçası değil.</p>
+<h2>3. Sonuçları nasıl okuyacağım?</h2>
+<ul>
+<li><strong>Kutular:</strong> Nesnenin adı ve modelin güven puanı görünür. Çok kutu olması daha iyi olduğu anlamına gelmez.</li>
+<li><strong>Zemin:</strong> Renkli alana tıklayınca modelin orayı hangi sınıf olarak gördüğünü okuyabilirsin. Alan yüzdesi doğruluk yüzdesi değildir.</li>
+<li><strong>Mesafe:</strong> Derinlik görüntüsünde nesnenin bulunduğu noktaya tıkla. O piksel için tahmini metre görünür. Bu ekranda nesne kutusu ile otomatik eşleştirme yapılmaz.</li>
+<li><strong>ms:</strong> Analiz süresi; düşük olması daha hızlıdır. 100 ms = 0,1 saniye. Seçilen karenin süresi resmin altında, tüm deneyin ortalaması tabloda görünür.</li>
+<li><strong>p95:</strong> Ölçümlerin %95'inin altında kaldığı süre. Az sayıda karede yaklaşık bir özet verir.</li>
+</ul>
+<p><strong>Bu bilgisayarın RTX GPU süresini telefon FPS'i olarak kullanmayacağız.</strong> Buradaki kısa listeyi
+seçtikten sonra dönüştürülebilen modelleri telefonda ayrıca ölçeceğiz. Bu testte model açılışı,
+dosya okuma, çizim ve kayıt süre ortalamasına dahil değildir; dolayısıyla 1000/ms değeri uygulamanın
+uçtan uca kamera FPS'i değildir. Hız ölçerken diğer ağır GPU işlerini kapat; bilgisayarı prize tak.</p>
+<p>Varsayılan güven eşiği 0,25. Aynı eşik modeller arasında aynı güvenilirlik anlamına gelmez.
+İlk sonuçta kaçırma fazlaysa ikinci deneyde 0,15 eşiğini de inceleyebiliriz. Eşik ve kullanılan
+modeller her raporda saklanır. Hiç nesne olmayan görüntüleri de incelemek yanlış alarmları görmeyi sağlar.</p>
+<h2>4. Yarın ne çekeyim?</h2>
+<p>İlk tur için <strong>20–30 farklı fotoğraf ve 3–5 adet 5–10 saniyelik kısa video</strong> yeterli.</p>
+<table>
+<thead>
+<tr>
+<th>Sahne</th>
+<th>Örnekler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Yürüme yolu</td>
+<td>Açık kaldırım, dar kaldırım, kaldırıma park etmiş araç/scooter</td>
+</tr>
+<tr>
+<td>Küçük engeller</td>
+<td>Direk, yol babası, çöp kutusu, koni, bariyer</td>
+</tr>
+<tr>
+<td>Seviye değişimi</td>
+<td>Merdiven, kaldırım kenarı, rampa, görülebilen çukur</td>
+</tr>
+<tr>
+<td>İnsan ve trafik</td>
+<td>İnsan, bisiklet, araba, motosiklet, otobüs</td>
+</tr>
+<tr>
+<td>Baş hizasındaki engeller</td>
+<td>Dal, tabela, tente</td>
+</tr>
+<tr>
+<td>Zor görüntü</td>
+<td>Gölge, ters ışık, uzaktaki küçük nesne, kısmen kapanmış nesne</td>
+</tr>
+<tr>
+<td>Kontrol görüntüsü</td>
+<td>Boş ve engelsiz görünen birkaç yol/kaldırım</td>
+</tr>
+</tbody>
+</table>
+<p>Aynı nesnenin yakın/orta/uzak görüntülerini al; yalnız kolay ve merkezdeki nesneleri çekme.
+Telefonu gerçek kullanımda tutmayı düşündüğün yükseklik ve açıya yakın tut. Videoda yavaşça yön değiştir;
+kamerayı çok hızlı sallamak ayrı bir bulanıklık testi olur. Tehlikeli bir noktaya yaklaşmadan görüntü al.</p>
+<p><strong>Mesafe için 5–10 fotoğrafta</strong>, mümkünse kamera ile nesnenin görünen yüzeyi arasındaki gerçek mesafeyi
+metreyle ölç: örneğin 1 m, 2 m, 3 m, 5 m. Nesnenin adı ve fotoğraf adıyla birlikte not al:</p>
+<p><code>IMG_1234.jpg — çöp kutusu, ön yüzey — 2,0 m — gölge</code></p>
+<p>Ölçmediğin değere “yaklaşık” yaz. Odanın/yolun toplam uzunluğu, belirli pikselin gerçek mesafesi yerine geçmez.
+Orijinal JPG/PNG ve MP4/MOV dosyalarını USB ile aktar; mesajlaşma uygulamasının sıkıştırdığı kopyaları kullanma.
+HEIC bu arayüzde desteklenmiyor; mümkünse kameranın JPG/uyumlu fotoğraf biçimini seç.
+Fotoğrafları yeniden adlandırmak zorunda değilsin; uygulama kaynak adı ve dosya özetiyle kayıt tutar.</p>
+<h2>5. Sonra neye göre karar vereceğiz?</h2>
+<p>Önce aynı görüntüde <strong>kaçırılan önemli engel</strong>, <strong>yanlış alarm</strong>, <strong>nesnenin doğru adı/konumu</strong> ve
+<strong>işleme süresini</strong> inceleyeceğiz. Hedefler farklı: kutu modellerinde nesne ve konum; zemin modellerinde
+kaldırım/yol sınırı; mesafede gerçek değere göre hata.</p>
+<p>Bu arayüz henüz otomatik precision/recall/mAP/IoU üretmez. Bunlar için fotoğraflardaki gerçek kutu/alanları
+etiketlemek gerekir. Gözlem notları ilk eleme için saklanır. Sonraki adım: öncelikli engel listesini ve
+etiketleri çıkarıp eğitim gereksinimini belirlemek, aday modeli ayrı bir test grubunda değerlendirmek ve
+telefonda gecikme/ısınma ölçmek. Eğitimde kullandığımız görüntülerle son başarıyı ölçmeyeceğiz.</p>
+<h2>Teknik kayıt ve tekrar kurulum</h2>
+<ul>
+<li>Sonuçlar: <code>outputs/karsilastirma/&lt;tarih&gt;/</code>. Tam klasörü sakla; rapor görselleri yan dosyalara bağlıdır.</li>
+<li><code>manifest.json</code>: kaynak dosya SHA256'ları, ortak kareler, model sürümleri/hashi, ayarlar, süre özetleri.</li>
+<li><code>inputs/</code>: bütün modellerin okuduğu aynı RGB PNG kareleri. EXIF yönü uygulanır; uzun kenar en çok 1280 piksele küçültülür.</li>
+<li><code>results/&lt;model&gt;/</code>: görselleştirme, kare başına JSON ve ms ölçümleri, ham maske/derinlik, <code>summary.json</code>, <code>worker.log</code>.</li>
+<li><code>sureler.csv</code>: Excel'de açılabilir süre tablosu. <code>rapor.html</code>: çevrimdışı rapor. <code>reviews.json</code>: kaydedilen gözlem notları.</li>
+<li>Varsayılan: model başına 3 ısınma; her karede 3 ölçüm tekrarı; FP32, batch 1, CPU 4 iş parçacığı, CUDA varsa kullanılır.</li>
+<li>Süre kapsamı: modelin kendi ön işlemesi + ileri geçiş + son işleme + CPU'ya sonuç aktarımı. CUDA ölçüm sınırlarında senkronize edilir.</li>
+<li>Modeller sırayla ayrı süreçlerde çalışır. Girişleri aynı kaynak kareden gelir; kendi çözünürlük/ön işlemeleri farklıdır. Bunlar tabloda/katalogda kayıtlıdır.</li>
+<li>Videoda varsayılan 1 sn aralık, en fazla 30 kare. Sınır aşılırsa videonun tamamına yayılan eşit aralıklı kareler seçilir.
+  Zamanlar bildirilen FPS'e göre yaklaşık hesaplanır; değişken FPS videoda kesin zaman damgası sayılmaz. Canlı akış ve takip testi değildir.</li>
+<li>YOLOE-seg modeli maske hesabı da yapar; bu ilk karşılaştırma kutuları kullanır. Bu ek maliyet ölçüme dahildir.</li>
+<li>RF-DETR eager PyTorch ile ölçülür; TensorRT/FP16/derleme optimizasyonu yoktur. Sonuç en hızlı ulaşılabilecek sürümünü temsil etmez.</li>
+<li>PIDNet uzun kenar ≤1024 ve 64 katına dolgu; SegFormer 512×512; DEIM 640×640; YOLO 640 letterbox; derinlik özgün işlemcisiyle çalışır.</li>
+<li>Derinlik renkleri 0–20 m sabit ölçekte çizilir; daha uzak değerler aynı renge sıkışır. <code>.npy</code> dosyası kırpılmamış tahmini metre değerlerini içerir.</li>
+</ul>
+<p>Yeni bağımlılıklar <code>.venv-comparison</code> içindedir. Ana <code>.venv</code> ve Android modelleri korunmuştur.
+Karşılaştırma ortamı ana ortamın CUDA/Pillow/OpenCV paketlerini salt okunur biçimde kullanır;
+RF-DETR için gereken Transformers 5 yalnız karşılaştırma ortamındadır. Depth Anything işçisi eski
+Transformers 4 API'siyle ana ortamda çalışır. Kurulum yolu taşınırsa <code>.pth</code> yolunu yeniden üretmek gerekir.</p>
+<p>Ana ortam kurulmuş bir bilgisayarda tekrar kurmak için:</p>
+<pre><code class="language-powershell">powershell -ExecutionPolicy Bypass -File scripts/setup_comparison.ps1
+.venv\Scripts\python.exe scripts/test_comparison.py
+</code></pre>
+<p><code>requirements-comparison.txt</code> doğrudan paketleri, <code>requirements-comparison-lock.txt</code> kurulu ek paket
+sürümlerini, <code>comparison-models.lock.json</code> ağırlık kaynaklarını ve SHA256'ları sabitler.
+<code>vendor/DEIMv2</code> ve <code>vendor/PIDNet</code> kaynak commit'leri de sabitlenmiştir. Çalıştırma sırasında model dosyaları
+doğrulanır; model indirmeleri yalnız hazırlık betiğinde yapılır. İnceleme işçileri çevrimdışı ayarla çalışır.</p>
+<p>Model lisansları aynı değil: Ultralytics AGPL/ticari koşulları, DEIMv2 ticari olmayan araştırma,
+SegFormer NVIDIA araştırma/değerlendirme koşulları gibi farklar vardır. Bu çalışma araştırma karşılaştırmasıdır.
+Kaynaklar ve geniş aday listesi: <a href="model-arastirmasi-2026-10-29.md">Model araştırması</a>.</p>
+<p>Resmî kaynaklar: <a href="https://github.com/ultralytics/ultralytics">Ultralytics</a>,
+<a href="https://github.com/Intellindust-AI-Lab/DEIMv2">DEIMv2</a>,
+<a href="https://github.com/roboflow/rf-detr">RF-DETR</a>, <a href="https://github.com/XuJiacong/PIDNet">PIDNet</a>,
+<a href="https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024">SegFormer model kartı</a>,
+<a href="https://github.com/DepthAnything/Depth-Anything-V2">Depth Anything V2</a>.
+PIDNet ağırlığı Qualcomm'un özgün PIDNet-S doğrulama ağırlıklarını dağıttığı
+<a href="https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/pidnet/model.py">açık model paketinden</a> alınmıştır.</p></main></html>
