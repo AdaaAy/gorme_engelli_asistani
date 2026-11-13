@@ -25,6 +25,9 @@ def main():
     assert "android.permission.INTERNET" not in permissions
     with zipfile.ZipFile(apk) as package:
         manifest = json.loads(package.read("assets/models.json"))
+        assert {"yolo", "yoloe", "depth"}.issubset(manifest["models"])
+        assert len(manifest["models"]["yoloe"]["labels"]) == 97
+        assert manifest["models"]["yoloe"]["sample_reference_boxes"]
         verified = {}
         for kind, model in manifest["models"].items():
             with package.open("assets/" + model["file"]) as stream:

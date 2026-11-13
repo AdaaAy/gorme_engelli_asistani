@@ -70,6 +70,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var benchmarkButton: Button
     private lateinit var depthSwitch: Switch
     private lateinit var reportButton: Button
+    private lateinit var modelButton: Button
+    private var detectorKind = "yoloe"
     private val yoloStats = RollingStats()
     private val depthStats = RollingStats()
     private val latencyStats = RollingStats()
@@ -88,11 +90,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        detectorKind = intent.getStringExtra("detector_kind")?.takeIf { it in listOf("yolo", "yoloe") } ?: "yoloe"
         buildUi()
         status.text = "Modeller doğrulanıp açılıyor. İlk açılış biraz sürebilir…"
         yoloExecutor.execute {
             try {
-                yolo = MobileModel(this, "yolo", 2)
+                yolo = MobileModel(this, detectorKind, 2)
                 depth = MobileModel(this, "depth", 2)
                 ready = true
                 runOnUiThread {
@@ -117,9 +120,19 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(Color.rgb(239, 244, 249))
             fitsSystemWindows = true
         }
-        root.addView(text("Görme Asistanı · Canlı kamera", 21f))
+        root.addView(text(getString(R.string.experiment_title), 21f))
         status = text("Hazırlanıyor…", 13f)
         root.addView(status)
+        modelButton = button(getString(if (detectorKind == "yoloe") R.string.model_yoloe else R.string.model_yolo)) {
+            if (ready && !benchmarking) {
+                stopCamera()
+                ready = false
+                enableControls()
+                intent.putExtra("detector_kind", if (detectorKind == "yoloe") "yolo" else "yoloe")
+                recreate()
+            }
+        }.apply { isEnabled = false; minHeight = dp(48) }
+        root.addView(modelButton)
         val frame = FrameLayout(this)
         preview = PreviewView(this).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE; scaleType = PreviewView.ScaleType.FIT_CENTER }
         overlay = OverlayView(this).apply { distanceProvider = distanceCache::readings }
@@ -162,7 +175,8 @@ class MainActivity : ComponentActivity() {
     private fun enableControls() {
         startButton.isEnabled = ready && !benchmarking
         benchmarkButton.isEnabled = ready && !benchmarking
-        depthSwitch.isEnabled = !benchmarking
+        depthSwitch.isEnabled = ready && !benchmarking
+        modelButton.isEnabled = ready && !benchmarking
     }
 
     @Suppress("DEPRECATION")
@@ -333,7 +347,7 @@ class MainActivity : ComponentActivity() {
                 val ds = depthStats.snapshot()
                 val ls = latencyStats.snapshot()
                 val fps = completed * 1000.0 / (now - cameraStartedAt).coerceAtLeast(1)
-                metrics.text = "YOLO: ${format(ys["mean_ms"])} ms · ${"%.1f".format(fps)} analiz/sn\n" +
+                metrics.text = "${detectorKind.uppercase()}: ${format(ys["mean_ms"])} ms · ${"%.1f".format(fps)} analiz/sn\n" +
                     "Analiz → arayüz P95: ${format(ls["p95_ms"])} ms\n" +
                     "Derinlik: ${format(ds["mean_ms"])} ms\n" +
                     if (depthEnabled) {
@@ -378,7 +392,13 @@ class MainActivity : ComponentActivity() {
                 // Daha önce başlamış derinlik işi bitsin; ölçüm model işlemleriyle yarışmasın.
                 depthExecutor.submit {}.get()
                 val report = baseReport().put("benchmark_type", "isolated_inference_not_live_camera")
-                for ((name, model) in listOf("yolo" to yolo!!, "depth" to depth!!)) {
+                val otherKind = if (detectorKind == "yoloe") "yolo" else "yoloe"
+                MobileModel(this, otherKind, 2).use { other ->
+                    report.put(otherKind, other.benchmark(30) { index ->
+                        runOnUiThread { if (!destroyed) status.text = "$otherKind ölçülüyor · $index / 33" }
+                    })
+                }
+                for ((name, model) in listOf(detectorKind to yolo!!, "depth" to depth!!)) {
                     if (destroyed) return@execute
                     report.put(name, model.benchmark(30) { index ->
                         runOnUiThread { if (!destroyed) status.text = "$name ölçülüyor · $index / 33" }
@@ -402,10 +422,12 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (!destroyed) {
                         val ys = report.getJSONObject("yolo")
+                        val es = report.getJSONObject("yoloe")
                         val ds = report.getJSONObject("depth")
                         metrics.text = "YOLO: ${format(ys.getDouble("mean_ms"))} ms · P95 ${format(ys.getDouble("p95_ms"))} ms\n" +
+                            "YOLOE: ${format(es.getDouble("mean_ms"))} ms · P95 ${format(es.getDouble("p95_ms"))} ms\n" +
                             "Derinlik: ${format(ds.getDouble("mean_ms"))} ms · P95 ${format(ds.getDouble("p95_ms"))} ms\n" +
-                            "Bu test kamera ve ön işlemeyi içermez. Canlı ölçüm için kamerayı aç."
+                            "Üç model ayrı ölçüldü. Kamera ve ön işleme dahil değil."
                         status.text = "Cihaz ölçümü ve sayısal model kontrolleri tamamlandı."
                     }
                 }
@@ -415,7 +437,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun baseReport() = JSONObject().put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL)
-        .put("android_sdk", Build.VERSION.SDK_INT).put("app_version", "0.3.0").put("ort", "1.22.0")
+        .put("android_sdk", Build.VERSION.SDK_INT).put("app_version", "0.4.0").put("detector", detectorKind).put("detector_sha256", yolo?.manifest?.getJSONObject("models")?.getJSONObject(detectorKind)?.getString("sha256")).put("ort", "1.22.0")
         .put("provider", "CPUExecutionProvider").put("threads_per_model", 2).put("memory_pss_kb", Debug.getPss())
         .put("thermal_status", if (Build.VERSION.SDK_INT >= 29) (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus else -1)
 
@@ -425,7 +447,7 @@ class MainActivity : ComponentActivity() {
         .put("completed_frames", completed).put("displayed_fresh_results", displayed).put("depth_enabled", depthEnabled)
         .put("elapsed_ms", liveElapsedMs()).put("analyses_per_second", completed * 1000.0 / liveElapsedMs().coerceAtLeast(1))
         .put("maximum_thermal_status", maximumThermalStatus)
-        .put("analysis_mode", if (depthEnabled) "async_depth_with_conservative_box_association" else "yolo_only")
+        .put("analysis_mode", if (depthEnabled) "async_depth_with_conservative_box_association" else "detector_only")
         .put("depth_arrival_to_ui", JSONObject(depthLatencyStats.snapshot()))
         .put("completed_depth_frames", completedDepthFrames).put("accepted_distance_updates", acceptedDistanceUpdates)
         .put("depth_updates_per_second", completedDepthFrames * 1000.0 / liveElapsedMs().coerceAtLeast(1))

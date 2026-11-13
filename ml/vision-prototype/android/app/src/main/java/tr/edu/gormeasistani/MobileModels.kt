@@ -23,8 +23,9 @@ data class ModelOutput(val boxes: List<Box>, val depth: FloatArray?, val preMs: 
 class MobileModel(private val context: Context, val kind: String, val threads: Int = 2) : AutoCloseable {
     val manifest = JSONObject(context.assets.open("models.json").bufferedReader().use { it.readText() })
     private val description = manifest.getJSONObject("models").getJSONObject(kind)
-    val width = if (kind == "yolo") 320 else 252
-    val height = if (kind == "yolo") 320 else 336
+    private val isDetector = kind != "depth"
+    val width = description.getJSONArray("input_shape").getInt(3)
+    val height = description.getJSONArray("input_shape").getInt(2)
     private val environment = OrtEnvironment.getEnvironment()
     private val options = OrtSession.SessionOptions().apply {
         setIntraOpNumThreads(threads)
@@ -43,7 +44,7 @@ class MobileModel(private val context: Context, val kind: String, val threads: I
     private val canvas = Canvas(scratch)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val pixels = IntArray(width * height)
-    private val labels = manifest.getJSONObject("labels")
+    private val labels = description.optJSONObject("labels") ?: manifest.getJSONObject("labels")
     private val translations = mapOf("person" to "Kişi", "bus" to "Otobüs", "car" to "Araba", "truck" to "Kamyon",
         "bicycle" to "Bisiklet", "motorcycle" to "Motosiklet", "chair" to "Sandalye", "dog" to "Köpek", "cat" to "Kedi")
 
@@ -76,7 +77,7 @@ class MobileModel(private val context: Context, val kind: String, val threads: I
 
     private fun prepare(bitmap: Bitmap): Letterbox {
         val geometry = Letterbox.fit(bitmap.width, bitmap.height, width)
-        if (kind == "yolo") {
+        if (isDetector) {
             canvas.drawColor(Color.rgb(114, 114, 114))
             canvas.drawBitmap(bitmap, null, Rect(geometry.left, geometry.top, geometry.left + geometry.width, geometry.top + geometry.height), paint)
         } else {
@@ -91,9 +92,9 @@ class MobileModel(private val context: Context, val kind: String, val threads: I
             val red = ((pixel shr 16) and 255) / 255f
             val green = ((pixel shr 8) and 255) / 255f
             val blue = (pixel and 255) / 255f
-            floats.put(i, if (kind == "yolo") red else (red - mean[0]) / std[0])
-            floats.put(plane + i, if (kind == "yolo") green else (green - mean[1]) / std[1])
-            floats.put(2 * plane + i, if (kind == "yolo") blue else (blue - mean[2]) / std[2])
+            floats.put(i, if (isDetector) red else (red - mean[0]) / std[0])
+            floats.put(plane + i, if (isDetector) green else (green - mean[1]) / std[1])
+            floats.put(2 * plane + i, if (isDetector) blue else (blue - mean[2]) / std[2])
         }
         return geometry
     }
@@ -108,7 +109,7 @@ class MobileModel(private val context: Context, val kind: String, val threads: I
             val output = result[0].value as Array<Array<FloatArray>>
             val boxes = ArrayList<Box>()
             var depth: FloatArray? = null
-            if (kind == "yolo") {
+            if (isDetector) {
                 for (row in output[0]) {
                     if (row[4] < .35f) continue
                     val label = labels.optString(row[5].toInt().toString(), "Nesne")
@@ -150,6 +151,15 @@ class MobileModel(private val context: Context, val kind: String, val threads: I
                         check(kotlin.math.abs(center - description.getDouble("sample_center_m")) < .1) { "Android derinlik sayısal kontrolü başarısız" }
                     } else {
                         check(values[0].any { it[4] > .25 && it[5].toInt() == 5 }) { "Android YOLO örnek otobüsü bulamadı" }
+                        description.optJSONArray("sample_reference_boxes")?.let { reference ->
+                            for (i in 0 until reference.length()) {
+                                val row = reference.getJSONArray(i)
+                                check(values[0].any { candidate ->
+                                    candidate[5].toInt() == row.getInt(5) && candidate[4] > .2f &&
+                                        (0..3).all { axis -> kotlin.math.abs(candidate[axis] - row.getDouble(axis)) < 1.0 }
+                                }) { "Android YOLOE referans kutu kontrolü başarısız" }
+                            }
+                        }
                     }
                 }
                 if (index >= 3) measurements.add(elapsed)

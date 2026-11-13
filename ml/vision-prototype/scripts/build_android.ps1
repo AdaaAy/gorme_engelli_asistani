@@ -22,6 +22,16 @@ try {
         & $projectPython scripts/export_mobile.py
         if ($LASTEXITCODE -ne 0) { throw 'Modeller donusturulemedi.' }
     }
+    $mobileManifest = Get-Content -LiteralPath 'android/app/src/main/assets/models.json' -Raw | ConvertFrom-Json
+    $yoloeReady = (Test-Path -LiteralPath 'android/app/src/main/assets/yoloe26n-97-320.onnx') -and
+        (Test-Path -LiteralPath 'android/app/src/main/assets/sample_yoloe.bin') -and
+        ($null -ne $mobileManifest.models.yoloe.sample_reference_boxes)
+    if (-not $yoloeReady) {
+        $comparisonPython = Join-Path $projectRoot '.venv-comparison/Scripts/python.exe'
+        if (-not (Test-Path -LiteralPath $comparisonPython)) { throw 'Once scripts/setup_comparison.ps1 ile YOLOE ortamini hazirlayin.' }
+        & $comparisonPython scripts/export_mobile_yoloe.py
+        if ($LASTEXITCODE -ne 0) { throw 'YOLOE aktarimi veya dogrulamasi basarisiz.' }
+    }
     $toolPaths = Get-Content -LiteralPath 'reports\android-tools.json' -Raw | ConvertFrom-Json
     Push-Location android
     try {

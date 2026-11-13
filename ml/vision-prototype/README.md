@@ -1,5 +1,9 @@
 # Görme Engelliler İçin Asistan — Masaüstü ve Android
 
+**Yeni mobil deney 0.4.0:** YOLOE (97 sabit sınıf istemi) ve YOLO26n arasında seçim,
+üç modelin ayrı cihaz ölçümü. [Kurulum, deneme sırası ve sınırlar](docs/mobil-0.4.md).
+Aşağıdaki 0.3.0 ölçümleri geçmiş sürüme aittir.
+
 Projede iki kullanım vardır: bilgisayarda fotoğraf/video inceleme ve Android'de canlı kamera.
 Ana akışta YOLO26n ve **Depth Anything V2 Metric Outdoor Small** kullanılır.
 Masaüstünde kutular ve derinlik ayrı gösterilir. Android'de her nesne kutusunun iç bölgesine
