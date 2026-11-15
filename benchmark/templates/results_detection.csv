@@ -1,0 +1,1 @@
+run_id,date,device,android_version,engine,delegate,detector_model,depth_model,input_size,quantization,scene_set,n_frames,recall,false_negatives,false_safe_rate,distance_mae_m,latency_p50_ms,latency_p95_ms,latency_max_ms,fps_mean,battery_drop_pct_30min,notes

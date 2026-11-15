@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LatencyEvent",
+  "description": "Cihazda benchmark modunda her satıra bir olay yazılır (JSONL). Aynı frame_ts_ns'e sahip olaylar bir uyarının uçtan uca yolunu oluşturur.",
+  "type": "object",
+  "required": ["run_id", "frame_ts_ns", "stage", "t_ns"],
+  "properties": {
+    "run_id": { "type": "string" },
+    "frame_ts_ns": { "type": "integer", "description": "Karenin yakalandığı monoton zaman (Frame.timestampNs)" },
+    "stage": {
+      "type": "string",
+      "enum": ["FRAME_CAPTURED", "INFERENCE_DONE", "GUIDANCE_EMITTED", "AUDIO_STARTED"],
+      "description": "Kotlin PipelineStage enum'u ile aynı"
+    },
+    "t_ns": { "type": "integer", "description": "Olayın monoton zamanı (System.nanoTime)" },
+    "guidance": { "type": "string", "enum": ["WARN", "STOP_AND_SCAN", "CLEAR"] },
+    "engine": { "type": "string" },
+    "detector_model": { "type": "string" },
+    "depth_model": { "type": "string" }
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Asıl tema Compose'da (MaterialTheme). Bu yalnızca açılıştaki pencere teması. -->
+    <style name="Theme.GormeAsistani" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

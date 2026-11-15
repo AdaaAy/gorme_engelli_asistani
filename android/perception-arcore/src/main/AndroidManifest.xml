@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- "AR Optional": ARCore yoksa Play Store uygulamayı filtrelemez, kurulumu zorlamaz.
+             android.hardware.camera.ar uses-feature'ı BİLEREK eklenmedi (o "AR Required" yapar). -->
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="optional" />
+    </application>
+</manifest>
