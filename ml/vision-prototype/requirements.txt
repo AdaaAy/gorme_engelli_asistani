@@ -1,0 +1,7 @@
+# CUDA PyTorch is installed first; see scripts/setup.ps1.
+ultralytics==8.4.189
+# Stay with the model card's Transformers 4 API for this first prototype.
+transformers==4.57.6
+opencv-python>=4.10,<5
+numpy>=1.26,<3
+Pillow>=10,<13
