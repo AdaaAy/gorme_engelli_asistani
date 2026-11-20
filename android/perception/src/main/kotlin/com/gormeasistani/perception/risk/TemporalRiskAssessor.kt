@@ -15,7 +15,7 @@ import com.gormeasistani.perception.detection.ObstacleClass
  * Karar sırası (güvenli varsayılan: emin değilsek `Clear` demeyiz):
  *  1. Penceredeki en az `requiredHits` karede aynı (sınıf, yön) engeli görüyorsak ve mesafesi
  *     biliniyorsa → `Warn` (birden çoksa en tehlikelisi: önce seviye, sonra yakınlık).
- *     Tutarlı engelin hiçbirinin mesafesi yoksa → `StopAndScan(DEPTH_UNAVAILABLE)`.
+ *     Tutarlı engellerden birinin mesafesi yoksa → `StopAndScan(DEPTH_UNAVAILABLE)`.
  *  2. Henüz tutarlı olmayan aday, az önce tutarlıyken kaybolan engel (titreme) veya düşük
  *     güvenli tespit varsa → `StopAndScan(LOW_CONFIDENCE)`.
  *  3. Pencere henüz dolmadıysa (açılış) → `StopAndScan(LOW_CONFIDENCE)`.
@@ -58,10 +58,17 @@ class TemporalRiskAssessor(private val thresholds: RiskThresholds) : RiskAssesso
         window.clear()
     }
 
+    override fun refine(detections: DetectionResult, depth: DepthMap): Guidance? {
+        val consistent = detections.detections.filter {
+            it.confidence >= thresholds.confirmedConfidence && hitsOf(keyOf(it)) >= thresholds.requiredHits
+        }
+        return if (consistent.isEmpty()) null else warnOrStop(detections.frameTimestampNs, consistent, depth)
+    }
+
     private fun warnOrStop(timestampNs: Long, consistent: List<Detection>, depth: DepthMap?): Guidance {
-        val candidates = consistent.mapNotNull { detection ->
-            // Mesafe yoksa uydurmayız: aday dışı kalır.
-            val distance = depth?.distanceIn(detection.box) ?: return@mapNotNull null
+        val candidates = consistent.map { detection ->
+            val distance = depth?.distanceIn(detection.box)
+                ?: return Guidance.StopAndScan(timestampNs, Guidance.StopAndScan.Reason.DEPTH_UNAVAILABLE)
             Candidate(thresholds.levelFor(distance), thresholds.directionOf(detection.box), distance)
         }
         val worst = candidates.maxWithOrNull(compareBy<Candidate>({ it.level.ordinal }, { -it.distance.value }))

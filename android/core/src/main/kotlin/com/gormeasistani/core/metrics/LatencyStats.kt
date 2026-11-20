@@ -3,7 +3,19 @@ package com.gormeasistani.core.metrics
 import kotlin.math.ceil
 
 /** Algılama hattının aşamaları. Benchmark JSONL şemasındaki `stage` alanıyla aynı adlar. */
-enum class PipelineStage { FRAME_CAPTURED, INFERENCE_DONE, GUIDANCE_EMITTED, AUDIO_STARTED }
+enum class PipelineStage {
+    CAMERA_FRAME_AVAILABLE,
+    FRAME_ANALYSIS_STARTED,
+    FRAME_READY,
+    DETECTION_STARTED,
+    MODEL_INFERENCE_STARTED,
+    MODEL_INFERENCE_FINISHED,
+    INFERENCE_DONE,
+    GUIDANCE_EMITTED,
+    AUDIO_REQUESTED,
+    AUDIO_SUPPRESSED,
+    AUDIO_UNAVAILABLE,
+}
 
 /**
  * Gecikme örneklerinden yüzdelik hesaplar. Hedefimiz ortalama değil kötü durum (P95 < 250 ms),

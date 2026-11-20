@@ -26,10 +26,14 @@ class FakeCuePlayer(private val log: EventLog, var canPlay: Boolean = true) : Al
 
 class FakeSpeech(private val log: EventLog) : SpeechOutput {
     val spoken = mutableListOf<Pair<String, SpeechPriority>>()
+    override var isSpeaking = false
     override val state: StateFlow<SpeechState> = MutableStateFlow(SpeechState.Ready)
-    override fun speak(text: String, priority: SpeechPriority) {
+    var acceptsSpeech = true
+    override fun speak(text: String, priority: SpeechPriority): Boolean {
+        if (!acceptsSpeech) return false
         spoken += text to priority
         log.events += "speak:$priority"
+        return true
     }
     override fun stop() = Unit
     override fun shutdown() = Unit

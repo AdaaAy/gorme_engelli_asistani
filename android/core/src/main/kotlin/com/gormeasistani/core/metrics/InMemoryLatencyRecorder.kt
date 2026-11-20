@@ -43,8 +43,8 @@ class InMemoryLatencyRecorder(private val capacity: Int = DEFAULT_CAPACITY) : La
     fun stats(from: PipelineStage, to: PipelineStage): LatencyStats? =
         durationsMs(from, to).takeIf { it.isNotEmpty() }?.let(::LatencyStats)
 
-    /** Hedef metrik: `FRAME_CAPTURED` → `AUDIO_STARTED`. */
-    fun endToEndStats(): LatencyStats? = stats(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED)
+    /** Hedef metrik: `FRAME_ANALYSIS_STARTED` → `AUDIO_REQUESTED`. */
+    fun analysisToAudioRequestStats(): LatencyStats? = stats(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED)
 
     private companion object {
         const val DEFAULT_CAPACITY = 10_000

@@ -7,17 +7,26 @@ import com.gormeasistani.core.safety.Guidance
 import com.gormeasistani.core.time.MonotonicClock
 import com.gormeasistani.perception.depth.DepthProvider
 import com.gormeasistani.perception.detection.Detector
+import com.gormeasistani.perception.detection.DetectionResult
 import com.gormeasistani.perception.frame.Frame
 import com.gormeasistani.perception.frame.FrameSource
 import com.gormeasistani.perception.risk.RiskAssessor
 import kotlin.time.Duration
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Kare → tespit (+ derinlik) → risk → `Guidance` hattı. Yalnızca arayüzleri bilir; hangi
@@ -59,19 +68,157 @@ class PerceptionPipeline(
         emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE))
     }
 
+    /**
+     * Canlı kamerada tespit, arka plan derinlik çıkarımını beklemez.
+     * [depthWithFrame] yalnızca kaynağın kareyle birlikte kopyaladığı derinlik içindir.
+     */
+    fun liveGuidance(
+        depthInterval: Duration,
+        onDetection: (DetectionResult) -> Unit = {},
+        onDepth: (DepthStatus) -> Unit = {},
+        useDepthForGuidance: Boolean = true,
+        depthWithFrame: Boolean = false,
+    ): Flow<Guidance> = channelFlow {
+        require(depthInterval.isPositive())
+        assessor.reset()
+        val state = Mutex()
+        val depthFrames = Channel<Frame>(Channel.RENDEZVOUS)
+        var latest: DetectionResult? = null
+        var lastFrameAt = clock.nowNanos()
+        var lastDecisionAt = lastFrameAt
+        var stalled = false
+        var nextDepthAt = Long.MIN_VALUE
+
+        val watchdog = launch {
+            while (true) {
+                delay((maxFrameAge.inWholeMilliseconds / 2).coerceAtLeast(1))
+                state.withLock {
+                    val now = clock.nowNanos()
+                    if (!stalled && now - lastDecisionAt > maxFrameAge.inWholeNanoseconds) {
+                        stalled = true
+                        latest = null
+                        assessor.reset()
+                        val reason = if (now - lastFrameAt > maxFrameAge.inWholeNanoseconds) {
+                            Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE
+                        } else {
+                            Guidance.StopAndScan.Reason.PIPELINE_STALLED
+                        }
+                        send(Guidance.StopAndScan(now, reason))
+                    }
+                }
+            }
+        }
+        val depthWorker = depth?.takeUnless { depthWithFrame }?.let { provider ->
+            launch(Dispatchers.Default) {
+                for (frame in depthFrames) {
+                    val estimate = guarded { provider.estimate(frame) }
+                    state.withLock {
+                        val result = latest
+                        val status = when {
+                            estimate == null -> DepthStatus.FAILED
+                            isStale(frame) -> DepthStatus.STALE
+                            result == null || estimate.frameTimestampNs != frame.timestampNs ||
+                                result.frameTimestampNs != frame.timestampNs -> DepthStatus.FRAME_CHANGED
+                            !useDepthForGuidance -> DepthStatus.NO_RELIABLE_DISTANCE
+                            else -> {
+                                val refined = assessor.refine(result, estimate)
+                                if (refined is Guidance.Warn) {
+                                    send(finish(frame, refined))
+                                    DepthStatus.ACCEPTED
+                                } else {
+                                    DepthStatus.NO_RELIABLE_DISTANCE
+                                }
+                            }
+                        }
+                        onDepth(status)
+                    }
+                }
+            }
+        }
+        try {
+            source.frames.onEach {
+                state.withLock {
+                    lastFrameAt = clock.nowNanos()
+                }
+            }.conflate().collect { frame ->
+                state.withLock { latest = null }
+                recordFrameStart(frame)
+                val result = if (isStale(frame)) null else guarded { detect(frame) }
+                if (result?.frameTimestampNs == frame.timestampNs) {
+                    latency.record(frame.timestampNs, PipelineStage.INFERENCE_DONE, clock.nowNanos())
+                    onDetection(result)
+                }
+                // Kaynağın aynı kareyle kopyaladığı derinlik ek çıkarım beklemez.
+                val frameDepth = if (depthWithFrame && useDepthForGuidance && result != null) {
+                    guarded { depth?.estimate(frame) }
+                } else null
+                state.withLock {
+                    lastDecisionAt = clock.nowNanos()
+                    val guidance = if (result == null || result.frameTimestampNs != frame.timestampNs || isStale(frame)) {
+                        assessor.reset()
+                        stalled(frame)
+                    } else {
+                        latest = result
+                        stalled = false
+                        val matchedDepth = frameDepth?.takeIf { it.frameTimestampNs == frame.timestampNs }
+                        assessor.update(result, matchedDepth)
+                    }
+                    if (depthWithFrame) {
+                        onDepth(when {
+                            isStale(frame) -> DepthStatus.STALE
+                            frameDepth == null -> DepthStatus.FAILED
+                            frameDepth.frameTimestampNs != frame.timestampNs -> DepthStatus.FRAME_CHANGED
+                            guidance is Guidance.Warn -> DepthStatus.ACCEPTED
+                            else -> DepthStatus.NO_RELIABLE_DISTANCE
+                        })
+                    }
+                    send(finish(frame, guidance))
+                    if (depthWorker != null && latest?.detections?.isNotEmpty() == true &&
+                        frame.timestampNs >= nextDepthAt && depthFrames.trySend(frame).isSuccess
+                    ) {
+                        nextDepthAt = frame.timestampNs + depthInterval.inWholeNanoseconds
+                    }
+                }
+            }
+        } finally {
+            depthFrames.close()
+            depthWorker?.cancel()
+            watchdog.cancel()
+        }
+    }.catch { cause ->
+        onError(cause)
+        emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE))
+    }
+
+    enum class DepthStatus { FAILED, STALE, FRAME_CHANGED, NO_RELIABLE_DISTANCE, ACCEPTED }
+
     private suspend fun process(frame: Frame): Guidance {
-        latency.record(frame.timestampNs, PipelineStage.FRAME_CAPTURED, frame.timestampNs)
+        recordFrameStart(frame)
         if (isStale(frame)) return finish(frame, stalled(frame))
 
         val (detections, depthMap) = coroutineScope {
-            val detection = async { guarded { detector.detect(frame) } }
+            val detection = async { guarded { detect(frame) } }
             val depthEstimate = async { depth?.let { provider -> guarded { provider.estimate(frame) } } }
             detection.await() to depthEstimate.await()
         }
         latency.record(frame.timestampNs, PipelineStage.INFERENCE_DONE, clock.nowNanos())
 
-        if (detections == null || isStale(frame)) return finish(frame, stalled(frame))
-        return finish(frame, assessor.update(detections, depthMap))
+        if (detections == null || detections.frameTimestampNs != frame.timestampNs || isStale(frame)) {
+            assessor.reset()
+            return finish(frame, stalled(frame))
+        }
+        val matchedDepth = depthMap?.takeIf { it.frameTimestampNs == frame.timestampNs }
+        return finish(frame, assessor.update(detections, matchedDepth))
+    }
+
+    private fun recordFrameStart(frame: Frame) {
+        latency.record(frame.timestampNs, PipelineStage.FRAME_ANALYSIS_STARTED, frame.timestampNs)
+        frame.readyAtNs?.let { latency.record(frame.timestampNs, PipelineStage.FRAME_READY, it) }
+    }
+
+    private suspend fun detect(frame: Frame): DetectionResult {
+        latency.record(frame.timestampNs, PipelineStage.DETECTION_STARTED, clock.nowNanos())
+        return detector.detect(frame)
     }
 
     private fun finish(frame: Frame, guidance: Guidance): Guidance {

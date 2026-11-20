@@ -75,6 +75,15 @@ class GuidanceAnnouncerTest {
     }
 
     @Test
+    fun pipelineStall_interruptsOngoingSpeech() {
+        speech.isSpeaking = true
+
+        announcer.announce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED))
+
+        assertEquals(listOf("cue:STOP_AND_SCAN", "speak:CRITICAL"), log.events)
+    }
+
+    @Test
     fun cueUnavailable_fallsBackToSpeechOnly() {
         cues.canPlay = false
 
@@ -100,8 +109,8 @@ class GuidanceAnnouncerTest {
     }
 
     @Test
-    fun audioStarted_isRecordedOnce_againstSourceFrame() {
-        latency.record(frameTimestampNs = 7, stage = PipelineStage.FRAME_CAPTURED, timeNs = 0)
+    fun audioRequested_isRecordedOnce_againstSourceFrame() {
+        latency.record(frameTimestampNs = 7, stage = PipelineStage.FRAME_ANALYSIS_STARTED, timeNs = 0)
         nowNs = 30_000_000
 
         announcer.announce(warn(Risk.MEDIUM, frameTs = 7))
@@ -109,21 +118,63 @@ class GuidanceAnnouncerTest {
         // Hem ses sinyali hem TTS çağrıldı ama süre ilk sesten (30 ms) ölçülür.
         assertEquals(
             listOf(30.0),
-            latency.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED),
+            latency.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED),
         )
     }
 
     @Test
-    fun audioStarted_isRecordedOnSpeechFallbackToo() {
+    fun audioRequested_isRecordedOnSpeechFallbackToo() {
         cues.canPlay = false
-        latency.record(frameTimestampNs = 7, stage = PipelineStage.FRAME_CAPTURED, timeNs = 0)
+        latency.record(frameTimestampNs = 7, stage = PipelineStage.FRAME_ANALYSIS_STARTED, timeNs = 0)
         nowNs = 80_000_000
 
         announcer.announce(warn(Risk.MEDIUM, frameTs = 7))
 
         assertEquals(
             listOf(80.0),
-            latency.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED),
+            latency.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED),
         )
+    }
+
+    @Test
+    fun repeatedWarning_isCountedAsSuppressed() {
+        announcer.announce(warn(Risk.MEDIUM, frameTs = 7))
+        latency.record(8, PipelineStage.FRAME_ANALYSIS_STARTED, 0)
+        nowNs = 30_000_000
+
+        announcer.announce(warn(Risk.MEDIUM, frameTs = 8))
+
+        assertEquals(listOf(30.0), latency.durationsMs(
+            PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_SUPPRESSED,
+        ))
+        assertTrue(latency.durationsMs(
+            PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED,
+        ).isEmpty())
+    }
+
+    @Test
+    fun rejectedCueAndSpeech_areCountedAsUnavailable() {
+        cues.canPlay = false
+        speech.acceptsSpeech = false
+        latency.record(7, PipelineStage.FRAME_ANALYSIS_STARTED, 0)
+        nowNs = 30_000_000
+
+        announcer.announce(warn(Risk.MEDIUM, frameTs = 7))
+
+        assertEquals(listOf(30.0), latency.durationsMs(
+            PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_UNAVAILABLE,
+        ))
+        assertTrue(latency.durationsMs(
+            PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED,
+        ).isEmpty())
+    }
+
+    @Test
+    fun recoveryDuringSpeech_allowsTheNextInterruption() {
+        announcer.announce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED))
+        speech.isSpeaking = true
+        announcer.announce(Guidance.Clear(1))
+        announcer.announce(Guidance.StopAndScan(2, Reason.PIPELINE_STALLED))
+        assertEquals(2, cues.played.size)
     }
 }

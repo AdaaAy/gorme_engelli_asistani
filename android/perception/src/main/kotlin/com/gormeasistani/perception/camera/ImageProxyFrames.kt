@@ -1,6 +1,7 @@
 package com.gormeasistani.perception.camera
 
 import androidx.camera.core.ImageProxy
+import com.gormeasistani.core.time.MonotonicClock
 import com.gormeasistani.perception.frame.Frame
 import com.gormeasistani.perception.frame.PixelFormat
 import java.nio.ByteBuffer
@@ -12,7 +13,7 @@ import java.nio.ByteBuffer
  * (`width * height * 4` bayt). Böylece `Frame` tüketicisi stride bilmek zorunda kalmaz ve
  * `ImageProxy` hemen kapatılabilir.
  */
-internal fun ImageProxy.toFrame(timestampNs: Long): Frame {
+internal fun ImageProxy.toFrame(timestampNs: Long, clock: MonotonicClock): Frame {
     val plane = planes[0]
     val rowBytes = width * BYTES_PER_PIXEL
     val rowStride = plane.rowStride
@@ -39,6 +40,7 @@ internal fun ImageProxy.toFrame(timestampNs: Long): Frame {
         rotationDegrees = imageInfo.rotationDegrees,
         format = PixelFormat.RGBA_8888,
         pixels = pixels,
+        readyAtNs = clock.nowNanos(),
     )
 }
 

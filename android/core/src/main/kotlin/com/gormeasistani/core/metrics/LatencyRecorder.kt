@@ -2,7 +2,7 @@ package com.gormeasistani.core.metrics
 
 /**
  * Hattın aşamalarından geçen karelerin zaman damgalarını toplar. Zamanı çağıran verir
- * (kayıtçı saat bilmez), böylece `FRAME_CAPTURED` gibi geçmiş bir an da doğru yazılır
+ * (kayıtçı saat bilmez), böylece `FRAME_ANALYSIS_STARTED` gibi geçmiş bir an da doğru yazılır
  * ve testlerde sahte saat gerekmez.
  */
 interface LatencyRecorder {

@@ -5,11 +5,16 @@ import com.gormeasistani.core.metrics.PipelineStage
 import com.gormeasistani.core.safety.Guidance
 import com.gormeasistani.core.safety.Guidance.StopAndScan.Reason
 import com.gormeasistani.core.time.MonotonicClock
+import com.gormeasistani.core.model.Direction
+import com.gormeasistani.core.model.Meters
+import com.gormeasistani.core.safety.Risk
 import com.gormeasistani.perception.FakeDepthProvider
 import com.gormeasistani.perception.FakeDetector
 import com.gormeasistani.perception.constantDepth
 import com.gormeasistani.perception.depth.DepthMap
 import com.gormeasistani.perception.detection.DetectionResult
+import com.gormeasistani.perception.detection.ObstacleClass
+import com.gormeasistani.perception.obstacle
 import com.gormeasistani.perception.detectionResult
 import com.gormeasistani.perception.frame.Frame
 import com.gormeasistani.perception.frame.FrameSource
@@ -20,6 +25,9 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,6 +35,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class PerceptionPipelineTest {
 
     private class FakeAssessor(
@@ -70,7 +79,7 @@ class PerceptionPipelineTest {
 
     @Test
     fun passesDepthMapToAssessor() = runTest {
-        val depthMap = constantDepth(2.0)
+        val depthMap = constantDepth(2.0, frameTs = 1_000)
         val assessor = FakeAssessor()
 
         pipeline(depth = FakeDepthProvider { depthMap }, assessor = assessor).guidance().toList()
@@ -79,17 +88,22 @@ class PerceptionPipelineTest {
     }
 
     @Test
-    fun recordsEveryStage_withFrameTimeAsCaptureTime() = runTest {
+    fun recordsFrameCopyAndWaitSeparatelyFromDetection() = runTest {
         val latency = InMemoryLatencyRecorder()
+        val frame = testFrame(timestampNs = 1_000, readyAtNs = 2_001_000)
+        val source = ReplayFrameSource(listOf(frame))
+        nowNs = 7_001_000
         val detector = FakeDetector {
             nowNs += 40_000_000 // 40 ms çıkarım
             detectionResult(it.timestampNs)
         }
 
-        pipeline(detector = detector, latency = latency).guidance().toList()
+        pipeline(source = source, detector = detector, latency = latency).liveGuidance(100.milliseconds).toList()
 
-        assertEquals(listOf(40.0), latency.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.INFERENCE_DONE))
-        assertEquals(1, latency.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.GUIDANCE_EMITTED).size)
+        assertEquals(listOf(2.0), latency.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.FRAME_READY))
+        assertEquals(listOf(5.0), latency.durationsMs(PipelineStage.FRAME_READY, PipelineStage.DETECTION_STARTED))
+        assertEquals(listOf(40.0), latency.durationsMs(PipelineStage.DETECTION_STARTED, PipelineStage.INFERENCE_DONE))
+        assertEquals(1, latency.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.GUIDANCE_EMITTED).size)
     }
 
     @Test
@@ -149,6 +163,89 @@ class PerceptionPipelineTest {
 
         assertEquals(Reason.CAMERA_UNAVAILABLE, (result as Guidance.StopAndScan).reason)
         assertEquals(1, errors.size)
+    }
+
+    @Test
+    fun silentLiveCamera_triggersWatchdogWithoutAnotherFrame() = runTest {
+        val silent = object : FrameSource {
+            override val frames: Flow<Frame> = flow { awaitCancellation() }
+        }
+        val live = PerceptionPipeline(silent, emptyDetector, null, FakeAssessor(),
+            MonotonicClock { testScheduler.currentTime * 1_000_000 }, maxAge)
+        val guidance = live.liveGuidance(700.milliseconds).first() as Guidance.StopAndScan
+        assertEquals(Reason.CAMERA_UNAVAILABLE, guidance.reason)
+    }
+
+    @Test
+    fun liveDecision_doesNotWaitForDepth() = runTest {
+        val assessor = FakeAssessor()
+        val source = object : FrameSource {
+            override val frames: Flow<Frame> = flow {
+                emit(testFrame(1_000))
+                awaitCancellation()
+            }
+        }
+        val obstacleDetector = FakeDetector {
+            detectionResult(it.timestampNs, obstacle(ObstacleClass.PERSON, .9f))
+        }
+        val result = pipeline(source = source, detector = obstacleDetector, assessor = assessor,
+            depth = FakeDepthProvider { delay(10_000); constantDepth(2.0) })
+            .liveGuidance(700.milliseconds).first()
+        assertTrue(result is Guidance.Clear)
+        assertEquals(listOf(null), assessor.receivedDepth)
+        assertEquals(0L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun attachedDepth_isUsedInTheFirstLiveDecision() = runTest {
+        val map = constantDepth(1.0, frameTs = 1_000)
+        val assessor = FakeAssessor { result, depth ->
+            if (depth == null) Guidance.StopAndScan(result.frameTimestampNs, Reason.DEPTH_UNAVAILABLE)
+            else Guidance.Warn(result.frameTimestampNs, Risk.HIGH, Direction.AHEAD, Meters(1.0))
+        }
+        val result = pipeline(assessor = assessor, depth = FakeDepthProvider { map })
+            .liveGuidance(700.milliseconds, depthWithFrame = true).toList().single()
+        assertTrue(result is Guidance.Warn)
+        assertSame(map, assessor.receivedDepth.single())
+    }
+
+    @Test
+    fun attachedDepthFromAnotherFrame_isDiscarded() = runTest {
+        val assessor = FakeAssessor()
+        pipeline(assessor = assessor, depth = FakeDepthProvider { constantDepth(1.0, frameTs = 2_000) })
+            .liveGuidance(700.milliseconds, depthWithFrame = true).toList()
+        assertNull(assessor.receivedDepth.single())
+    }
+
+    @Test
+    fun attachedDepthDoesNotBypassFrameAgeLimit() = runTest {
+        val assessor = FakeAssessor()
+        val slow = FakeDepthProvider {
+            nowNs += maxAge.inWholeNanoseconds + 1
+            constantDepth(1.0, frameTs = 1_000)
+        }
+        val result = pipeline(assessor = assessor, depth = slow)
+            .liveGuidance(700.milliseconds, depthWithFrame = true).toList().single()
+        assertEquals(Reason.PIPELINE_STALLED, (result as Guidance.StopAndScan).reason)
+        assertTrue(assessor.receivedDepth.isEmpty())
+    }
+
+    @Test
+    fun replayRejectsDetectionFromAnotherFrame() = runTest {
+        val assessor = FakeAssessor()
+        val result = pipeline(assessor = assessor,
+            detector = FakeDetector { detectionResult(2_000) })
+            .guidance().toList().single()
+        assertEquals(Reason.PIPELINE_STALLED, (result as Guidance.StopAndScan).reason)
+        assertTrue(assessor.receivedDepth.isEmpty())
+    }
+
+    @Test
+    fun replayDiscardsDepthFromAnotherFrame() = runTest {
+        val assessor = FakeAssessor()
+        pipeline(assessor = assessor, depth = FakeDepthProvider { constantDepth(1.0, frameTs = 2_000) })
+            .guidance().toList()
+        assertNull(assessor.receivedDepth.single())
     }
 
     @Test(expected = IllegalArgumentException::class)

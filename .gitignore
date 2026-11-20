@@ -31,6 +31,7 @@ output-metadata.json
 Thumbs.db
 
 # ===== Model ağırlıkları ve büyük veri =====
+/android/model-assets/
 # Modeller benchmark sonrası LFS veya release asset olarak dağıtılacak (bkz. README).
 *.pt
 *.pth

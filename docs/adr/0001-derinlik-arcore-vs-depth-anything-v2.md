@@ -1,6 +1,7 @@
 # ADR 0001: Derinlik tahmini — ARCore Depth vs Depth Anything V2
 
 - **Durum:** Önerildi (benchmark sonrası "Kabul edildi"ye çevrilecek)
+- ARCore'un ayrı kalibrasyon ekranıyla sınırlandırılması [ADR 0007](0007-arcore-ortak-kamera-ve-mesafe.md) ile genişletildi.
 - **Tarih:** 2026-10-27
 - **Karar verenler:** Proje ekibi (2 kişi)
 

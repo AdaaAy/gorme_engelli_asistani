@@ -16,8 +16,7 @@ import com.gormeasistani.core.time.MonotonicClock
  * `Guidance`'ı sese çevirir. Sıra (güvenlik ilkesi 4): önce önceden kayıtlı kısa ses
  * (düşük gecikme), ardından ayrıntıyı TTS söyler. Ses yüklü değilse TTS tek başına söyler.
  *
- * `AUDIO_STARTED` zamanı, ses çalma / TTS isteği verildiği andır; TTS motorunun gerçekten
- * konuşmaya başladığı an değildir (TTS yolunda gerçek gecikme biraz daha yüksek olabilir).
+ * `AUDIO_REQUESTED`, motorun kabul ettiği ilk isteğin çağrı anını ölçer.
  *
  * Tek thread'den çağrılmalıdır.
  */
@@ -30,19 +29,36 @@ class GuidanceAnnouncer(
     private val latency: LatencyRecorder = NoOpLatencyRecorder,
 ) {
     fun announce(guidance: Guidance) {
-        if (!gate.shouldAnnounce(guidance)) return
+        if (guidance is Guidance.Clear) {
+            gate.shouldAnnounce(guidance)
+            return
+        }
+        val criticalObstacle = guidance is Guidance.Warn && guidance.level == Risk.CRITICAL
+        val speechBusy = speech.isSpeaking && !criticalObstacle && !guidance.isPerceptionInterrupted()
+        if (speechBusy || !gate.shouldAnnounce(guidance)) {
+            record(guidance, PipelineStage.AUDIO_SUPPRESSED, clock.nowNanos())
+            return
+        }
 
-        val cuePlayed = cueFor(guidance)?.let(cues::play) == true
-        if (cuePlayed) markAudioStarted(guidance)
+        val cue = cueFor(guidance)
+        val cueRequestAt = clock.nowNanos()
+        val cueAccepted = cue != null && cues.play(cue)
+        if (cueAccepted) record(guidance, PipelineStage.AUDIO_REQUESTED, cueRequestAt)
 
-        messages.describe(guidance)?.let { text ->
-            speech.speak(text, priorityFor(guidance))
-            if (!cuePlayed) markAudioStarted(guidance)
+        val text = messages.describe(guidance)
+        val speechRequestAt = clock.nowNanos()
+        val speechAccepted = text != null && speech.speak(text, priorityFor(guidance))
+        if (!cueAccepted) {
+            if (speechAccepted) {
+                record(guidance, PipelineStage.AUDIO_REQUESTED, speechRequestAt)
+            } else {
+                record(guidance, PipelineStage.AUDIO_UNAVAILABLE, clock.nowNanos())
+            }
         }
     }
 
-    private fun markAudioStarted(guidance: Guidance) {
-        latency.record(guidance.sourceFrameTimestampNs, PipelineStage.AUDIO_STARTED, clock.nowNanos())
+    private fun record(guidance: Guidance, stage: PipelineStage, timeNs: Long) {
+        latency.record(guidance.sourceFrameTimestampNs, stage, timeNs)
     }
 
     private fun cueFor(guidance: Guidance): AlertCue? = when (guidance) {

@@ -13,9 +13,8 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
- * ARCore Depth API ile metrik derinlik. Yalnızca kalibrasyon/referans amaçlı
- * (bkz. ADR 0001). Not: ARCore oturumu kamerayı kendisi açar; CameraX ile aynı anda
- * kamerayı paylaşamaz. Bu yüzden ayrı bir "kalibrasyon modu"nda kullanılacak.
+ * ARCore Depth desteğini sorgular. Canlı görüntüyle eşlenmiş derinlik
+ * [ArCoreFrameSource] üzerinden sağlanır (ADR 0007).
  */
 class ArCoreDepthProvider(context: Context) : DepthProvider {
     private val appContext = context.applicationContext
@@ -48,7 +47,7 @@ class ArCoreDepthProvider(context: Context) : DepthProvider {
         }
     }
 
-    // TODO(kalibrasyon modu): Session + Frame.acquireDepthImage16Bits ile metrik derinlik.
+    // CameraX karesinin koordinatları bu sorgulayıcı üzerinden ARCore'a bağlanamaz.
     override suspend fun estimate(frame: Frame): DepthMap? = null
 
     override fun close() = Unit

@@ -82,4 +82,80 @@ class AnnouncementGateTest {
     fun repeatInterval_mustBePositive() {
         AnnouncementGate(MonotonicClock { 0 }, repeatInterval = 0.seconds)
     }
+
+    @Test
+    fun liveCooldownSurvivesClearAndReasonFlapping() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds)
+        val stop = Guidance.StopAndScan(0, Reason.LOW_CONFIDENCE)
+        assertTrue(live.shouldAnnounce(stop))
+        assertFalse(live.shouldAnnounce(Guidance.Clear(0)))
+        advanceSeconds(1)
+        assertFalse(live.shouldAnnounce(Guidance.StopAndScan(0, Reason.DEPTH_UNAVAILABLE)))
+        advanceSeconds(4)
+        assertFalse(live.shouldAnnounce(stop))
+        advanceSeconds(1)
+        assertTrue(live.shouldAnnounce(stop))
+    }
+
+    @Test
+    fun interruptionBypassesCooldown_butRepeatedInterruptionIsSuppressed() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(0, Reason.LOW_CONFIDENCE)))
+        val interruption = Guidance.StopAndScan(1, Reason.CAMERA_UNAVAILABLE)
+        assertTrue(live.shouldAnnounce(interruption))
+        assertFalse(live.shouldAnnounce(interruption))
+    }
+
+    @Test
+    fun alternatingInterruptionReasons_waitForReminderInterval() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED)))
+        assertFalse(live.shouldAnnounce(Guidance.StopAndScan(1, Reason.CAMERA_UNAVAILABLE)))
+        advanceSeconds(4)
+        assertFalse(live.shouldAnnounce(Guidance.StopAndScan(2, Reason.LOW_CONFIDENCE)))
+        assertFalse(live.shouldAnnounce(Guidance.StopAndScan(3, Reason.PIPELINE_STALLED)))
+        advanceSeconds(6)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(4, Reason.CAMERA_UNAVAILABLE)))
+    }
+
+    @Test
+    fun confirmedRecovery_allowsANewInterruptionImmediately() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED)))
+        assertFalse(live.shouldAnnounce(Guidance.Clear(1)))
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(2, Reason.CAMERA_UNAVAILABLE)))
+        assertTrue(live.shouldAnnounce(warn(Risk.CRITICAL)))
+    }
+
+    @Test
+    fun persistentUncertainty_waits15SecondsDespiteReasonChanges() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds,
+            stopRepeatInterval = 15.seconds)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(0, Reason.LOW_CONFIDENCE)))
+        advanceSeconds(6)
+        assertFalse(live.shouldAnnounce(Guidance.StopAndScan(1, Reason.DEPTH_UNAVAILABLE)))
+        advanceSeconds(8)
+        assertFalse(live.shouldAnnounce(Guidance.StopAndScan(2, Reason.LOW_CONFIDENCE)))
+        advanceSeconds(1)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(3, Reason.DEPTH_UNAVAILABLE)))
+    }
+
+    @Test
+    fun longStopReminder_preservesFirstInterruptionAndCriticalObstacle() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds,
+            stopRepeatInterval = 15.seconds)
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(0, Reason.LOW_CONFIDENCE)))
+        assertTrue(live.shouldAnnounce(Guidance.StopAndScan(1, Reason.PIPELINE_STALLED)))
+        assertTrue(live.shouldAnnounce(warn(Risk.CRITICAL)))
+    }
+
+    @Test
+    fun sameInterruptionAfterRecovery_bypassesLongReminderInterval() {
+        val live = AnnouncementGate(MonotonicClock { nowNs }, 6.seconds, 4.seconds,
+            stopRepeatInterval = 15.seconds)
+        val interruption = Guidance.StopAndScan(0, Reason.PIPELINE_STALLED)
+        assertTrue(live.shouldAnnounce(interruption))
+        assertFalse(live.shouldAnnounce(Guidance.Clear(1)))
+        assertTrue(live.shouldAnnounce(interruption))
+    }
 }
