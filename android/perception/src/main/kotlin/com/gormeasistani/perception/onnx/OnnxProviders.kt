@@ -8,7 +8,6 @@ import com.gormeasistani.core.metrics.NoOpLatencyRecorder
 import com.gormeasistani.core.metrics.PipelineStage
 import com.gormeasistani.core.time.MonotonicClock
 import com.gormeasistani.core.time.SystemMonotonicClock
-import com.gormeasistani.core.model.Meters
 import com.gormeasistani.perception.depth.Availability
 import com.gormeasistani.perception.depth.DepthKind
 import com.gormeasistani.perception.depth.DepthMap
@@ -72,18 +71,8 @@ class OnnxMetricDepth(context: Context) : DepthProvider {
     override suspend fun availability() = Availability.Supported
 
     override suspend fun estimate(frame: Frame): DepthMap = frame.withUprightBitmap { bitmap ->
-        val depth = DepthFrame(frame.timestampNs, model.width, model.height, checkNotNull(model.run(bitmap).depth))
-        val width = bitmap.width
-        val height = bitmap.height
-        object : DepthMap {
-            override val frameTimestampNs = frame.timestampNs
-
-            override fun distanceIn(box: NormRect): Meters? {
-                val pixels = Box(box.left * width, box.top * height,
-                    box.right * width, box.bottom * height, 1f, 0, "")
-                return ObjectDepth.estimate(pixels, width, height, depth).meters?.let { Meters(it.toDouble()) }
-            }
-        }
+        MetricDepthMap(frame.timestampNs, model.width, model.height,
+            checkNotNull(model.run(bitmap).depth))
     }
 
     override fun close() = model.close()

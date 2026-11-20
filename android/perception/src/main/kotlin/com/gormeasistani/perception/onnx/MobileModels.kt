@@ -77,7 +77,9 @@ internal class MobileModel(private val context: Context, val kind: String, val t
                 check(fileHash(partial) == expected) { "Model dosyası doğrulanamadı: $name" }
                 android.system.Os.rename(partial.absolutePath, file.absolutePath)
             } finally {
-                partial.delete()
+                if (partial.exists() && !partial.delete()) {
+                    android.util.Log.w("OnnxModel", "Geçici model dosyası silinemedi")
+                }
             }
         }
         return file
@@ -93,16 +95,16 @@ internal class MobileModel(private val context: Context, val kind: String, val t
         }
         scratch.getPixels(pixels, 0, width, 0, 0, width, height)
         val plane = pixels.size
-        val mean = floatArrayOf(.485f, .456f, .406f)
-        val std = floatArrayOf(.229f, .224f, .225f)
+        val mean = if (isDetector) floatArrayOf(0f, 0f, 0f) else floatArrayOf(.485f, .456f, .406f)
+        val std = if (isDetector) floatArrayOf(1f, 1f, 1f) else floatArrayOf(.229f, .224f, .225f)
         for (i in pixels.indices) {
             val pixel = pixels[i]
             val red = ((pixel shr 16) and 255) / 255f
             val green = ((pixel shr 8) and 255) / 255f
             val blue = (pixel and 255) / 255f
-            floats.put(i, if (isDetector) red else (red - mean[0]) / std[0])
-            floats.put(plane + i, if (isDetector) green else (green - mean[1]) / std[1])
-            floats.put(2 * plane + i, if (isDetector) blue else (blue - mean[2]) / std[2])
+            floats.put(i, (red - mean[0]) / std[0])
+            floats.put(plane + i, (green - mean[1]) / std[1])
+            floats.put(2 * plane + i, (blue - mean[2]) / std[2])
         }
         return geometry
     }
@@ -114,23 +116,26 @@ internal class MobileModel(private val context: Context, val kind: String, val t
         session.run(mapOf(inputName to input)).use { result ->
             val inferred = clock.nowNanos()
             val output = result[0].value as Array<Array<FloatArray>>
-            val boxes = ArrayList<Box>()
-            var depth: FloatArray? = null
-            if (isDetector) {
-                for (row in output[0]) {
-                    if (!row.all { it.isFinite() } || row[4] < .15f) continue
-                    val label = labels.optString(row[5].toInt().toString(), "Nesne")
-                    val box = Box(geometry.x(row[0]), geometry.y(row[1]), geometry.x(row[2]), geometry.y(row[3]),
-                        row[4], row[5].toInt(), label)
-                    if (box.right > box.left && box.bottom > box.top) boxes.add(box)
-                }
-            } else {
-                depth = FloatArray(width * height)
-                for (y in 0 until height) output[0][y].copyInto(depth, y * width)
-                check(depth.all { it.isFinite() && it >= 0 }) { "Geçersiz derinlik çıktısı" }
-            }
+            val boxes = if (isDetector) decodeBoxes(output[0], geometry) else emptyList()
+            val depth = if (isDetector) null else decodeDepth(output[0])
             return ModelOutput(boxes, depth, prepared, inferred)
         }
+    }
+
+    private fun decodeBoxes(rows: Array<FloatArray>, geometry: Letterbox): List<Box> =
+        rows.mapNotNull { row ->
+            if (!row.all { it.isFinite() } || row[4] < .15f) return@mapNotNull null
+            val classId = row[5].toInt()
+            val box = Box(geometry.x(row[0]), geometry.y(row[1]), geometry.x(row[2]), geometry.y(row[3]),
+                row[4], classId, labels.optString(classId.toString(), "Nesne"))
+            box.takeIf { it.right > it.left && it.bottom > it.top }
+        }
+
+    private fun decodeDepth(rows: Array<FloatArray>): FloatArray {
+        val depth = FloatArray(width * height)
+        for (y in 0 until height) rows[y].copyInto(depth, y * width)
+        check(depth.all { it.isFinite() && it >= 0 }) { "Geçersiz derinlik çıktısı" }
+        return depth
     }
 
     override fun close() {
