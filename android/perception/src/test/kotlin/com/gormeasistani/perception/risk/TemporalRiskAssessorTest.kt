@@ -128,6 +128,15 @@ class TemporalRiskAssessorTest {
     }
 
     @Test
+    fun missingDepthForOneOfTwoObstacles_staysStopAndScan() {
+        val near = obstacle(ObstacleClass.PERSON, 0.9f, centerX = 0.5f)
+        val far = obstacle(ObstacleClass.CAR, 0.9f, centerX = 0.9f)
+        val depth = FakeDepthMap { box -> if (box.centerX > 0.8f) Meters(3.0) else null }
+        step(near, far, depth = depth)
+        assertEquals(Reason.DEPTH_UNAVAILABLE, (step(near, far, depth = depth) as Guidance.StopAndScan).reason)
+    }
+
+    @Test
     fun obstacleBeyondMediumRange_isLowRisk() {
         warmUp()
         step(person, depth = constantDepth(10.0))

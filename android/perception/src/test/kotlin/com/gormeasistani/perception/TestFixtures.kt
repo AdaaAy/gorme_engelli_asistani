@@ -15,8 +15,8 @@ import com.gormeasistani.perception.frame.NormRect
 import com.gormeasistani.perception.frame.PixelFormat
 import java.nio.ByteBuffer
 
-fun testFrame(timestampNs: Long): Frame =
-    Frame(timestampNs, width = 1, height = 1, rotationDegrees = 0, PixelFormat.RGBA_8888, ByteBuffer.allocate(4))
+fun testFrame(timestampNs: Long, readyAtNs: Long? = null): Frame =
+    Frame(timestampNs, width = 1, height = 1, rotationDegrees = 0, PixelFormat.RGBA_8888, ByteBuffer.allocate(4), readyAtNs)
 
 /** Kutu, verilen yatay merkez etrafında küçük bir dikdörtgen. */
 fun obstacle(label: ObstacleClass, confidence: Float, centerX: Float = 0.5f) =
@@ -33,7 +33,8 @@ class FakeDepthMap(
     override fun distanceIn(box: NormRect): Meters? = distance(box)
 }
 
-fun constantDepth(meters: Double?) = FakeDepthMap { meters?.let { Meters(it) } }
+fun constantDepth(meters: Double?, frameTs: Long = 0) =
+    FakeDepthMap(frameTs) { meters?.let { Meters(it) } }
 
 class FakeDetector(private val onDetect: suspend (Frame) -> DetectionResult) : Detector {
     override val modelInfo = ModelInfo("fake", "0", "fake-engine")

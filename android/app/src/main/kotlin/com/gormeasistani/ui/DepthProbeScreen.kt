@@ -1,5 +1,16 @@
 package com.gormeasistani.ui
 
+import android.graphics.Bitmap
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.repeatOnLifecycle
+import com.gormeasistani.AppContainer
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +48,48 @@ import com.gormeasistani.perception.arcore.DepthProbeState
  * noktanın ölçülen mesafesi. Şerit metreyle kıyaslama içindir (ADR 0001).
  */
 @Composable
-fun DepthProbeScreen(onBack: () -> Unit) {
+fun DepthProbeScreen(container: AppContainer, onBack: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val probeView = remember { ArCoreDepthProbeView(context) }
     val state by probeView.state.collectAsStateWithLifecycle()
+    var experiment by remember { mutableStateOf(false) }
+    var measurement by remember { mutableStateOf<ObjectDepthMeasurement?>(null) }
+    var experimentFailed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(experiment, lifecycleOwner, probeView) {
+        measurement = null
+        experimentFailed = false
+        if (!experiment) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            try {
+                flow {
+                    container.createDetector(extended = true).use { detector ->
+                        probeView.objectFrames.collect { frame ->
+                            val bitmap = Bitmap.createBitmap(frame.colors, frame.width, frame.height, Bitmap.Config.ARGB_8888)
+                            val detections = try {
+                                detector.detectBitmap(bitmap, frame.capturedAtNs).detections.filter { it.confidence >= .35f }
+                            } finally {
+                                bitmap.recycle()
+                            }
+                            val items = detections.sortedByDescending { it.confidence }.take(4).map {
+                                it.modelLabel to frame.distanceMeters(it.box)
+                            }
+                            emit(ObjectDepthMeasurement(
+                                items,
+                                (container.clock.nowNanos() - frame.capturedAtNs) / 1_000_000,
+                            ))
+                        }
+                    }
+                }.flowOn(Dispatchers.Default).collect { measurement = it }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.e("GormeAsistani", "ARCore nesne deneyi", error)
+                experimentFailed = true
+            }
+        }
+    }
 
     BackHandler(onBack = onBack)
 
@@ -99,6 +147,25 @@ fun DepthProbeScreen(onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }
+                Button(onClick = { experiment = !experiment }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(if (experiment) R.string.arcore_object_stop else R.string.arcore_object_start))
+                }
+                if (experiment) {
+                    val measured = measurement
+                    when {
+                        experimentFailed -> Text(stringResource(R.string.arcore_object_error))
+                        measured == null -> Text(stringResource(R.string.perception_depth_waiting))
+                        else -> {
+                            Text(stringResource(R.string.arcore_object_latency, measured.ms))
+                            if (measured.items.isEmpty()) Text(stringResource(R.string.perception_detection_summary, 0))
+                            for ((rawLabel, distance) in measured.items) {
+                                val label = if (rawLabel == "chair") stringResource(R.string.perception_label_chair) else rawLabel
+                                Text(if (distance == null) stringResource(R.string.arcore_object_unknown, label)
+                                    else stringResource(R.string.arcore_object_distance, label, distance))
+                            }
+                        }
+                    }
+                }
                 Button(
                     onClick = onBack,
                     modifier = Modifier
@@ -131,3 +198,4 @@ private fun describe(state: DepthProbeState): String = when (state) {
 }
 
 private const val PERCENT = 100
+private data class ObjectDepthMeasurement(val items: List<Pair<String, Double?>>, val ms: Long)

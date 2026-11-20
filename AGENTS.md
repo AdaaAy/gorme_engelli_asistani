@@ -1,0 +1,25 @@
+# Proje çalışma kuralları
+
+Bu depo, görme engelli kullanıcılar için Android toplu taşıma asistanıdır. Yolculuk akışı durağa yürüme ve engel uyarısı, ESHOT hat numarası okuma, durak takibi ve sesli iniş bildirimidir. Kapsam kararları `docs/adr/` içindedir. Ayrıntılı mimari ve güvenlik kuralları için `CLAUDE.md` geçerlidir.
+
+## Yapı ve önemli dosyalar
+
+- `android/` ana Gradle projesidir. `android/settings.gradle.kts` modülleri, `android/gradle/libs.versions.toml` bağımlılık sürümlerini tanımlar.
+- `android/core/` ortak modelleri, `Guidance` ve gecikme metriklerini içerir. `android/perception/` kamera, algılama hattı ve risk kararlarını, `android/perception-arcore/` isteğe bağlı ARCore ölçümünü içerir.
+- `android/audio/` TTS ve uyarı seslerini, `android/navigation/` rota sözleşmesini, `android/transit/` ESHOT veri sözleşmesini içerir. `android/app/` arayüzü ve modüller arası bağlantıları kurar. Sağlayıcı seçimi `android/app/src/main/kotlin/com/gormeasistani/AppContainer.kt` içindedir.
+- `ml/` model araştırması ve değerlendirmesi, `benchmark/` ortak metrikler ve sonuç şablonları, `docs/adr/` mimari kararlar içindir. `ml/vision-prototype/` bağımsız araştırma prototipidir. Ana Android uygulamasıyla entegrasyonu varsayma.
+
+## Mimari ve güvenlik
+
+- `:perception`, `:navigation` ve `:transit` birbirine bağımlı olmasın. Engel uyarısı `perception → app → audio` yoluyla, rota ve ağ servislerinden bağımsız ilerlesin. Algılama cihaz üzerinde çalışsın.
+- KameraX tiplerini ortak `Frame` modeline taşımadan algılama sözleşmelerine sızdırma. ARCore'u isteğe bağlı tut ve kullanmadan önce desteğini sorgula.
+- Belirsiz algı, güvenilmez mesafe, kamera kaybı veya gecikmede yön önermek yerine `Guidance.StopAndScan` üret. Tek kareye dayanarak yön kararı verme ve güvenilir olmayan mesafeyi sayıya çevirme. `false-safe rate` ve P95 uyarı gecikmesini ölçmeden başarı iddiasında bulunma.
+
+## Kod ve çalışma biçimi
+
+- Kotlin, Jetpack Compose, Coroutines/Flow ve mevcut elle bağımlılık enjeksiyonunu kullan. AGP 9'un yerleşik Kotlin düzenini ve sürüm kataloğunu izle. Kullanıcı metinleri Türkçe `strings.xml` kaynaklarında olsun. Etkileşimler TalkBack ile kullanılabilir ve dokunma alanları en az 48 dp olsun.
+- Görevle ilgili dosyaları ve doğrudan bağımlılıklarını incele. Gereksiz depo taraması, tekrar analiz ve ilgisiz değişikliklerden kaçın. Mevcut mantığı yeniden kullan, amaca yetecek en küçük kod değişikliğini yap.
+- Testi değişen modülden başlayarak seç. Android komutlarını `android/` içinde çalıştır. Doğrulanmamış işlevi çalışır diye sunma.
+- Model ağırlığı, büyük veri seti, APK, keystore ve gizli bilgileri commit'leme. Önemli mimari kararları ADR ile kaydet. Çalışmayı dal ve PR üzerinden yürüt.
+- Özellik durumu, mimari karar veya ölçüm sonucu değişirse ilgili belgeyi aynı PR'da güncelle. Proje durumunu `docs/README.md`, karar gerekçesini `docs/adr/`, ölçüm sonuçlarını `benchmark/results/` altında tut. Cihaz gözlemlerini ve bekleyen doğrulamaları açıkça belirt.
+- Kullanıcıya kısa, açık Türkçe yanıt ver. Yapılan değişikliği, çalıştırılan doğrulamayı ve kalan önemli sınırı belirt.

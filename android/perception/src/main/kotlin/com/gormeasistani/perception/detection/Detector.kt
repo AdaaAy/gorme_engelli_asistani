@@ -13,12 +13,13 @@ interface Detector : AutoCloseable {
 data class ModelInfo(val name: String, val version: String, val engineId: String)
 
 /** Model sınıfları bu ortak listeye eşlenir; risk mantığı model değişince değişmesin. */
-enum class ObstacleClass { PERSON, BICYCLE, CAR, BUS, MOTORCYCLE, POLE, BENCH, STAIRS, CURB, HOLE, OTHER }
+enum class ObstacleClass { PERSON, BICYCLE, CAR, BUS, MOTORCYCLE, POLE, BENCH, CHAIR, STAIRS, CURB, HOLE, OTHER }
 
 data class Detection(
     val label: ObstacleClass,
     val confidence: Float,
     val box: NormRect,
+    val modelLabel: String = label.name,
 )
 
 data class DetectionResult(

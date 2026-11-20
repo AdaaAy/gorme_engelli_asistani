@@ -28,6 +28,7 @@ class AndroidTtsSpeaker(
 
     // Başlatma geri çağrısı asenkron gelir; o ana kadar tts atanmış olur.
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status -> onInit(status) }
+    override val isSpeaking: Boolean get() = tts.isSpeaking
 
     private fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
@@ -49,13 +50,13 @@ class AndroidTtsSpeaker(
         }
     }
 
-    override fun speak(text: String, priority: SpeechPriority) {
-        if (_state.value !is SpeechState.Ready) return
+    override fun speak(text: String, priority: SpeechPriority): Boolean {
+        if (_state.value !is SpeechState.Ready) return false
         val queueMode = when (priority) {
             SpeechPriority.CRITICAL -> TextToSpeech.QUEUE_FLUSH
             SpeechPriority.NORMAL -> TextToSpeech.QUEUE_ADD
         }
-        tts.speak(text, queueMode, null, "utt-${utteranceCounter.incrementAndGet()}")
+        return tts.speak(text, queueMode, null, "utt-${utteranceCounter.incrementAndGet()}") == TextToSpeech.SUCCESS
     }
 
     override fun stop() {

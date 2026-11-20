@@ -18,7 +18,13 @@ android {
     }
 }
 
+androidComponents.onVariants { variant ->
+    val modelAssets = providers.gradleProperty("perceptionModelAssetsDir").orElse("model-assets")
+    variant.sources.assets?.addStaticSourceDirectory(rootProject.file(modelAssets.get()).absolutePath)
+}
+
 dependencies {
+    implementation(libs.onnxruntime)
     api(project(":core"))
 
     implementation(libs.kotlinx.coroutines.android)

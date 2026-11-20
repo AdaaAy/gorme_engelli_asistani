@@ -15,5 +15,7 @@ import com.gormeasistani.perception.detection.DetectionResult
 interface RiskAssessor {
     fun update(detections: DetectionResult, depth: DepthMap?): Guidance
 
+    fun refine(detections: DetectionResult, depth: DepthMap): Guidance? = null
+
     fun reset()
 }

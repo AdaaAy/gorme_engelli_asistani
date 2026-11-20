@@ -1,0 +1,58 @@
+# Görme Asistanı proje dokümantasyonu
+
+Android uygulaması görme engelli kullanıcıların durağa yürümesini, doğru ESHOT
+hattını bulmasını ve doğru durakta inmesini desteklemek için geliştiriliyor.
+Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içinde.
+
+## Güncel durum
+
+| Yolculuk adımı | Durum ve doğrulama | Sıradaki adım |
+|---|---|---|
+| Durağa yürüme | Rota sağlayıcısı için modül ve sözleşme var. Canlı rota doğrulaması bekliyor. | Bir güzergâhta durağa kadar yürüyüş akışını doğrula. |
+| Yürürken engel uyarısı | Ana APK'da ONNX algılama var. Cihazda uyarı duyuldu. [Aşama ölçümünde](../benchmark/results/latency-phases-2026-11-18.md) en yavaş uyarılarda en çok süre kare beklemede geçti. Kamera kaynağına seçilmeyen kareleri de sayan ölçüm eklendi, cihaz doğrulaması bekliyor. | Kamera callback aralıklarıyla tespitin kare seçimini karşılaştır. Model ve sahne bilgisiyle yeniden ölç. Etiketli sahnelerde false-safe rate ölç. |
+| ESHOT hat numarası okuma | Cihazda hat okuma doğrulaması bekliyor. | Etiketli hat tabelası örnekleriyle OCR doğruluğunu ölç. |
+| Durak takibi ve sesli iniş bildirimi | Veri kaynağı ve takip yaklaşımı [ADR 0002](adr/0002-toplu-tasima-verisi-ve-inis-takibi.md) içinde. Canlı yolculuk doğrulaması bekliyor. | Bir ESHOT güzergâhında takip ve iniş bildirimini doğrula. |
+
+20 Kasım cihaz denemesinde kullanıcı art arda durma uyarıları bildirdi.
+Kaydedilen bazı ses istekleri arasında 0,2–0,8 saniye vardı. Süren kesintide
+neden değişiminin kısa aralıklarla acil anons üretmesi tekrar filtresiyle önlendi.
+Önceki oturumun kapanışının yeni oturumun kamera kayıtçısını kaldırmasını
+önlemek için kayıtçı bağlantısı atomik olarak güncellendi.
+Kullanıcı sonraki denemede seslerin birbirini kesmediğini, tekrarların rahatsız
+edici olduğunu ve derinlik sonucunun geç kaldığını bildirdi. Süren durma
+uyarıları için hatırlatma aralığı 15 saniyeye çıkarıldı. İlk kesinti ve yeni kritik
+engel anonsu hemen veriliyor. Debug ekrana derinlik hesabını açıp kapatan
+karşılaştırma düğmesi eklendi. [İlk karşılaştırmada](../benchmark/results/depth-comparison-2026-11-20.md)
+açık ve kapalı oturumlar kaydedildi. Süren uyarılarda yaklaşık 15 saniyelik
+tekrar aralıkları görüldü. Sonraki kapalı oturum 91,9 saniye sürdü.
+Kapalı hesapta model çıkarımı P95'i 153,9 ms'den 96,7 ms'ye düştü.
+Ses isteği P95'inde iyileşme doğrulanmadı. Az ses örneği, kaydedilmeyen model
+ve sahne koşulları ile ölçülmemiş false-safe rate değerlendirmeyi sınırlıyor.
+
+## Belge bağlantıları
+
+ARCore görüntü ve nesne mesafesi ana algılama akışına bağlandı.
+Destek sorgusu başarılı cihazda derinlik seçeneği açıkken ortak ARCore akışı
+kullanılır. Diğer durumda CameraX seçilir. [ADR 0007](adr/0007-arcore-ortak-kamera-ve-mesafe.md)
+uygulamayı ve bekleyen mesafe doğrulamasını açıklar. Tablette ortak ARCore
+akışının çalıştığı görüldü. İlk kontrolde bazı kareler 250 ms sınırını aştı.
+Piksel okuma maliyetini azaltan düzenleme yapıldı. Bilinen mesafelerle
+sayısal doğruluk, yaşam döngüsü geçişleri ve false-safe rate kontrolü bekliyor.
+
+- [Kurulum ve ilk çalıştırma](../README.md)
+- [Geliştirme görevleri ve önerilen iş bölümü](gelistirme-ve-dogrulama-plani.md)
+- [Mimari karar kayıtları](adr/README.md)
+- [Modül sınırları ve güvenlik ilkeleri](../CLAUDE.md)
+- [Ölçüm protokolü ve sonuç şablonları](../benchmark/README.md)
+- [TÜBİTAK 2209-A çalışma belgeleri](tubitak-2209a/00-kapsam-ve-acik-maddeler.md)
+
+## Güncelleme düzeni
+
+21 Kasım PR incelemesinde iki durum regresyon testleriyle düzeltildi.
+Toparlanma sonrasında aynı kesinti yeniden oluştuğunda ilk uyarı tekrar
+aralığını beklemeden veriliyor. Kayıtlı kare yolunda başka kareye ait
+tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
+
+- Özelliği değiştiren PR'da ilgili satırı güncelle. Tamamlanan doğrulamaya bağlantı ver ve bekleyen cihaz denemesini belirt.
+- Mimari karar değiştiğinde ADR'ye bağlamı, seçenekleri, gerekçeyi ve sonuçları yaz.
+- Cihaz denemesinde cihazı, uygulama sürümünü, modeli, sahneyi, örnek sayısını ve sonucu kaydet. Ham kayıtları `benchmark/results/raw/`, paylaşılabilir özeti `benchmark/results/` altında tut.

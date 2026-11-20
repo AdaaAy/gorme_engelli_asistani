@@ -13,6 +13,9 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0002 | [Toplu taşıma verisi ve iniş takibi](0002-toplu-tasima-verisi-ve-inis-takibi.md) | Önerildi |
 | 0003 | [Otobüs içi yönlendirme kapsama alındı](0003-otobus-ici-yonlendirme-kapsama-alindi.md) | Önerildi |
 | 0004 | [Kapsam yalnızca toplu taşıma asistanı](0004-kapsam-toplu-tasima-asistani.md) | Kabul edildi |
+| 0005 | [Mobil model karşılaştırma prototipi](0005-mobil-model-karsilastirma-prototipi.md) | Araştırma |
+| 0006 | [Ana APK'da ONNX algılama](0006-ana-apk-onnx-algilama.md) | Uygulandı, cihaz doğrulaması bekliyor |
+| 0007 | [ARCore ortak kamera ve mesafe](0007-arcore-ortak-kamera-ve-mesafe.md) | Uygulandı, cihaz doğrulaması bekliyor |
 
 Bekleyen kararlar: çıkarım motoru (LiteRT vs ONNX Runtime Mobile), nesne tespit modeli
 (YOLO11n / YOLO26n / MobileNet SSD), harita sağlayıcısı (Google Routes vs Mapbox).

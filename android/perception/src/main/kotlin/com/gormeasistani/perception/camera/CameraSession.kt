@@ -10,9 +10,13 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.lifecycle.LifecycleOwner
 import com.gormeasistani.core.time.MonotonicClock
+import com.gormeasistani.core.metrics.LatencyRecorder
+import com.gormeasistani.core.metrics.NoOpLatencyRecorder
+import com.gormeasistani.core.metrics.PipelineStage
 import com.gormeasistani.perception.frame.Frame
 import com.gormeasistani.perception.frame.FrameSource
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -29,11 +33,20 @@ import kotlinx.coroutines.flow.asStateFlow
  * Neden sınıf: CameraX "use case" mantığıyla çalışır (Preview, ImageAnalysis...). Hepsini
  * aynı anda bağlamak gerekir; tek yerde toplamak kamera sahipliğini netleştirir.
  *
- * Kare zaman damgası, karenin analiz katmanına ulaştığı andır ([clock]). Sensörün kareyi
- * çektiği an değildir; sensör → analiz arası gecikme ölçülen süreye dahil OLMAZ, bu yüzden
- * ölçülen gecikme gerçek uçtan uca gecikmenin alt sınırıdır. Benchmark raporunda belirtilmeli.
+ * Kareye analiz callback'inin girişinde [clock] ile zaman damgası verilir. Hat ve ses
+ * isteği de aynı saatten ölçülür; metrik analizden ses isteğine geçen süredir.
  */
 class CameraSession(private val clock: MonotonicClock) : FrameSource {
+    /** AppContainer oturum başında bağlar, oturum kapanırken kaldırır. */
+    private val latency = AtomicReference<LatencyRecorder>(NoOpLatencyRecorder)
+
+    fun startLatencyRecording(recorder: LatencyRecorder) {
+        latency.set(recorder)
+    }
+
+    fun stopLatencyRecording(recorder: LatencyRecorder) {
+        latency.compareAndSet(recorder, NoOpLatencyRecorder)
+    }
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
 
     /** UI bu isteği `CameraXViewfinder`'a verir. Kamera bağlı değilken null. */
@@ -65,30 +78,33 @@ class CameraSession(private val clock: MonotonicClock) : FrameSource {
     suspend fun bind(context: Context, lifecycleOwner: LifecycleOwner) {
         val provider = ProcessCameraProvider.awaitInstance(context.applicationContext)
         val analysisExecutor = Executors.newSingleThreadExecutor()
-        analysis.setAnalyzer(analysisExecutor) { image -> publish(image) }
-        provider.unbindAll()
-        provider.bindToLifecycle(
-            lifecycleOwner,
-            CameraSelector.DEFAULT_BACK_CAMERA,
-            preview,
-            analysis,
-        )
         try {
+            analysis.setAnalyzer(analysisExecutor) { image -> publish(image, clock.nowNanos()) }
+            provider.bindToLifecycle(
+                lifecycleOwner,
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                preview,
+                analysis,
+            )
             awaitCancellation()
         } finally {
             analysis.clearAnalyzer()
-            provider.unbindAll()
+            provider.unbind(preview, analysis)
             analysisExecutor.shutdown()
             _surfaceRequest.value = null
         }
     }
 
-    private fun publish(image: ImageProxy) {
+    private fun publish(image: ImageProxy, analysisStartedAtNs: Long) {
         // KEEP_ONLY_LATEST: kare kapatılmadan CameraX yenisini vermez; her yolda kapat.
         image.use {
             // Dinleyen yoksa dönüştürme maliyetini ödeme.
             if (_frames.subscriptionCount.value > 0) {
-                _frames.tryEmit(it.toFrame(clock.nowNanos()))
+                val recorder = latency.get()
+                val frame = it.toFrame(analysisStartedAtNs, clock)
+                // Tüketiciye ulaşmadan atılan kareleri de kaydet.
+                recorder.record(frame.timestampNs, PipelineStage.CAMERA_FRAME_AVAILABLE, checkNotNull(frame.readyAtNs))
+                _frames.tryEmit(frame)
             }
         }
     }

@@ -8,8 +8,8 @@ import org.junit.Test
 class LatencyRecorderTest {
 
     private fun InMemoryLatencyRecorder.recordPath(frameTs: Long, captured: Long, audio: Long) {
-        record(frameTs, PipelineStage.FRAME_CAPTURED, captured)
-        record(frameTs, PipelineStage.AUDIO_STARTED, audio)
+        record(frameTs, PipelineStage.FRAME_ANALYSIS_STARTED, captured)
+        record(frameTs, PipelineStage.AUDIO_REQUESTED, audio)
     }
 
     @Test
@@ -18,27 +18,27 @@ class LatencyRecorderTest {
         recorder.recordPath(frameTs = 1, captured = 1_000_000, audio = 51_000_000)
         recorder.recordPath(frameTs = 2, captured = 2_000_000, audio = 262_000_000)
 
-        assertEquals(listOf(50.0, 260.0), recorder.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED))
-        assertEquals(260.0, recorder.endToEndStats()!!.p95, 0.0)
+        assertEquals(listOf(50.0, 260.0), recorder.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED))
+        assertEquals(260.0, recorder.analysisToAudioRequestStats()!!.p95, 0.0)
     }
 
     @Test
     fun framesWithoutBothStages_areExcluded() {
         val recorder = InMemoryLatencyRecorder()
-        recorder.record(1, PipelineStage.FRAME_CAPTURED, 1_000_000) // ses hiç çalmadı (örn. Clear)
+        recorder.record(1, PipelineStage.FRAME_ANALYSIS_STARTED, 1_000_000) // ses hiç çalmadı (örn. Clear)
 
-        assertTrue(recorder.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED).isEmpty())
-        assertNull(recorder.endToEndStats())
+        assertTrue(recorder.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED).isEmpty())
+        assertNull(recorder.analysisToAudioRequestStats())
     }
 
     @Test
     fun duplicateStage_keepsEarliestValue() {
         val recorder = InMemoryLatencyRecorder()
-        recorder.record(1, PipelineStage.FRAME_CAPTURED, 0)
-        recorder.record(1, PipelineStage.AUDIO_STARTED, 10_000_000) // ses sinyali
-        recorder.record(1, PipelineStage.AUDIO_STARTED, 90_000_000) // sonradan TTS
+        recorder.record(1, PipelineStage.FRAME_ANALYSIS_STARTED, 0)
+        recorder.record(1, PipelineStage.AUDIO_REQUESTED, 10_000_000) // ses sinyali
+        recorder.record(1, PipelineStage.AUDIO_REQUESTED, 90_000_000) // sonradan TTS
 
-        assertEquals(listOf(10.0), recorder.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED))
+        assertEquals(listOf(10.0), recorder.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED))
     }
 
     @Test
@@ -48,7 +48,7 @@ class LatencyRecorderTest {
         recorder.recordPath(frameTs = 2, captured = 0, audio = 2_000_000)
         recorder.recordPath(frameTs = 3, captured = 0, audio = 3_000_000)
 
-        assertEquals(listOf(2.0, 3.0), recorder.durationsMs(PipelineStage.FRAME_CAPTURED, PipelineStage.AUDIO_STARTED))
+        assertEquals(listOf(2.0, 3.0), recorder.durationsMs(PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED))
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -70,7 +70,7 @@ class LatencyRecorderTest {
     @Test
     fun jsonl_escapesRunId() {
         val lines = mutableListOf<String>()
-        JsonlLatencyRecorder("a\"b\\c", lines::add).record(1, PipelineStage.FRAME_CAPTURED, 2)
+        JsonlLatencyRecorder("a\"b\\c", lines::add).record(1, PipelineStage.FRAME_ANALYSIS_STARTED, 2)
 
         assertTrue(lines.single().startsWith("""{"run_id":"a\"b\\c","""))
     }
@@ -80,10 +80,10 @@ class LatencyRecorderTest {
         val first = InMemoryLatencyRecorder()
         val second = InMemoryLatencyRecorder()
         val composite = CompositeLatencyRecorder(listOf(first, second))
-        composite.record(1, PipelineStage.FRAME_CAPTURED, 0)
-        composite.record(1, PipelineStage.AUDIO_STARTED, 5_000_000)
+        composite.record(1, PipelineStage.FRAME_ANALYSIS_STARTED, 0)
+        composite.record(1, PipelineStage.AUDIO_REQUESTED, 5_000_000)
 
-        assertEquals(5.0, first.endToEndStats()!!.p95, 0.0)
-        assertEquals(5.0, second.endToEndStats()!!.p95, 0.0)
+        assertEquals(5.0, first.analysisToAudioRequestStats()!!.p95, 0.0)
+        assertEquals(5.0, second.analysisToAudioRequestStats()!!.p95, 0.0)
     }
 }

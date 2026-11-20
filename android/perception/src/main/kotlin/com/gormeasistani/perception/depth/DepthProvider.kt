@@ -6,8 +6,8 @@ import com.gormeasistani.perception.frame.NormRect
 
 /**
  * Birincil aday: Depth Anything V2 Small (iki cihazda da çalışır).
- * ARCore yalnızca destekleyen cihazda, isteğe bağlı ve kalibrasyon/referans amaçlı
- * (bkz. docs/adr/0001-derinlik-arcore-vs-depth-anything-v2.md).
+ * ARCore destekleyen cihazda isteğe bağlı ortak kamera kaynağıyla kullanılır
+ * (bkz. docs/adr/0007-arcore-ortak-kamera-ve-mesafe.md).
  */
 interface DepthProvider : AutoCloseable {
     val id: String

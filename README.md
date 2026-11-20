@@ -1,11 +1,11 @@
 # Görme Asistanı
 
-Görme engelli kullanıcılar için Android çevre asistanı. Yaya navigasyonu, yürürken
-cihaz üzerinde engel algılama ve ESHOT otobüs modu (hat numarası okuma, durak takibi,
-sesli iniş teyidi) içerir.
+Görme engelli kullanıcılar için Android toplu taşıma asistanı. Proje durağa yürürken
+engel uyarısı, ESHOT hat numarasını okuma, durak takibi ve sesli iniş bildirimini kapsar.
 
-> Bitirme projesi, durum: **iskelet**. Kamera önizlemesi, kamera izni ve Türkçe TTS testi
-> çalışıyor. Algılama modelleri benchmark sonrası eklenecek.
+Ana uygulamada cihaz üzerinde ONNX algılama ve sesli engel uyarısı var.
+Özelliklerin doğrulama durumunu ve sıradaki işleri [proje dokümantasyonundan](docs/README.md)
+takip edin.
 
 ## Klasörler
 
@@ -14,7 +14,7 @@ sesli iniş teyidi) içerir.
 | [`android/`](android/) | Android uygulaması (Kotlin, Jetpack Compose, CameraX), çok modüllü Gradle projesi |
 | [`ml/`](ml/) | Model araştırması, export ve masaüstü değerlendirme (Python) |
 | [`benchmark/`](benchmark/) | Ortak test seti tanımı, metrikler, sonuç şablonları |
-| [`docs/adr/`](docs/adr/) | Mimari karar kayıtları |
+| [`docs/`](docs/README.md) | Güncel proje durumu ve mimari karar kayıtlarına bağlantılar |
 | [`CLAUDE.md`](CLAUDE.md) | Mimari kurallar, modül sınırları, güvenlik ilkeleri (ekip + yapay zekâ asistanı için) |
 
 ## Android kurulumu
@@ -31,7 +31,7 @@ sesli iniş teyidi) içerir.
 5. Android Studio'da **Run ▶** düğmesine basın (veya terminalde aşağıdaki komutu çalıştırın).
 
 ```bash
-cd android && ./gradlew installDebug
+cd android && ./gradlew installBitirmeDebug
 ```
 
 6. **Türkçe ses kontrolü:** Ekranda "Türkçe ses verisi eksik" yazarsa tablette

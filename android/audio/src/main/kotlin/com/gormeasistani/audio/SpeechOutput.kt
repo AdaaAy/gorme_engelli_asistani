@@ -19,8 +19,10 @@ sealed interface SpeechState {
 /** Metni sese çeviren her şey. Testlerde sahte uygulama verilir. */
 interface SpeechOutput {
     val state: StateFlow<SpeechState>
+    val isSpeaking: Boolean get() = false
 
-    fun speak(text: String, priority: SpeechPriority = SpeechPriority.NORMAL)
+    /** Motor isteği kabul ederse true döner. */
+    fun speak(text: String, priority: SpeechPriority = SpeechPriority.NORMAL): Boolean
 
     fun stop()
 

@@ -9,6 +9,9 @@ import com.google.ar.core.Config
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import com.gormeasistani.core.time.MonotonicClock
+import com.gormeasistani.core.time.SystemMonotonicClock
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import javax.microedition.khronos.egl.EGLConfig
@@ -17,6 +20,9 @@ import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.BufferOverflow
 
 /**
  * ARCore derinlik testi: kamera görüntüsünü gösterir ve **görüntünün tam ortasındaki**
@@ -28,10 +34,19 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * Threading: `Session.update()` GL thread'inde çalışır; oturumu başlatıp durdurma ana thread'de.
  */
-class ArCoreDepthProbeView(context: Context) : GLSurfaceView(context), GLSurfaceView.Renderer {
+class ArCoreDepthProbeView(
+    context: Context,
+    private val frameSource: ArCoreFrameSource? = null,
+    private val clock: MonotonicClock = SystemMonotonicClock,
+) : GLSurfaceView(context), GLSurfaceView.Renderer {
 
     private val _state = MutableStateFlow<DepthProbeState>(DepthProbeState.Starting)
     val state: StateFlow<DepthProbeState> = _state.asStateFlow()
+    private val _objectFrames = MutableSharedFlow<ArCoreObjectFrame>(
+        extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val objectFrames = _objectFrames.asSharedFlow()
+    private var lastObjectFrame = 0L
 
     private val background = CameraBackgroundRenderer()
     private val sampler = DepthImageSampler(SAMPLE_RADIUS_PX, MIN_VALID_RATIO)
@@ -137,6 +152,8 @@ class ArCoreDepthProbeView(context: Context) : GLSurfaceView(context), GLSurface
         background.createOnGlThread()
         // Doku yeniden yaratıldı: oturuma tekrar bildirilmeli.
         textureBoundSession = null
+        viewportChanged = true
+        lastObjectFrame = 0L
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -163,7 +180,18 @@ class ArCoreDepthProbeView(context: Context) : GLSurfaceView(context), GLSurface
         try {
             val frame = current.update()
             background.draw(frame)
-            publishCenterDepth(frame)
+            if (frameSource == null) publishCenterDepth(frame)
+            val wantsFrames = _objectFrames.subscriptionCount.value > 0 || frameSource?.hasSubscribers == true
+            if (wantsFrames && frame.camera.trackingState == TrackingState.TRACKING &&
+                viewportWidth > 0 && viewportHeight > 0 &&
+                frame.timestamp - lastObjectFrame >= 150_000_000L
+            ) {
+                lastObjectFrame = frame.timestamp
+                frame.copyObjectFrame(viewportWidth, viewportHeight, clock)?.let {
+                    frameSource?.publish(it)
+                    _objectFrames.tryEmit(it)
+                }
+            }
         } catch (e: CameraNotAvailableException) {
             fail(DepthProbeState.Failed.Reason.CAMERA_UNAVAILABLE, e)
         } catch (e: RuntimeException) {

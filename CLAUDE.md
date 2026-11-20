@@ -62,7 +62,7 @@ Kesin kurallar:
 3. **Mesafe uydurulmaz:** Güvenilir değilse `Meters?` null döner.
 4. **Kritik uyarılar düşük gecikmeli:** Önceden kayıtlı kısa sesler (`AlertCuePlayer`,
    SoundPool) önce çalınır, ayrıntıyı TTS sonra söyler. Kritik TTS `QUEUE_FLUSH` ile keser.
-5. **Gecikme hedefi:** Uyarı P95 < 250 ms (`FRAME_CAPTURED` → `AUDIO_STARTED`).
+5. **Gecikme hedefi:** Uyarı P95 < 250 ms. Debug kaydı analiz callback'inden ses isteğine kadar olan süreyi ölçer (`FRAME_ANALYSIS_STARTED` → `AUDIO_REQUESTED`).
    Ortalama değil kötü durum ölçülür. Performans iddiası ancak ölçümle yapılır.
 6. **Algılama tamamen cihaz üzerinde.** Harita, rota ve ESHOT verisi internet kullanabilir.
 7. En kritik metrik **false-safe rate**: engel varken "temiz" demek. Değişiklikler bunu artırmamalı.
