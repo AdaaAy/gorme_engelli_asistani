@@ -29,6 +29,14 @@ Kapalı hesapta model çıkarımı P95'i 153,9 ms'den 96,7 ms'ye düştü.
 Ses isteği P95'inde iyileşme doğrulanmadı. Az ses örneği, kaydedilmeyen model
 ve sahne koşulları ile ölçülmemiş false-safe rate değerlendirmeyi sınırlıyor.
 
+G01 deney kaydı JSONL v2 ile standartlaştırıldı. Cihaz/derleme/model/kamera
+bağlamı oturum başında, sahne koşulları debug deney dosyasından kaydediliyor.
+Karar kimliği, StopAndScan ve anons filtresi nedenleri ile başarısız, yarım kalan
+ve eşleşmeyen olay sayaçları eklendi. [Deney protokolü](../benchmark/README.md)
+kurulum ve rapor alanlarını açıklar. Yeni biçimin iki cihazda CameraX/ARCore
+Logcat doğrulaması ve gerçek sahne ölçümleri bekliyor. Gecikme veya false-safe
+rate iyileşmesi iddiası yoktur.
+
 ## Belge bağlantıları
 
 ARCore görüntü ve nesne mesafesi ana algılama akışına bağlandı.

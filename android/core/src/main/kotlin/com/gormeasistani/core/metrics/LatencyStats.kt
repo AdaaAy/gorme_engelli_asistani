@@ -4,6 +4,9 @@ import kotlin.math.ceil
 
 /** Algılama hattının aşamaları. Benchmark JSONL şemasındaki `stage` alanıyla aynı adlar. */
 enum class PipelineStage {
+    SESSION_STARTED,
+    SESSION_ENDED,
+    ANALYSIS_FAILED,
     CAMERA_FRAME_AVAILABLE,
     FRAME_ANALYSIS_STARTED,
     FRAME_READY,
@@ -12,6 +15,7 @@ enum class PipelineStage {
     MODEL_INFERENCE_FINISHED,
     INFERENCE_DONE,
     GUIDANCE_EMITTED,
+    DECISION_EVALUATED,
     AUDIO_REQUESTED,
     AUDIO_SUPPRESSED,
     AUDIO_UNAVAILABLE,

@@ -29,6 +29,8 @@ sealed interface Guidance {
     data class StopAndScan(
         override val sourceFrameTimestampNs: Long,
         val reason: Reason,
+        /** Watchdog/kaynak hatası bir analiz karesinden türemez. */
+        val frameBased: Boolean = true,
     ) : Guidance {
         enum class Reason {
             LOW_CONFIDENCE,

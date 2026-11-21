@@ -36,12 +36,15 @@ class AnnouncementGate(
     private var lastAnnouncedNs: Long = 0
     private var interruptionAnnounced = false
 
-    fun shouldAnnounce(guidance: Guidance): Boolean {
+    fun shouldAnnounce(guidance: Guidance): Boolean = suppressionReason(guidance) == null
+
+    /** null kabul; diğer değerler kararlı kayıt kodlarıdır. Durumu yalnızca bir kez ilerletir. */
+    fun suppressionReason(guidance: Guidance): String? {
         if (guidance is Guidance.Clear || guidance is Guidance.Warn) interruptionAnnounced = false
         val key = keyOf(guidance)
         if (key == null) {
             if (minimumGap == Duration.ZERO) lastKey = null
-            return false
+            return "CLEAR_SILENT"
         }
         val now = clock.nowNanos()
         val interrupted = guidance.isPerceptionInterrupted()
@@ -49,21 +52,21 @@ class AnnouncementGate(
         // Aynı kesinti sürerken neden değişmesi ikinci bir acil anons oluşturmasın.
         if (key is Key.Stop && lastKey is Key.Stop && !newInterruption &&
             now - lastAnnouncedNs < stopRepeatInterval.inWholeNanoseconds
-        ) return false
+        ) return "STOP_REPEAT_INTERVAL"
         val changed = key != lastKey
         val newlyCritical = key is Key.Warn && key.level == Risk.CRITICAL &&
             (lastKey as? Key.Warn)?.level != Risk.CRITICAL
         if (lastKey != null && now - lastAnnouncedNs < minimumGap.inWholeNanoseconds &&
             !newlyCritical && !newInterruption
-        ) return false
+        ) return "MINIMUM_GAP"
         val interval = if (key is Key.Stop) stopRepeatInterval else repeatInterval
         val reminderDue = now - lastAnnouncedNs >= interval.inWholeNanoseconds
-        if (!changed && !reminderDue && !newInterruption) return false
+        if (!changed && !reminderDue && !newInterruption) return "REPEAT_INTERVAL"
 
         lastKey = key
         lastAnnouncedNs = now
         if (interrupted) interruptionAnnounced = true
-        return true
+        return null
     }
 
     private fun keyOf(guidance: Guidance): Key? = when (guidance) {

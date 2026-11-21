@@ -119,6 +119,86 @@ Sonra model ve sahneyi koruyup derinlik hesabını kapatarak bir dakika daha den
 Her iki oturumun kare bekleme ve model çıkarımı P95'lerini, ses örneği sayılarını
 ve başlangıç yükünü birlikte değerlendir. Metre tahminlerinin doğrulanması bekliyor.
 
+## G01: Tekrarlanabilir deney kaydı (JSONL v2)
+
+Her debug oturumu `SESSION_STARTED` ile cihaz, Android sürümü, derleme commit'i,
+`source_dirty`, APK kimliği/sürümü/flavor, ONNX Runtime sürümü/CPU iş parçacıkları,
+kamera kaynağı ve seçilen modellerin dosya adı/SHA-256/NCHW girdi boyutunu yazar.
+Özetler paket içindeki `models.json` değerleridir; model yükleyicisi çalıştırmadan
+önce dosyayı bu özetle doğrular. Seçim kaydı başarılı model yüklemesini kanıtlamaz;
+başlatma hatalarını da incele. ARCore derinliği `ARCORE`, kapalı hesap `DISABLED`
+olarak işaretlenir. Model/kamera/derinlik seçimi değişince yeni oturum açılır.
+
+Sahne koşullarını deneyi yapan kişi girmelidir. Deneyden önce
+[`templates/benchmark-session.json`](templates/benchmark-session.json) dosyasındaki
+örnekleri gerçek bilgilerle değiştir: `scene_id`, `lighting`, `camera_height_cm`,
+`image_orientation` (portrait/landscape ve gerekiyorsa açı), `distance_m`
+(şerit metre referansı; uygulama tahmini değildir), `thermal_state`
+(`COLD_START` veya `WARMED`). Ölçülmeyen alanlara `UNKNOWN` yaz. Soğuk başlangıç
+uygulama/model ilk yüklemesini, ısınmış çalışma önceki çıkarımlar sonrasını ifade
+eder; ısınma süresini sahne kimliğine veya deney notuna ekle.
+
+Depo kökünde, algılamayı başlatmadan önce dosyayı debug uygulamasına koy:
+
+```powershell
+$adb = "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
+& $adb push .\benchmark\templates\benchmark-session.json /data/local/tmp/benchmark-session.json
+& $adb shell run-as com.gormeasistani mkdir -p files
+& $adb shell run-as com.gormeasistani cp /data/local/tmp/benchmark-session.json files/benchmark-session.json
+```
+
+Birden çok cihaz bağlıysa her adb çağrısına `-s SERI_NO` ekle. TÜBİTAK flavor
+paketi `com.gormeasistani.tubitak` olur. Dosya kalıcıdır: **her deneyden önce
+güncelle**, sonra algılamayı yeniden başlat. Oturum içinde sahne/ışık/yükseklik/
+yön/mesafe değişirse yeni oturum aç. Dosya yok/bozuk veya alan boşsa `UNKNOWN`
+yazılır; engel uyarısı engellenmez. `missing_metadata` boş olmayan oturumlar tam
+bağlamlı karşılaştırmaya uygun sayılmaz. `source_dirty=true`, commit dışında
+izlenen dosyalarda yerel değişiklik olduğunu belirtir. Karşılaştırma APK'sını
+temiz commit'ten üret; izlenmeyen kaynak dosyalarını derlemeden önce commit'le.
+
+`DECISION_EVALUATED` ses katmanına ulaşan her kararı oturum içinde benzersiz
+`decision_id` ile numaralar. Aynı kareden gelen ilk ve derinlik sonrası karar
+farklı kimlik taşır. `guidance`, `stop_reason`, uyarıda `risk`/`direction` yazılır.
+Ses sonucu aynı kimliği taşır:
+
+- `AUDIO_REQUESTED`: kabul edilen ilk kanal `audio_channel=CUE/TTS`.
+- `AUDIO_SUPPRESSED`: `filter_reason=SPEECH_BUSY`, `STOP_REPEAT_INTERVAL`,
+  `MINIMUM_GAP` veya `REPEAT_INTERVAL`. Clear sessizdir; ses sonucu beklenmez.
+- `AUDIO_UNAVAILABLE`: `failure_reason=NO_AUDIO_ACCEPTED`.
+- Watchdog/kaynak kesintisi: `event_source=NON_FRAME`, `frame_ts_ns=null`.
+  Anons sayaçlarına girer, analiz gecikmesine girmez.
+- `ANALYSIS_FAILED`: tespit istisnası, eski kare, tespit kare uyuşmazlığı veya
+  model/hat başlatma hatasının `failure_reason` kodu. Sayaç olay sayısıdır;
+  aynı karede birden çok hata olabilir.
+
+Özet `metadata`, `missing_metadata`, karar/StopAndScan/filtre/hata dağılımları ve
+şu sayaçları içerir:
+
+| Alan | Anlamı |
+|---|---|
+| `n_analysis_failed`, `n_audio_unavailable` | Başarısız işlem/ses sonucu olayları |
+| `n_incomplete_analysis_frames` | Analizi başlamış ama `GUIDANCE_EMITTED` yok |
+| `n_decisions_without_audio_outcome` | Clear dışında, ses sonucu bulunmayan karar |
+| `n_audio_outcomes_without_decision` | Karar kimliğiyle eşleşmeyen ses sonucu |
+| `n_frames_with_multiple_decisions` | Birden fazla değerlendirilen kararı olan kare |
+| `n_non_frame_decisions` | Kare dışı karar |
+| `n_events_without_analysis_start` | Karar, ses sonucu ve hata olaylarından analizle eşleşmeyenler |
+| `n_audio_requests_without_analysis_start` | Analizle eşleşmeyen ses istekleri |
+| `n_metadata_conflicts` | İlk oturum başlangıcıyla çakışan sonraki başlangıçlar |
+| `session_ended` | Kapanış satırı var mı? |
+
+Eşleşmeyen olaylar beklenen kare dışı olayları da kapsar; her biri hata değildir.
+Kapanış satırı yokluğu kesilmiş Logcat ile uygulama çökmesini ayırt etmez.
+Eski kayıtlarda bulunmayan nedenler `UNKNOWN`, bağlam alanları eksik raporlanır.
+Arka plan derinliğinin `DepthStatus` sonuçları henüz ayrı olay sayacı değildir.
+
+P95 tanımı korunur: kare başına kabul edilen **ilk** ses isteği. Karar sayaçları
+ayrı kalır. Yinelenen aşamalarda en erken zaman alınır, oturumlar sıralanır,
+eşit en yavaş örneklerde küçük kare kimliği seçilir. Aynı kayıt yeniden
+özetlendiğinde aynı JSON üretilir; satır sırası değişse de sonuç değişmez.
+Tekrarlanan satırlar olay sayaçlarına tekrar girer; kayıt birleştirirken aynı
+veriyi iki kez ekleme. JSONL v1 okumaya devam edilir.
+
 ## Sonuç şablonları
 
 - [İlk cihaz gecikme ölçümü](results/latency-baseline.md)

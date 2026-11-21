@@ -1,0 +1,8 @@
+{
+  "scene_id": "G01-S01",
+  "lighting": "daylight_indoor",
+  "camera_height_cm": "120",
+  "image_orientation": "portrait",
+  "distance_m": "2.0",
+  "thermal_state": "COLD_START"
+}

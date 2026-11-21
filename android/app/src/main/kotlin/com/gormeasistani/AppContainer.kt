@@ -10,6 +10,7 @@ import com.gormeasistani.audio.guidance.AnnouncementGate
 import com.gormeasistani.audio.guidance.GuidanceAnnouncer
 import com.gormeasistani.audio.guidance.ResourceGuidanceMessages
 import com.gormeasistani.core.metrics.JsonlLatencyRecorder
+import com.gormeasistani.core.metrics.PipelineStage
 import com.gormeasistani.core.metrics.LatencyRecorder
 import com.gormeasistani.core.metrics.NoOpLatencyRecorder
 import com.gormeasistani.core.model.Meters
@@ -86,7 +87,10 @@ class AppContainer(context: Context) {
                 depthComputationEnabled -> "on"
                 else -> "off"
             }
-            JsonlLatencyRecorder("${UUID.randomUUID()}-depth-$depthMode") { Log.i("PerceptionLatency", it) }
+            JsonlLatencyRecorder("${UUID.randomUUID()}-depth-$depthMode") { Log.i("PerceptionLatency", it) }.also {
+                it.recordEvent(null, PipelineStage.SESSION_STARTED, clock.nowNanos(),
+                    benchmarkSession(appContext, source, extendedDetector, depthComputationEnabled))
+            }
         } else {
             NoOpLatencyRecorder
         }
@@ -110,6 +114,8 @@ class AppContainer(context: Context) {
                         OnnxMetricDepth(appContext)
                     } catch (error: Exception) {
                         logPerceptionError(error)
+                        latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                            mapOf("failure_reason" to "DEPTH_INITIALIZATION_FAILED"))
                         null
                     }
                     depth.use {
@@ -132,13 +138,16 @@ class AppContainer(context: Context) {
                 }
             }.catch { error ->
                 logPerceptionError(error)
-                emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.PIPELINE_STALLED))
+                latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                    mapOf("failure_reason" to "PIPELINE_EXCEPTION"))
+                emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.PIPELINE_STALLED, frameBased = false))
             }.flowOn(Dispatchers.Default).collect {
                 onGuidance(it)
                 announcer.announce(it)
             }
             awaitCancellation()
         } finally {
+            latency.recordEvent(null, PipelineStage.SESSION_ENDED, clock.nowNanos())
             camera?.stopLatencyRecording(latency)
             arCore?.stopLatencyRecording(latency)
             speech.stop()

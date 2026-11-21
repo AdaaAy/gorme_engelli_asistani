@@ -28,37 +28,59 @@ class GuidanceAnnouncer(
     private val clock: MonotonicClock,
     private val latency: LatencyRecorder = NoOpLatencyRecorder,
 ) {
+    private var decisionSequence = 0L
+    private var details: Map<String, String> = emptyMap()
+
     fun announce(guidance: Guidance) {
+        details = buildMap {
+            put("decision_id", (++decisionSequence).toString())
+            put("event_source", if (guidance is Guidance.StopAndScan && !guidance.frameBased) "NON_FRAME" else "FRAME")
+            put("guidance", when (guidance) {
+                is Guidance.Clear -> "CLEAR"
+                is Guidance.Warn -> "WARN"
+                is Guidance.StopAndScan -> "STOP_AND_SCAN"
+            })
+            if (guidance is Guidance.StopAndScan) put("stop_reason", guidance.reason.name)
+            if (guidance is Guidance.Warn) {
+                put("risk", guidance.level.name)
+                put("direction", guidance.direction.name)
+            }
+        }
+        record(guidance, PipelineStage.DECISION_EVALUATED, clock.nowNanos())
         if (guidance is Guidance.Clear) {
             gate.shouldAnnounce(guidance)
             return
         }
         val criticalObstacle = guidance is Guidance.Warn && guidance.level == Risk.CRITICAL
         val speechBusy = speech.isSpeaking && !criticalObstacle && !guidance.isPerceptionInterrupted()
-        if (speechBusy || !gate.shouldAnnounce(guidance)) {
-            record(guidance, PipelineStage.AUDIO_SUPPRESSED, clock.nowNanos())
+        val suppression = if (speechBusy) "SPEECH_BUSY" else gate.suppressionReason(guidance)
+        if (suppression != null) {
+            record(guidance, PipelineStage.AUDIO_SUPPRESSED, clock.nowNanos(), "filter_reason" to suppression)
             return
         }
 
         val cue = cueFor(guidance)
         val cueRequestAt = clock.nowNanos()
         val cueAccepted = cue != null && cues.play(cue)
-        if (cueAccepted) record(guidance, PipelineStage.AUDIO_REQUESTED, cueRequestAt)
+        if (cueAccepted) record(guidance, PipelineStage.AUDIO_REQUESTED, cueRequestAt, "audio_channel" to "CUE")
 
         val text = messages.describe(guidance)
         val speechRequestAt = clock.nowNanos()
         val speechAccepted = text != null && speech.speak(text, priorityFor(guidance))
         if (!cueAccepted) {
             if (speechAccepted) {
-                record(guidance, PipelineStage.AUDIO_REQUESTED, speechRequestAt)
+                record(guidance, PipelineStage.AUDIO_REQUESTED, speechRequestAt, "audio_channel" to "TTS")
             } else {
-                record(guidance, PipelineStage.AUDIO_UNAVAILABLE, clock.nowNanos())
+                record(guidance, PipelineStage.AUDIO_UNAVAILABLE, clock.nowNanos(), "failure_reason" to "NO_AUDIO_ACCEPTED")
             }
         }
     }
 
-    private fun record(guidance: Guidance, stage: PipelineStage, timeNs: Long) {
-        latency.record(guidance.sourceFrameTimestampNs, stage, timeNs)
+    private fun record(guidance: Guidance, stage: PipelineStage, timeNs: Long,
+                       vararg extra: Pair<String, String>) {
+        val frame = if (guidance is Guidance.StopAndScan && !guidance.frameBased) null
+                    else guidance.sourceFrameTimestampNs
+        latency.recordEvent(frame, stage, timeNs, details + extra)
     }
 
     private fun cueFor(guidance: Guidance): AlertCue? = when (guidance) {

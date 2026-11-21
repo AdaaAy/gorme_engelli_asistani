@@ -36,6 +36,32 @@ class GuidanceAnnouncerTest {
         Guidance.Warn(frameTs, level, direction, Meters(1.0))
 
     @Test
+    fun recordsSeparateDecisionsAndExplicitNonFrameInterruption() {
+        data class Recorded(val frame: Long?, val stage: PipelineStage, val details: Map<String, String>)
+        val events = mutableListOf<Recorded>()
+        val recorder = object : com.gormeasistani.core.metrics.LatencyRecorder {
+            override fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long) = Unit
+            override fun recordEvent(frameTimestampNs: Long?, stage: PipelineStage, timeNs: Long,
+                                     details: Map<String, String>) {
+                events += Recorded(frameTimestampNs, stage, details)
+            }
+        }
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 3.seconds), clock, recorder)
+        subject.announce(Guidance.StopAndScan(1, Reason.LOW_CONFIDENCE))
+        subject.announce(Guidance.StopAndScan(1, Reason.DEPTH_UNAVAILABLE))
+        subject.announce(Guidance.StopAndScan(99, Reason.CAMERA_UNAVAILABLE, frameBased = false))
+        val decisions = events.filter { it.stage == PipelineStage.DECISION_EVALUATED }
+        assertEquals(listOf("1", "2", "3"), decisions.map { it.details["decision_id"] })
+        assertEquals(listOf(1L, 1L, null), decisions.map { it.frame })
+        assertEquals("NON_FRAME", decisions.last().details["event_source"])
+        assertEquals("CAMERA_UNAVAILABLE", decisions.last().details["stop_reason"])
+        val suppressed = events.single { it.stage == PipelineStage.AUDIO_SUPPRESSED }
+        assertEquals("2", suppressed.details["decision_id"])
+        assertEquals("STOP_REPEAT_INTERVAL", suppressed.details["filter_reason"])
+    }
+
+    @Test
     fun cueIsPlayedBeforeSpeech() {
         announcer.announce(warn(Risk.MEDIUM))
 

@@ -76,6 +76,17 @@ class LatencyRecorderTest {
     }
 
     @Test
+    fun jsonl_preservesDecisionContextAndNullFrame() {
+        val lines = mutableListOf<String>()
+        JsonlLatencyRecorder("run", lines::add).recordEvent(null, PipelineStage.AUDIO_SUPPRESSED, 10,
+            mapOf("decision_id" to "2", "filter_reason" to "SPEECH_BUSY", "note" to "\u0001"))
+        assertTrue(lines.single().contains("\"frame_ts_ns\":null"))
+        assertTrue(lines.single().contains("\"decision_id\":\"2\""))
+        assertTrue(lines.single().contains("\"filter_reason\":\"SPEECH_BUSY\""))
+        assertTrue(lines.single().contains("\\u0001"))
+    }
+
+    @Test
     fun composite_forwardsToAll() {
         val first = InMemoryLatencyRecorder()
         val second = InMemoryLatencyRecorder()
