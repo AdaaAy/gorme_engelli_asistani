@@ -156,9 +156,11 @@ bağlamlı karşılaştırmaya uygun sayılmaz. `source_dirty=true`, commit dı�
 izlenen dosyalarda yerel değişiklik olduğunu belirtir. Karşılaştırma APK'sını
 temiz commit'ten üret; izlenmeyen kaynak dosyalarını derlemeden önce commit'le.
 
-`DECISION_EVALUATED` ses katmanına ulaşan her kararı oturum içinde benzersiz
-`decision_id` ile numaralar. Aynı kareden gelen ilk ve derinlik sonrası karar
-farklı kimlik taşır. `guidance`, `stop_reason`, uyarıda `risk`/`direction` yazılır.
+`GUIDANCE_EMITTED`, kararı akışa teslim etmeden önce oturum içinde benzersiz
+`decision_id` ile kaydeder. Kare, derinlik, watchdog ve uygulama hata kararları
+aynı oturum sayacını kullanır. `DECISION_EVALUATED`, ses katmanına ulaşan kararda
+aynı kimliği korur. Aynı kareden gelen ilk ve derinlik sonrası karar farklı
+kimlik taşır. `guidance`, `stop_reason`, uyarıda `risk`/`direction` yazılır.
 Ses sonucu aynı kimliği taşır:
 
 - `AUDIO_REQUESTED`: kabul edilen ilk kanal `audio_channel=CUE/TTS`.
@@ -169,7 +171,11 @@ Ses sonucu aynı kimliği taşır:
   Anons sayaçlarına girer, analiz gecikmesine girmez.
 - `ANALYSIS_FAILED`: tespit istisnası, eski kare, tespit kare uyuşmazlığı veya
   model/hat başlatma hatasının `failure_reason` kodu. Sayaç olay sayısıdır;
-  aynı karede birden çok hata olabilir.
+  aynı karede birden çok hata olabilir. Derinlik çağrısının istisnası
+  `DEPTH_ESTIMATION_EXCEPTION`, boş sonucu `DEPTH_ESTIMATE_UNAVAILABLE` olarak
+  kare kimliği ve `depth_provider` ile kaydedilir. Kayıtlı kare, ortak ARCore
+  derinliği ve arka plan çıkarımı aynı yolu kullanır. Normal coroutine iptali
+  başarısızlık sayılmaz.
 
 Özet `metadata`, `missing_metadata`, karar/StopAndScan/filtre/hata dağılımları ve
 şu sayaçları içerir:
@@ -178,9 +184,11 @@ Ses sonucu aynı kimliği taşır:
 |---|---|
 | `n_analysis_failed`, `n_audio_unavailable` | Başarısız işlem/ses sonucu olayları |
 | `n_incomplete_analysis_frames` | Analizi başlamış ama `GUIDANCE_EMITTED` yok |
-| `n_decisions_without_audio_outcome` | Clear dışında, ses sonucu bulunmayan karar |
+| `n_produced_decisions` | Üretim kaydında kimliği bulunan karar |
+| `n_decisions_without_evaluation` | Üretilmiş fakat ses katmanına teslim/değerlendirme kaydı olmayan karar (Clear dahil) |
+| `n_decisions_without_audio_outcome` | Üretilen veya değerlendirilen kararlardan Clear dışında ses sonucu bulunmayanlar |
 | `n_audio_outcomes_without_decision` | Karar kimliğiyle eşleşmeyen ses sonucu |
-| `n_frames_with_multiple_decisions` | Birden fazla değerlendirilen kararı olan kare |
+| `n_frames_with_multiple_decisions` | Birden fazla üretilen veya değerlendirilen kararı olan kare |
 | `n_non_frame_decisions` | Kare dışı karar |
 | `n_events_without_analysis_start` | Karar, ses sonucu ve hata olaylarından analizle eşleşmeyenler |
 | `n_audio_requests_without_analysis_start` | Analizle eşleşmeyen ses istekleri |
@@ -190,7 +198,14 @@ Ses sonucu aynı kimliği taşır:
 Eşleşmeyen olaylar beklenen kare dışı olayları da kapsar; her biri hata değildir.
 Kapanış satırı yokluğu kesilmiş Logcat ile uygulama çökmesini ayırt etmez.
 Eski kayıtlarda bulunmayan nedenler `UNKNOWN`, bağlam alanları eksik raporlanır.
-Arka plan derinliğinin `DepthStatus` sonuçları henüz ayrı olay sayacı değildir.
+Karar dağılımları ve aynı karede çoklu karar sayısı, üretim ve değerlendirme
+kayıtlarını kimlikle birleştirir; bir karar iki kez sayılmaz. `n_decisions` ses
+katmanında değerlendirilen karar sayısı olarak kalır. Üretilip teslim edilmeyen
+kararlar, normal oturum iptalinde de oluşabilir; ses verilmiş gibi yorumlanmaz.
+Önceki v1/v2 kayıtlarında kimlikli üretim olayı bulunmayabilir: yeni üretim ve
+teslim kaybı sayaçları yalnızca mevcut kimlikli üretim kayıtlarına dayanır.
+`DepthStatus` durumlarının tamamı ayrıca sayılmaz; derinlik çağrısının istisna
+ve boş sonuçları başarısızlık dağılımında yer alır.
 
 P95 tanımı korunur: kare başına kabul edilen **ilk** ses isteği. Karar sayaçları
 ayrı kalır. Yinelenen aşamalarda en erken zaman alınır, oturumlar sıralanır,

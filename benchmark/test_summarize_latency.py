@@ -100,6 +100,57 @@ class ExperimentSummaryTest(unittest.TestCase):
         self.assertEqual(result["n_audio_requested"], 1)
         self.assertEqual(result["n_events_without_analysis_start"], 1)
 
+    def test_produced_decision_without_delivery_is_reported(self):
+        rows = [
+            dict(run_id="cancelled", frame_ts_ns=1, stage="FRAME_ANALYSIS_STARTED", t_ns=1),
+            dict(run_id="cancelled", frame_ts_ns=1, stage="GUIDANCE_EMITTED", t_ns=2,
+                 decision_id="1", guidance="STOP_AND_SCAN", stop_reason="DEPTH_UNAVAILABLE"),
+            dict(run_id="cancelled", frame_ts_ns=None, stage="SESSION_ENDED", t_ns=3),
+        ]
+        result = next(summarize(rows))
+        self.assertEqual(result["n_produced_decisions"], 1)
+        self.assertEqual(result["n_decisions_without_evaluation"], 1)
+        self.assertEqual(result["n_decisions_without_audio_outcome"], 1)
+        self.assertEqual(result["stop_reasons"], {"DEPTH_UNAVAILABLE": 1})
+        self.assertEqual(result, next(summarize(reversed(rows))))
+
+    def test_refinement_lost_after_first_decision_is_still_distinct(self):
+        def event(stage, time, id, guidance, frame=1):
+            return dict(run_id="refined", frame_ts_ns=frame, stage=stage, t_ns=time,
+                        decision_id=id, guidance=guidance)
+        rows = [
+            event("GUIDANCE_EMITTED", 1, "1", "CLEAR"),
+            event("DECISION_EVALUATED", 2, "1", "CLEAR"),
+            event("GUIDANCE_EMITTED", 3, "2", "WARN"),
+            event("GUIDANCE_EMITTED", 4, "3", "STOP_AND_SCAN", None),
+        ]
+        rows[-1]["event_source"] = "NON_FRAME"
+        result = next(summarize(rows))
+        self.assertEqual(result["n_produced_decisions"], 3)
+        self.assertEqual(result["n_decisions"], 1)
+        self.assertEqual(result["n_decisions_without_evaluation"], 2)
+        self.assertEqual(result["n_decisions_without_audio_outcome"], 2)
+        self.assertEqual(result["n_frames_with_multiple_decisions"], 1)
+        self.assertEqual(result["decision_types"], {"CLEAR": 1, "WARN": 1, "STOP_AND_SCAN": 1})
+        self.assertEqual(result["n_non_frame_decisions"], 1)
+        self.assertEqual(result["n_latency_samples"], 0)
+
+    def test_delivered_decision_is_not_counted_twice(self):
+        rows = [dict(run_id="ok", frame_ts_ns=1, stage=stage, t_ns=time,
+                     decision_id="1", guidance="WARN")
+                for time, stage in enumerate(["GUIDANCE_EMITTED", "DECISION_EVALUATED", "AUDIO_REQUESTED"])]
+        result = next(summarize(rows))
+        self.assertEqual(result["decision_types"], {"WARN": 1})
+        self.assertEqual(result["n_decisions_without_evaluation"], 0)
+        self.assertEqual(result["n_decisions_without_audio_outcome"], 0)
+
+    def test_depth_failure_reason_is_in_summary(self):
+        rows = [dict(run_id="depth", frame_ts_ns=1, stage="ANALYSIS_FAILED", t_ns=1,
+                     failure_reason="DEPTH_ESTIMATION_EXCEPTION", depth_provider="fake-depth")]
+        result = next(summarize(rows))
+        self.assertEqual(result["n_analysis_failed"], 1)
+        self.assertEqual(result["failure_reasons"], {"DEPTH_ESTIMATION_EXCEPTION": 1})
+
     def test_run_order_is_stable(self):
         rows = [dict(run_id=run, frame_ts_ns=1, stage="FRAME_ANALYSIS_STARTED", t_ns=0)
                 for run in ["z", "a"]]

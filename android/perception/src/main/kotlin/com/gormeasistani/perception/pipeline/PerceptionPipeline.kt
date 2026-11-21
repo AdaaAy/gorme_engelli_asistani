@@ -1,5 +1,6 @@
 package com.gormeasistani.perception.pipeline
 
+import com.gormeasistani.core.metrics.GuidanceEvents
 import com.gormeasistani.core.metrics.LatencyRecorder
 import com.gormeasistani.core.metrics.NoOpLatencyRecorder
 import com.gormeasistani.core.metrics.PipelineStage
@@ -55,6 +56,7 @@ class PerceptionPipeline(
     private val maxFrameAge: Duration,
     private val latency: LatencyRecorder = NoOpLatencyRecorder,
     private val onError: (Throwable) -> Unit = {},
+    private val decisions: GuidanceEvents = GuidanceEvents(latency, clock),
 ) {
     init {
         require(maxFrameAge.isPositive()) { "maxFrameAge pozitif olmalı: $maxFrameAge" }
@@ -65,7 +67,7 @@ class PerceptionPipeline(
         source.frames.conflate().collect { frame -> emit(process(frame)) }
     }.catch { cause ->
         onError(cause)
-        emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE, frameBased = false))
+        emit(decisions.emitted(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE, frameBased = false)))
     }
 
     /**
@@ -103,7 +105,7 @@ class PerceptionPipeline(
                         } else {
                             Guidance.StopAndScan.Reason.PIPELINE_STALLED
                         }
-                        send(Guidance.StopAndScan(now, reason, frameBased = false))
+                        send(decisions.emitted(Guidance.StopAndScan(now, reason, frameBased = false)))
                     }
                 }
             }
@@ -111,7 +113,7 @@ class PerceptionPipeline(
         val depthWorker = depth?.takeUnless { depthWithFrame }?.let { provider ->
             launch(Dispatchers.Default) {
                 for (frame in depthFrames) {
-                    val estimate = guarded { provider.estimate(frame) }
+                    val estimate = estimateDepth(frame, provider)
                     state.withLock {
                         val result = latest
                         val status = when {
@@ -123,7 +125,7 @@ class PerceptionPipeline(
                             else -> {
                                 val refined = assessor.refine(result, estimate)
                                 if (refined is Guidance.Warn) {
-                                    send(finish(frame, refined))
+                                    send(finish(refined))
                                     DepthStatus.ACCEPTED
                                 } else {
                                     DepthStatus.NO_RELIABLE_DISTANCE
@@ -150,7 +152,7 @@ class PerceptionPipeline(
                 }
                 // Kaynağın aynı kareyle kopyaladığı derinlik ek çıkarım beklemez.
                 val frameDepth = if (depthWithFrame && useDepthForGuidance && result != null) {
-                    guarded { depth?.estimate(frame) }
+                    depth?.let { estimateDepth(frame, it) }
                 } else null
                 state.withLock {
                     lastDecisionAt = clock.nowNanos()
@@ -173,7 +175,7 @@ class PerceptionPipeline(
                             else -> DepthStatus.NO_RELIABLE_DISTANCE
                         })
                     }
-                    send(finish(frame, guidance))
+                    send(finish(guidance))
                     if (depthWorker != null && latest?.detections?.isNotEmpty() == true &&
                         frame.timestampNs >= nextDepthAt && depthFrames.trySend(frame).isSuccess
                     ) {
@@ -188,7 +190,7 @@ class PerceptionPipeline(
         }
     }.catch { cause ->
         onError(cause)
-        emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE, frameBased = false))
+        emit(decisions.emitted(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE, frameBased = false)))
     }
 
     enum class DepthStatus { FAILED, STALE, FRAME_CHANGED, NO_RELIABLE_DISTANCE, ACCEPTED }
@@ -197,12 +199,12 @@ class PerceptionPipeline(
         recordFrameStart(frame)
         if (isStale(frame)) {
             recordInvalidFrame(frame, null)
-            return finish(frame, stalled(frame))
+            return finish(stalled(frame))
         }
 
         val (detections, depthMap) = coroutineScope {
             val detection = async { guarded { detect(frame) } }
-            val depthEstimate = async { depth?.let { provider -> guarded { provider.estimate(frame) } } }
+            val depthEstimate = async { depth?.let { provider -> estimateDepth(frame, provider) } }
             detection.await() to depthEstimate.await()
         }
         latency.record(frame.timestampNs, PipelineStage.INFERENCE_DONE, clock.nowNanos())
@@ -210,10 +212,10 @@ class PerceptionPipeline(
         if (detections == null || detections.frameTimestampNs != frame.timestampNs || isStale(frame)) {
             recordInvalidFrame(frame, detections)
             assessor.reset()
-            return finish(frame, stalled(frame))
+            return finish(stalled(frame))
         }
         val matchedDepth = depthMap?.takeIf { it.frameTimestampNs == frame.timestampNs }
-        return finish(frame, assessor.update(detections, matchedDepth))
+        return finish(assessor.update(detections, matchedDepth))
     }
 
     private fun recordInvalidFrame(frame: Frame, result: DetectionResult?) {
@@ -244,9 +246,23 @@ class PerceptionPipeline(
         }
     }
 
-    private fun finish(frame: Frame, guidance: Guidance): Guidance {
-        latency.record(frame.timestampNs, PipelineStage.GUIDANCE_EMITTED, clock.nowNanos())
-        return guidance
+    private fun finish(guidance: Guidance): Guidance = decisions.emitted(guidance)
+
+    private suspend fun estimateDepth(frame: Frame, provider: DepthProvider) = guarded {
+        try {
+            provider.estimate(frame).also { estimate ->
+                if (estimate == null) {
+                    latency.recordEvent(frame.timestampNs, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                        mapOf("failure_reason" to "DEPTH_ESTIMATE_UNAVAILABLE", "depth_provider" to provider.id))
+                }
+            }
+        } catch (error: Exception) {
+            if (error !is CancellationException) {
+                latency.recordEvent(frame.timestampNs, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                    mapOf("failure_reason" to "DEPTH_ESTIMATION_EXCEPTION", "depth_provider" to provider.id))
+            }
+            throw error
+        }
     }
 
     private fun stalled(frame: Frame) =

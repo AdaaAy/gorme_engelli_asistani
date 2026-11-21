@@ -13,6 +13,9 @@ sealed interface Guidance {
     /** Hangi kareye dayanarak üretildi; uçtan uca gecikme ölçümü için. */
     val sourceFrameTimestampNs: Long
 
+    /** Ölçüm oturumunda üretim anında atanan kimlik; risk kararını etkilemez. */
+    val decisionId: String?
+
     /** Birkaç kare boyunca tutarlı görülen engel. */
     data class Warn(
         override val sourceFrameTimestampNs: Long,
@@ -20,6 +23,7 @@ sealed interface Guidance {
         val direction: Direction,
         /** Mesafe güvenilir değilse null; tahmini mesafe asla uydurulmaz. */
         val distance: Meters?,
+        override val decisionId: String? = null,
     ) : Guidance
 
     /**
@@ -31,6 +35,7 @@ sealed interface Guidance {
         val reason: Reason,
         /** Watchdog/kaynak hatası bir analiz karesinden türemez. */
         val frameBased: Boolean = true,
+        override val decisionId: String? = null,
     ) : Guidance {
         enum class Reason {
             LOW_CONFIDENCE,
@@ -43,5 +48,8 @@ sealed interface Guidance {
         }
     }
 
-    data class Clear(override val sourceFrameTimestampNs: Long) : Guidance
+    data class Clear(
+        override val sourceFrameTimestampNs: Long,
+        override val decisionId: String? = null,
+    ) : Guidance
 }

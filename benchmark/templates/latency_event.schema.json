@@ -136,6 +136,9 @@
     },
     "thermal_state": {
       "type": "string"
+    },
+    "depth_provider": {
+      "type": "string"
     }
   },
   "allOf": [
@@ -181,7 +184,8 @@
               "DECISION_EVALUATED",
               "AUDIO_REQUESTED",
               "AUDIO_SUPPRESSED",
-              "AUDIO_UNAVAILABLE"
+              "AUDIO_UNAVAILABLE",
+              "GUIDANCE_EMITTED"
             ]
           }
         },

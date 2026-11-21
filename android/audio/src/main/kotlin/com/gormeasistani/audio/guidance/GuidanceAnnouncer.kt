@@ -4,6 +4,9 @@ import com.gormeasistani.audio.AlertCue
 import com.gormeasistani.audio.AlertCuePlayer
 import com.gormeasistani.audio.SpeechOutput
 import com.gormeasistani.audio.SpeechPriority
+import com.gormeasistani.core.metrics.GuidanceEvents
+import com.gormeasistani.core.metrics.recordingFrame
+import com.gormeasistani.core.metrics.recordingDetails
 import com.gormeasistani.core.metrics.LatencyRecorder
 import com.gormeasistani.core.metrics.NoOpLatencyRecorder
 import com.gormeasistani.core.metrics.PipelineStage
@@ -27,25 +30,14 @@ class GuidanceAnnouncer(
     private val gate: AnnouncementGate,
     private val clock: MonotonicClock,
     private val latency: LatencyRecorder = NoOpLatencyRecorder,
+    private val decisions: GuidanceEvents = GuidanceEvents(latency, clock),
 ) {
-    private var decisionSequence = 0L
     private var details: Map<String, String> = emptyMap()
 
-    fun announce(guidance: Guidance) {
-        details = buildMap {
-            put("decision_id", (++decisionSequence).toString())
-            put("event_source", if (guidance is Guidance.StopAndScan && !guidance.frameBased) "NON_FRAME" else "FRAME")
-            put("guidance", when (guidance) {
-                is Guidance.Clear -> "CLEAR"
-                is Guidance.Warn -> "WARN"
-                is Guidance.StopAndScan -> "STOP_AND_SCAN"
-            })
-            if (guidance is Guidance.StopAndScan) put("stop_reason", guidance.reason.name)
-            if (guidance is Guidance.Warn) {
-                put("risk", guidance.level.name)
-                put("direction", guidance.direction.name)
-            }
-        }
+    fun announce(input: Guidance) {
+        // Doğrudan çağıranlar için de üretim kaydı sağlanır; pipeline kimliği korunur.
+        val guidance = decisions.emitted(input)
+        details = guidance.recordingDetails()
         record(guidance, PipelineStage.DECISION_EVALUATED, clock.nowNanos())
         if (guidance is Guidance.Clear) {
             gate.shouldAnnounce(guidance)
@@ -78,9 +70,7 @@ class GuidanceAnnouncer(
 
     private fun record(guidance: Guidance, stage: PipelineStage, timeNs: Long,
                        vararg extra: Pair<String, String>) {
-        val frame = if (guidance is Guidance.StopAndScan && !guidance.frameBased) null
-                    else guidance.sourceFrameTimestampNs
-        latency.recordEvent(frame, stage, timeNs, details + extra)
+        latency.recordEvent(guidance.recordingFrame, stage, timeNs, details + extra)
     }
 
     private fun cueFor(guidance: Guidance): AlertCue? = when (guidance) {

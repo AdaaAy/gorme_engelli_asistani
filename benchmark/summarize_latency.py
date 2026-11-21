@@ -128,6 +128,12 @@ def summarize(events):
                     {"AUDIO_REQUESTED", "AUDIO_SUPPRESSED", "AUDIO_UNAVAILABLE"}]
         outcome_ids = {row.get("decision_id") for row in outcomes}
         decision_ids = {row.get("decision_id") for row in decisions}
+        produced = {row["decision_id"]: row for row in rows
+                    if row["stage"] == "GUIDANCE_EMITTED" and row.get("decision_id") is not None}
+        # Önceki v2 kayıtlarında kimlik yalnızca değerlendirmede vardı.
+        known_decisions = {row["decision_id"]: row for row in decisions if row.get("decision_id") is not None}
+        known_decisions.update(produced)
+        decision_rows = list(known_decisions.values())
         yield {
             "metadata": metadata,
             "missing_metadata": sorted(key for key in required_metadata
@@ -142,18 +148,20 @@ def summarize(events):
             "n_incomplete_analysis_frames": sum("GUIDANCE_EMITTED" not in frames[frame]
                                                 for frame in starts),
             "n_decisions": len(decisions),
+            "n_produced_decisions": len(produced),
+            "n_decisions_without_evaluation": sum(id not in decision_ids for id in produced),
             "n_frames_with_multiple_decisions": sum(count > 1 for count in Counter(
-                row["frame_ts_ns"] for row in decisions if row.get("frame_ts_ns") is not None).values()),
+                row["frame_ts_ns"] for row in decision_rows if row.get("frame_ts_ns") is not None).values()),
             "n_decisions_without_audio_outcome": sum(row.get("guidance") != "CLEAR" and
-                row.get("decision_id") not in outcome_ids for row in decisions),
-            "n_audio_outcomes_without_decision": sum(row.get("decision_id") not in decision_ids
+                row.get("decision_id") not in outcome_ids for row in decision_rows),
+            "n_audio_outcomes_without_decision": sum(row.get("decision_id") not in known_decisions
                                                       for row in outcomes),
-            "n_non_frame_decisions": sum(row.get("event_source") == "NON_FRAME" for row in decisions),
+            "n_non_frame_decisions": sum(row.get("event_source") == "NON_FRAME" for row in decision_rows),
             "n_events_without_analysis_start": sum(row["stage"] in
                 {"GUIDANCE_EMITTED", "DECISION_EVALUATED", "AUDIO_REQUESTED", "AUDIO_SUPPRESSED", "AUDIO_UNAVAILABLE", "ANALYSIS_FAILED"}
                 and (row.get("frame_ts_ns") is None or row["frame_ts_ns"] not in starts) for row in rows),
-            "decision_types": dict(sorted(Counter(row.get("guidance", "UNKNOWN") for row in decisions).items())),
-            "stop_reasons": dict(sorted(Counter(row.get("stop_reason", "UNKNOWN") for row in decisions
+            "decision_types": dict(sorted(Counter(row.get("guidance", "UNKNOWN") for row in decision_rows).items())),
+            "stop_reasons": dict(sorted(Counter(row.get("stop_reason", "UNKNOWN") for row in decision_rows
                                                  if row.get("guidance") == "STOP_AND_SCAN").items())),
             "suppression_reasons": dict(sorted(Counter(row.get("filter_reason", "UNKNOWN") for row in outcomes
                                                        if row["stage"] == "AUDIO_SUPPRESSED").items())),

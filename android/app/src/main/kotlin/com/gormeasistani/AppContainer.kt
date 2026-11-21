@@ -9,6 +9,7 @@ import com.gormeasistani.audio.SoundPoolCuePlayer
 import com.gormeasistani.audio.guidance.AnnouncementGate
 import com.gormeasistani.audio.guidance.GuidanceAnnouncer
 import com.gormeasistani.audio.guidance.ResourceGuidanceMessages
+import com.gormeasistani.core.metrics.GuidanceEvents
 import com.gormeasistani.core.metrics.JsonlLatencyRecorder
 import com.gormeasistani.core.metrics.PipelineStage
 import com.gormeasistani.core.metrics.LatencyRecorder
@@ -94,6 +95,7 @@ class AppContainer(context: Context) {
         } else {
             NoOpLatencyRecorder
         }
+        val decisions = GuidanceEvents(latency, clock)
         val camera = source as? CameraSession
         val arCore = source as? ArCoreFrameSource
         val cues = SoundPoolCuePlayer(appContext, mapOf(
@@ -103,7 +105,7 @@ class AppContainer(context: Context) {
         val announcer = GuidanceAnnouncer(
             cues, speech, ResourceGuidanceMessages(appContext),
             AnnouncementGate(clock, repeatInterval = 6.seconds, minimumGap = 4.seconds,
-                stopRepeatInterval = 15.seconds), clock, latency,
+                stopRepeatInterval = 15.seconds), clock, latency, decisions,
         )
         try {
             camera?.startLatencyRecording(latency)
@@ -128,6 +130,7 @@ class AppContainer(context: Context) {
                         emitAll(PerceptionPipeline(
                             source, detector, depth, TemporalRiskAssessor(thresholds),
                             clock, 250.milliseconds, latency = latency, onError = ::logPerceptionError,
+                            decisions = decisions,
                         ).liveGuidance(
                             700.milliseconds, onDetection, onDepth,
                             // ONNX metre tahminlerinin doğrulaması bekliyor.
@@ -140,7 +143,7 @@ class AppContainer(context: Context) {
                 logPerceptionError(error)
                 latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
                     mapOf("failure_reason" to "PIPELINE_EXCEPTION"))
-                emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.PIPELINE_STALLED, frameBased = false))
+                emit(decisions.emitted(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.PIPELINE_STALLED, frameBased = false)))
             }.flowOn(Dispatchers.Default).collect {
                 onGuidance(it)
                 announcer.announce(it)

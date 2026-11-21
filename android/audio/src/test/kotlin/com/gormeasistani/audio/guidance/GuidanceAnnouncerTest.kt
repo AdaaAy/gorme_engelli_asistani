@@ -62,6 +62,23 @@ class GuidanceAnnouncerTest {
     }
 
     @Test
+    fun preservesProducerDecisionIdThroughAudioOutcome() {
+        val lines = mutableListOf<String>()
+        val recorder = com.gormeasistani.core.metrics.JsonlLatencyRecorder("shared", lines::add)
+        val decisions = com.gormeasistani.core.metrics.GuidanceEvents(recorder, clock)
+        decisions.emitted(Guidance.Clear(0)) // Ses katmanına teslim edilmeyen önceki karar.
+        val produced = decisions.emitted(warn(Risk.CRITICAL, frameTs = 7))
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 3.seconds), clock, recorder, decisions)
+        subject.announce(produced)
+        assertEquals("2", produced.decisionId)
+        assertEquals(2, lines.count { it.contains("GUIDANCE_EMITTED") })
+        for (stage in listOf("DECISION_EVALUATED", "AUDIO_REQUESTED")) {
+            assertTrue(lines.single { it.contains(stage) }.contains("\"decision_id\":\"2\""))
+        }
+    }
+
+    @Test
     fun cueIsPlayedBeforeSpeech() {
         announcer.announce(warn(Risk.MEDIUM))
 
