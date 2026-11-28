@@ -58,6 +58,17 @@ class AppContainer(context: Context) {
      */
     val transitEnabled: Boolean = BuildConfig.TRANSIT_ENABLED
 
+    // Android Location.elapsedRealtimeNanos ile aynı saat tabanı kullanılmalıdır.
+    val transitClock = MonotonicClock { android.os.SystemClock.elapsedRealtimeNanos() }
+    val transitRoute by lazy {
+        check(transitEnabled)
+        com.gormeasistani.transit.Bundled619Route(appContext).load()
+    }
+    val transitLocation by lazy {
+        check(transitEnabled)
+        com.gormeasistani.transit.PhoneTransitLocation(appContext)
+    }
+
     /** Gecikme ölçümü ve kare zaman damgaları için tek ortak saat. */
     val clock: MonotonicClock = SystemMonotonicClock
 

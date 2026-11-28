@@ -95,6 +95,10 @@ fun MainScreen(container: AppContainer) {
     // ARCore ve CameraX aynı kamerayı paylaşamaz: test ekranı açıkken önizleme ekrandan kalkar
     // (CameraSession kamerayı bırakır), geri dönünce yeniden bağlanır.
     var showDepthProbe by remember { mutableStateOf(false) }
+    var showTransit by remember { mutableStateOf(false) }
+    if (showTransit && container.transitEnabled) {
+        TransitTrackingDialog(container, onDismiss = { showTransit = false })
+    }
     if (showDepthProbe) {
         DepthProbeScreen(container, onBack = { showDepthProbe = false })
         return
@@ -143,6 +147,12 @@ fun MainScreen(container: AppContainer) {
                 )
 
                 val hello = stringResource(R.string.tts_hello)
+                if (container.transitEnabled) {
+                    Button(
+                        onClick = { showTransit = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.transit_open)) }
+                }
                 if (BuildConfig.DEBUG && hasCameraPermission) {
                     Button(
                         onClick = { depthComputationEnabled = !depthComputationEnabled },

@@ -11,7 +11,7 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 | Durağa yürüme | Rota sağlayıcısı için modül ve sözleşme var. Canlı rota doğrulaması bekliyor. | Bir güzergâhta durağa kadar yürüyüş akışını doğrula. |
 | Yürürken engel uyarısı | Ana APK'da ONNX algılama var. Cihazda uyarı duyuldu. [Aşama ölçümünde](../benchmark/results/latency-phases-2026-11-18.md) en yavaş uyarılarda en çok süre kare beklemede geçti. Kamera kaynağına seçilmeyen kareleri de sayan ölçüm eklendi, cihaz doğrulaması bekliyor. | Kamera callback aralıklarıyla tespitin kare seçimini karşılaştır. Model ve sahne bilgisiyle yeniden ölç. Etiketli sahnelerde false-safe rate ölç. |
 | ESHOT hat numarası okuma | Cihazda hat okuma doğrulaması bekliyor. | Etiketli hat tabelası örnekleriyle OCR doğruluğunu ölç. |
-| Durak takibi ve sesli iniş bildirimi | Veri kaynağı ve takip yaklaşımı [ADR 0002](adr/0002-toplu-tasima-verisi-ve-inis-takibi.md) içinde. Canlı yolculuk doğrulaması bekliyor. | Bir ESHOT güzergâhında takip ve iniş bildirimini doğrula. |
+| Durak takibi ve sesli iniş bildirimi | TÜBİTAK sürümünde 619 Seyrek → Ulukent için çevrimdışı durak/güzergâh kopyası, telefon GPS'i, sıralı takip ve sesli bildirim eklendi. [ADR 0008](adr/0008-deneysel-durak-takibi.md). Cihaz/yolculuk doğrulaması bekliyor. | Seçilen biniş durağından gerçek yolculukta konum, durak geçişleri ve bildirimleri kaydet. |
 
 20 Kasım cihaz denemesinde kullanıcı art arda durma uyarıları bildirdi.
 Kaydedilen bazı ses istekleri arasında 0,2–0,8 saniye vardı. Süren kesintide
