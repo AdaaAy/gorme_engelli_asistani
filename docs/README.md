@@ -46,6 +46,9 @@ ayrımıyla küçük bir YOLO kutu veri seti oluşturulur; 80 sınıf kimliği, 
 etiket özeti ve lisans bilgileri kaydedilir. Bu adım birleşik 32 hedefli model
 eğitimini veya Android entegrasyonunu tamamlamaz. Eğitim, görsel etiket
 incelemesi ve cihazda false-safe rate / P95 doğrulaması bekliyor.
+[İlk pilotta](../benchmark/results/coco-pilot-2026-11-30.md) 200 eğitim / 50
+doğrulama görüntüsü hazırlandı; tüm görüntü/etiket kontrolleri geçti.
+Eğitimde 75, doğrulamada 58 sınıfın örneği var; kapsam henüz yeterli değil.
 
 ARCore görüntü ve nesne mesafesi ana algılama akışına bağlandı.
 Destek sorgusu başarılı cihazda derinlik seçeneği açıkken ortak ARCore akışı

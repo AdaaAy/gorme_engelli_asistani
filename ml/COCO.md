@@ -63,6 +63,10 @@ unutmanın önlendiğini göstermez.
 
 ## Eğitimden önce
 
+İlk gerçek veri çalıştırması: [30 Kasım pilot sonucu](../benchmark/results/coco-pilot-2026-11-30.md).
+200 eğitim / 50 doğrulama görüntüsü hazırlandı; eğitimde 75, doğrulamada 58
+sınıfın örneği var. Tüm sınıflar için yeterli kapsam henüz sağlanmadı.
+
 Görüntü/kutu örneklerini görsel inceleyin; sınıf dağılımını değerlendirin.
 Ardından özel verilerle karışım oranı, son etiket sözleşmesi ve ayrı saha test
 seti belirlenmeli. COCO ön eğitim bilgisi tek başına çukur, kaldırım kenarı,
