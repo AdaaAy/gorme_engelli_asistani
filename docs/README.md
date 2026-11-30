@@ -41,6 +41,12 @@ rate iyileşmesi iddiası yoktur.
 
 ## Belge bağlantıları
 
+COCO 2017 için [veri hazırlama pilotu](../ml/COCO.md) eklendi. Resmî train/val
+ayrımıyla küçük bir YOLO kutu veri seti oluşturulur; 80 sınıf kimliği, kaynak
+etiket özeti ve lisans bilgileri kaydedilir. Bu adım birleşik 32 hedefli model
+eğitimini veya Android entegrasyonunu tamamlamaz. Eğitim, görsel etiket
+incelemesi ve cihazda false-safe rate / P95 doğrulaması bekliyor.
+
 ARCore görüntü ve nesne mesafesi ana algılama akışına bağlandı.
 Destek sorgusu başarılı cihazda derinlik seçeneği açıkken ortak ARCore akışı
 kullanılır. Diğer durumda CameraX seçilir. [ADR 0007](adr/0007-arcore-ortak-kamera-ve-mesafe.md)

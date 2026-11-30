@@ -15,7 +15,14 @@ pip install -r requirements.txt
 GPU kullanılacaksa önce PyTorch'u [pytorch.org](https://pytorch.org/get-started/locally/)
 sitesindeki komutla kurun.
 
-## Planlanan yapı
+## COCO veri hazırlama
+
+[COCO başlangıç rehberi](COCO.md) ve `scripts/prepare_coco.py`, resmî COCO 2017
+etiketlerinden 200 eğitim / 50 doğrulama görüntülü YOLO pilotu hazırlar.
+80 sınıfın kimlikleri, kaynak/lisans bilgileri ve sınıf dağılımı kaydedilir.
+Bu adım eğitim veya Android entegrasyonu değildir.
+
+## Planlanan klasörler
 
 ```
 ml/
