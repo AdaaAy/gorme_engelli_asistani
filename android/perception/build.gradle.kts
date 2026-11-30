@@ -24,6 +24,7 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
+    implementation(libs.mlkit.text.recognition)
     implementation(libs.onnxruntime)
     api(project(":core"))
 

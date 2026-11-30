@@ -63,6 +63,11 @@ import com.gormeasistani.core.safety.Guidance
 @Composable
 fun MainScreen(container: AppContainer) {
     val context = LocalContext.current
+    var showPhotoOcr by rememberSaveable { mutableStateOf(false) }
+    if (BuildConfig.DEBUG && showPhotoOcr) {
+        PhotoOcrScreen(container, onBack = { showPhotoOcr = false })
+        return
+    }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -147,6 +152,12 @@ fun MainScreen(container: AppContainer) {
                 )
 
                 val hello = stringResource(R.string.tts_hello)
+                if (BuildConfig.DEBUG) {
+                    Button(
+                        onClick = { showPhotoOcr = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.ocr_open)) }
+                }
                 if (container.transitEnabled) {
                     Button(
                         onClick = { showTransit = true },

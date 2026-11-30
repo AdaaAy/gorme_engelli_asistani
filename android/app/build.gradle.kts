@@ -24,6 +24,7 @@ android {
         buildConfigField("String", "SOURCE_COMMIT", "\"${sourceCommit.get()}\"")
         buildConfigField("boolean", "SOURCE_DIRTY", sourceDirty.get().toString())
         buildConfigField("String", "INFERENCE_ENGINE_VERSION", "\"${libs.onnxruntime.get().versionConstraint.requiredVersion}\"")
+        buildConfigField("String", "OCR_LIBRARY_VERSION", "\"${libs.mlkit.text.recognition.get().versionConstraint.requiredVersion}\"")
         versionCode = 1
         versionName = "0.1.0"
     }

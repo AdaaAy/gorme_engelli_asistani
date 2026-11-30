@@ -72,4 +72,25 @@
     <string name="transit_off_route">Konum seçilen güzergâhla eşleşmiyor. Durak bildirimi askıya alındı.</string>
     <string name="transit_ambiguous">Birden fazla durak konumla eşleşiyor. Durak bildirimi askıya alındı.</string>
     <string name="transit_restart_required">Durak sırası doğrulanamıyor. Durak bildirimi askıya alındı. Biniş konumunu ve yönü doğrulayarak takibi yeniden başlatın.</string>
+    <string name="ocr_open">Fotoğraftan hat okuma deneyi</string>
+    <string name="ocr_title">ESHOT fotoğraf OCR deneyi</string>
+    <string name="ocr_explanation">Sabit ve güvenli bir yerde, hat tabelasını içeren bir fotoğraf seçin. Bu deney ekranında canlı kamera ve engel uyarısı çalışmaz. Sayılar yalnız adaydır; hat, yön ve biniş doğrulanmaz.</string>
+    <string name="ocr_back">Ana ekrana dön</string>
+    <string name="ocr_pick">Tabela fotoğrafı seç</string>
+    <string name="ocr_busy">İşlem sürüyor…</string>
+    <string name="ocr_failed">Fotoğraf okunamadı. Başka bir fotoğraf seçerek yeniden deneyin.</string>
+    <string name="ocr_raw_text">Okunan metin: %1$s</string>
+    <string name="ocr_candidates">Sayı adayları: %1$s</string>
+    <string name="ocr_empty">Yok</string>
+    <string name="ocr_elapsed">Fotoğraf hazırlama ve OCR süresi: %1$d ms</string>
+    <string name="ocr_sample_name">Fotoğraf kodu (ör. ESHOT-001)</string>
+    <string name="ocr_expected">Fotoğraftaki gerçek hat numarası</string>
+    <string name="ocr_expected_help">Beklenen numarayı fotoğraftan bağımsız kontrol edin. Birden fazla sayı adayı tam eşleşme sayılmaz.</string>
+    <string name="ocr_save">Örneği değerlendirmeye ekle</string>
+    <string name="ocr_saved">Örnek değerlendirmeye eklendi</string>
+    <string name="ocr_summary">Kaydedilen örnek: %1$d. Tek adayla tam eşleşen: %2$d.</string>
+    <string name="ocr_export">Sonuçları JSONL dosyasına aktar</string>
+    <string name="ocr_export_success">Sonuç dosyası kaydedildi.</string>
+    <string name="ocr_export_failed">Dosya kaydedilemedi. Yeniden deneyin.</string>
+    <string name="ocr_export_help">Ekrandan çıkmadan önce sonuçları dışa aktarın. Dosya okunan metinleri içerir; seçilen fotoğraflar ve dosya adresleri eklenmez. Aynı fotoğrafı yalnız bir kez değerlendirin.</string>
 </resources>

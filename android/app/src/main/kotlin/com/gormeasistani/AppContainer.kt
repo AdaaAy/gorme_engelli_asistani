@@ -73,6 +73,7 @@ class AppContainer(context: Context) {
     val clock: MonotonicClock = SystemMonotonicClock
 
     val speech: SpeechOutput by lazy { AndroidTtsSpeaker(appContext) }
+    val photoTextReader by lazy { com.gormeasistani.perception.ocr.PhotoTextReader(appContext) }
 
     /** Yalnızca destekleyen cihazda kullanılır; önce `availability()` sorulmalı. */
     val arCoreDepth: DepthProvider by lazy { ArCoreDepthProvider(appContext) }
