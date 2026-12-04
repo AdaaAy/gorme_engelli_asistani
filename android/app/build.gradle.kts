@@ -21,6 +21,7 @@ android {
         applicationId = "com.gormeasistani"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "SOURCE_COMMIT", "\"${sourceCommit.get()}\"")
         buildConfigField("boolean", "SOURCE_DIRTY", sourceDirty.get().toString())
         buildConfigField("String", "INFERENCE_ENGINE_VERSION", "\"${libs.onnxruntime.get().versionConstraint.requiredVersion}\"")
@@ -83,6 +84,11 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.okhttp)
+    debugImplementation(libs.camerax.core)
+    debugImplementation(libs.camerax.camera2)
+    debugImplementation(libs.camerax.lifecycle)
+    debugImplementation(libs.camerax.view)
 
     implementation(libs.camerax.compose)
 

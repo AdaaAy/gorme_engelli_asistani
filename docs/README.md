@@ -6,6 +6,11 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Robotics Live için yalnızca debug APK'da ayrı kamera deneyi eklendi.
+[Kurulum ve kullanım](robotics-live.md), [karar ve sınırlar](adr/0009-robotics-live-debug-deneyi.md).
+Bulut deneyi ana algılama ve ses akışına bağlı değildir. Cihaz/model erişimi,
+TalkBack, yanıt doğruluğu ve gerçek gecikme ölçümleri bekliyor.
+
 | Yolculuk adımı | Durum ve doğrulama | Sıradaki adım |
 |---|---|---|
 | Durağa yürüme | Rota sağlayıcısı için modül ve sözleşme var. Canlı rota doğrulaması bekliyor. | Bir güzergâhta durağa kadar yürüyüş akışını doğrula. |
