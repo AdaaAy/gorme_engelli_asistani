@@ -68,3 +68,7 @@ cd ml && python -m venv .venv && .venv/Scripts/activate && pip install -r requir
 ## Çalışma akışı
 
 `main` korunur. Her iş bir branch'te yapılır (`feature/...`, `ml/...`, `docs/...`), PR ile birleştirilir.
+
+## Bulut
+
+[Çevre Asistanı 0.3](bulut/README.md) ayrı bir Android araştırma prototipidir. Gemini Flash ve Robotics ile sahne betimleme, Türkçe ses ve aynı karede model karşılaştırması sunar. POCO X6 Pro üzerinde kurulum ve açılış doğrulandı. Gerçek API ve ses denemesi bekliyor.

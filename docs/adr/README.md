@@ -19,3 +19,5 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 
 Bekleyen kararlar: çıkarım motoru (LiteRT vs ONNX Runtime Mobile), nesne tespit modeli
 (YOLO11n / YOLO26n / MobileNet SSD), harita sağlayıcısı (Google Routes vs Mapbox).
+
+[0008 · Bulut prototipi](0008-bulut.md)

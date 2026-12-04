@@ -56,3 +56,7 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 - Özelliği değiştiren PR'da ilgili satırı güncelle. Tamamlanan doğrulamaya bağlantı ver ve bekleyen cihaz denemesini belirt.
 - Mimari karar değiştiğinde ADR'ye bağlamı, seçenekleri, gerekçeyi ve sonuçları yaz.
 - Cihaz denemesinde cihazı, uygulama sürümünü, modeli, sahneyi, örnek sayısını ve sonucu kaydet. Ham kayıtları `benchmark/results/raw/`, paylaşılabilir özeti `benchmark/results/` altında tut.
+
+## Bulut
+
+[Çevre Asistanı 0.3](../bulut/README.md) ayrı bir Android araştırma prototipidir. Gemini Flash ve Robotics ile sahne betimleme, Türkçe ses ve aynı karede model karşılaştırması sunar. POCO X6 Pro üzerinde kurulum ve açılış doğrulandı. Gerçek API ve ses denemesi bekliyor.
