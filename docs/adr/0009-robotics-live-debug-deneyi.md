@@ -53,3 +53,11 @@ doğruluğu ayrıca doğrulanmalıdır. Deneme sabit konumda yapılır.
 - [Ham WebSocket bağlantısı](https://ai.google.dev/gemini-api/docs/live-api/get-started-websocket)
 - [Kısa ömürlü token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens)
 - [OkHttp 4.12.0 sürüm kaynağı](https://github.com/square/okhttp/tree/parent-4.12.0)
+
+## 5 Aralık 2026 deney güncellemesi
+
+İlk tablet raporunda üç tur tamamlanmış fakat görünür metin alınmamıştır.
+Görüntü ve istem tek `clientContent` kullanıcı turunda, `turnComplete=true`
+ile gönderilir. İçerik içermeyen sınırlı mesaj türü sayaçları rapor v2'ye eklenir.
+Üç ardışık boş yanıtta deney durur. Bu değişikliklerin canlı servisle
+doğrulanması bekler; boş yanıtın kök nedeni kesinleştirilmiş değildir.

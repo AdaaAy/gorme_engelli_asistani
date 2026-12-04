@@ -8,8 +8,10 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 Robotics Live için yalnızca debug APK'da ayrı kamera deneyi eklendi.
 [Kurulum ve kullanım](robotics-live.md), [karar ve sınırlar](adr/0009-robotics-live-debug-deneyi.md).
-Bulut deneyi ana algılama ve ses akışına bağlı değildir. Cihaz/model erişimi,
-TalkBack, yanıt doğruluğu ve gerçek gecikme ölçümleri bekliyor.
+Bulut deneyi ana algılama ve ses akışına bağlı değildir. İlk tablet denemesinde
+[üç tur metinsiz tamamlandı](../benchmark/results/robotics-live-2026-12-05.md).
+Görüntü ve istemi tek turda gönderen güncelleme ile içerik kaydetmeyen mesaj
+türü sayaçları eklendi. Güncel protokolün canlı doğrulaması, TalkBack ve yanıt doğruluğu bekliyor.
 
 | Yolculuk adımı | Durum ve doğrulama | Sıradaki adım |
 |---|---|---|

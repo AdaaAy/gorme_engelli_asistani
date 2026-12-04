@@ -24,6 +24,7 @@
     <string name="robotics_result_label">Son tamamlanan model yorumu</string>
     <string name="robotics_no_result">Güncel model yorumu yok.</string>
     <string name="robotics_empty">Model turu tamamlandı fakat metin üretmedi.</string>
+    <string name="robotics_empty_limit">Art arda üç turda metin alınamadı. Deneme durduruldu. Süre ve hata raporunu kaydet; rapordaki mesaj türü sayaçları nedenini incelemek için kullanılabilir.</string>
     <string name="robotics_unavailable">yok</string>
     <string name="robotics_metrics">Tamamlanan tur: %1$d · Son ilk metin: %2$s ms · Son tam yanıt: %3$d ms · Tam yanıt P95: %4$d ms (son %5$d tur). Süre kamera analiz callback’inden başlar; ses gecikmesi ve doğruluk ölçülmez.</string>
     <string name="robotics_export">Süre ve hata raporunu kaydet</string>

@@ -61,6 +61,7 @@ class RoboticsLiveActivity : ComponentActivity() {
     private var metrics by mutableStateOf("")
     private var exportStatus by mutableStateOf("")
     private val samples = mutableListOf<LiveTurnGate.Timing>()
+    private val diagnostics = mutableListOf<JSONObject>()
     private var completed = 0
     private var emptyAnswers = 0
     private var errors = 0
@@ -104,12 +105,13 @@ class RoboticsLiveActivity : ComponentActivity() {
                     else -> failure(resource, code)
                 }
             },
-            onResult = { result, timing ->
+            onResult = { result, timing, diagnostic ->
                 if (active) {
                     completed++
                     if (result.isBlank()) emptyAnswers++
                     samples.add(timing)
-                    if (samples.size > 200) samples.removeAt(0)
+                    diagnostics.add(diagnostic)
+                    if (samples.size > 200) { samples.removeAt(0); diagnostics.removeAt(0) }
                     answer = result.ifBlank { getString(R.string.robotics_empty) }
                     val sorted = samples.map { it.completeMs }.sorted()
                     val p95 = sorted[(kotlin.math.ceil(sorted.size * 0.95).toInt() - 1).coerceAtLeast(0)]
@@ -181,7 +183,7 @@ class RoboticsLiveActivity : ComponentActivity() {
         active = true
         val current = ++generation
         answer = ""; metrics = ""; exportStatus = ""
-        samples.clear(); completed = 0; emptyAnswers = 0; errors = 0; lastErrorCode = null
+        samples.clear(); diagnostics.clear(); completed = 0; emptyAnswers = 0; errors = 0; lastErrorCode = null
         sessionStartedAt = System.currentTimeMillis()
         cameraFrameAt.set(SystemClock.elapsedRealtime())
         handler.postDelayed(cameraWatchdog, 500)
@@ -254,6 +256,7 @@ class RoboticsLiveActivity : ComponentActivity() {
     }
 
     private fun report(): String = JSONObject()
+        .put("schemaVersion", 2).put("inputMode", "client_content_image_and_prompt")
         .put("model", RoboticsLiveClient.MODEL)
         .put("sourceCommit", BuildConfig.SOURCE_COMMIT).put("sourceDirty", BuildConfig.SOURCE_DIRTY)
         .put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
@@ -262,8 +265,9 @@ class RoboticsLiveActivity : ComponentActivity() {
         .put("lastErrorCode", lastErrorCode ?: JSONObject.NULL)
         .put("measurement", "analysis_callback_to_first_text_and_turn_complete; no_audio_latency")
         .put("sampleWindow", 200).put("falseSafeRateMeasured", false)
-        .put("samples", JSONArray().also { rows -> samples.forEach { timing -> rows.put(JSONObject()
-            .put("firstTextMs", timing.firstTextMs ?: JSONObject.NULL).put("completeMs", timing.completeMs)) } })
+        .put("samples", JSONArray().also { rows -> samples.forEachIndexed { index, timing -> rows.put(JSONObject()
+            .put("firstTextMs", timing.firstTextMs ?: JSONObject.NULL).put("completeMs", timing.completeMs)
+            .put("diagnostics", diagnostics[index])) } })
         .toString(2)
 
     override fun onStop() {

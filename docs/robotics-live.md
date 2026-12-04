@@ -59,6 +59,8 @@ TalkBack ve fiziksel cihaz kullanılabilirlik doğrulaması bekliyor.
   sızmasını önlemek için gösterilmez veya günlüğe yazılmaz.
 - Kurulum ya da yanıt 20 saniyeyi aşarsa veya beş saniye kamera karesi gelmezse
   oturum kapanır. Otomatik yeniden deneme veya başka modele geçiş yoktur.
+- Art arda üç boş metinli turda gönderim otomatik durur. Raporu kaydedin;
+  tekrar tekrar bağlantı açmak yerine mesaj türü sayaçlarını inceleyin.
 
 ## Ölçümlerin anlamı
 
@@ -72,6 +74,15 @@ hatalı turlar P95'e katılmaz; rapordaki hata sayısıyla birlikte değerlendir
 Boş yanıtlar ayrıca sayılır. Rapor kayıtlarında doğruluk etiketi yoktur;
 false-safe rate veya sahada güvenlik başarısı çıkarılamaz. Model metni
 kaydedilmediğinden içerik doğruluğunu ayrıca insan değerlendirmesiyle kaydedin.
+
+Rapor v2'de `inputMode=client_content_image_and_prompt` görüntü ve istemin
+aynı tamamlanmış kullanıcı turunda gönderildiğini gösterir. Her örneğin
+`diagnostics` alanı yalnızca mesaj türlerini sayar: `visibleTextParts`,
+`thoughtParts`, `inlineDataParts`, `outputTranscriptionMessages` ve üretim/girdi
+bekleme bayrakları. İçerikleri kaydedilmez; düşünce parçaları yanıt olarak gösterilmez.
+Boş turda bu sayaçlar içerik gelmemesiyle farklı türde içerik gelmesini
+ayırt etmeye yardımcı olur. Otomatik üç boş yanıt durdurması hata sayısını
+artırır; bu tek başına HTTP/bağlantı hatası anlamına gelmez.
 
 Uygulama ham kamera karelerini diske kaydetmez. Gönderilen verinin sağlayıcı
 tarafındaki işlenmesi için hesabınıza geçerli Google API veri koşullarını inceleyin.
@@ -89,3 +100,11 @@ Lint sıfır hata, 20 uyarı ile tamamlandı. İki Compose ekran testi derlendi.
 Birleştirilmiş release manifestinde deney Activity'sinin bulunmadığı doğrulandı. Fiziksel cihaz
 bağlı değildi; mevcut emülatör kullanılabilir duruma gelmediği için iki
 Compose ekran testi çalıştırılmadı. Canlı API anahtarı kullanılmadı.
+
+5 Aralık'ta kullanıcı Samsung SM-X210 tabletinden üç tamamlanmış fakat
+metinsiz tur bildirdi. [İlk cihaz gözlemi ve sınırlar](../benchmark/results/robotics-live-2026-12-05.md).
+Görüntü/istem gönderimi tek tamamlanmış kullanıcı turuna alındı; bunun
+sorunu çözdüğü henüz canlı servisle doğrulanmadı.
+Güncel APK tablete kuruldu; altı JVM testi ve dört Android protokol testi
+geçti. Dört protokol testi Samsung SM-X210 üzerinde ağ/kamera kullanmadan
+çalıştırıldı. Lint sıfır hata, 20 uyarı ile tamamlandı.

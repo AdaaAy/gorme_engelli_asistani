@@ -21,7 +21,7 @@ internal class RoboticsLiveClient(
     private val instruction: String,
     private val prompt: String,
     private val onStatus: (Int, Int?) -> Unit,
-    private val onResult: (String, LiveTurnGate.Timing) -> Unit,
+    private val onResult: (String, LiveTurnGate.Timing, JSONObject) -> Unit,
 ) {
     companion object { const val MODEL = "gemini-robotics-er-2-streaming-preview" }
 
@@ -34,7 +34,8 @@ internal class RoboticsLiveClient(
     private val gate = LiveTurnGate(SystemClock::elapsedRealtime)
     private var socket: WebSocket? = null
     private var token = 0L
-    private val answer = StringBuilder()
+    private var output = LiveTurnOutput()
+    private var consecutiveEmptyAnswers = 0
     private val watchdog = object : Runnable {
         override fun run() {
             if (gate.timedOut()) fail(R.string.robotics_timeout)
@@ -45,6 +46,7 @@ internal class RoboticsLiveClient(
     fun connect(key: String) {
         disconnect()
         token = gate.begin()
+        consecutiveEmptyAnswers = 0
         val connection = token
         onStatus(R.string.robotics_connecting, null)
         val url = "https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
@@ -80,11 +82,9 @@ internal class RoboticsLiveClient(
 
     fun sendFrame(jpeg: ByteArray, capturedAt: Long) {
         if (!gate.sent(token, capturedAt)) return
-        answer.clear()
-        val video = JSONObject().put("realtimeInput", JSONObject().put("video", JSONObject()
-            .put("mimeType", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
-        val text = JSONObject().put("realtimeInput", JSONObject().put("text", prompt))
-        if (socket?.send(video.toString()) != true || socket?.send(text.toString()) != true) {
+        output = LiveTurnOutput()
+        val turn = LiveFrameTurn.create(Base64.encodeToString(jpeg, Base64.NO_WRAP), prompt)
+        if (socket?.send(turn.toString()) != true) {
             fail(R.string.robotics_connection_failed)
         } else onStatus(R.string.robotics_waiting, null)
     }
@@ -110,25 +110,16 @@ internal class RoboticsLiveClient(
                 fail(R.string.robotics_interrupted)
                 return
             }
-            val parts = content.optJSONObject("modelTurn")?.optJSONArray("parts")
-            if (parts != null && gate.phase == LiveTurnGate.Phase.WAITING) {
-                for (index in 0 until parts.length()) {
-                    val part = parts.getJSONObject(index)
-                    val text = part.optString("text")
-                    if (!part.optBoolean("thought") && text.isNotBlank()) {
-                        gate.text(connection)
-                        if (answer.length + text.length > 8_000) {
-                            fail(R.string.robotics_protocol_error)
-                            return
-                        }
-                        answer.append(text)
-                    }
-                }
+            if (gate.phase == LiveTurnGate.Phase.WAITING) {
+                output.consume(content) { gate.text(connection) }
             }
             if (content.optBoolean("turnComplete")) {
                 gate.complete(connection)?.let { timing ->
-                    onResult(answer.toString(), timing)
-                    onStatus(R.string.robotics_ready, null)
+                    val answer = output.answer()
+                    onResult(answer, timing, output.diagnostics())
+                    consecutiveEmptyAnswers = if (answer.isBlank()) consecutiveEmptyAnswers + 1 else 0
+                    if (consecutiveEmptyAnswers >= 3) fail(R.string.robotics_empty_limit)
+                    else onStatus(R.string.robotics_ready, null)
                 }
             }
         } catch (_: Exception) { fail(R.string.robotics_protocol_error) }
@@ -144,7 +135,7 @@ internal class RoboticsLiveClient(
         handler.removeCallbacks(watchdog)
         socket?.cancel()
         socket = null
-        answer.clear()
+        output = LiveTurnOutput()
     }
 
     fun destroy() {
