@@ -80,6 +80,10 @@ aynı tamamlanmış kullanıcı turunda gönderildiğini gösterir. Her örneği
 `diagnostics` alanı yalnızca mesaj türlerini sayar: `visibleTextParts`,
 `thoughtParts`, `inlineDataParts`, `outputTranscriptionMessages` ve üretim/girdi
 bekleme bayrakları. İçerikleri kaydedilmez; düşünce parçaları yanıt olarak gösterilmez.
+Normal metin parçaları yoksa `outputTranscription.text` görüntülenir; iki
+kanal birlikte gelirse normal metin seçilir ve yanıt çoğaltılmaz.
+`answerSource` seçilen kanalı, `outputTranscriptionCharacters` ise alınan
+transkripsiyonun karakter sayısını gösterir. Metnin kendisi rapora yazılmaz.
 Boş turda bu sayaçlar içerik gelmemesiyle farklı türde içerik gelmesini
 ayırt etmeye yardımcı olur. Otomatik üç boş yanıt durdurması hata sayısını
 artırır; bu tek başına HTTP/bağlantı hatası anlamına gelmez.
@@ -108,3 +112,10 @@ sorunu çözdüğü henüz canlı servisle doğrulanmadı.
 Güncel APK tablete kuruldu; altı JVM testi ve dört Android protokol testi
 geçti. Dört protokol testi Samsung SM-X210 üzerinde ağ/kamera kullanmadan
 çalıştırıldı. Lint sıfır hata, 20 uyarı ile tamamlandı.
+
+İkinci tablet raporunda normal metin parçaları yokken her turda bir
+`outputTranscription` mesajı geldiği görüldü. İstemcinin bu metin alanını
+okumama eksikliği düzeltildi. Güncel sürümde gerçek model yorumunun gelmesi
+ve içeriğin doğruluğu canlı denemede doğrulanmalıdır.
+Bu düzeltmede APK derlemesi, altı JVM testi ve emülatörde yedi protokol
+testi geçti. Lint sıfır hata, 20 uyarı. Gerçek servis yanıtı henüz doğrulanmadı.

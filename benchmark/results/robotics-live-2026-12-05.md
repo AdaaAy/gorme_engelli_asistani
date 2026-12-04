@@ -45,3 +45,31 @@ görevi sıfır test bildirdi; bu bir başarılı test koşusu sayılmadı. İki
 ekran testi bu güncellemede çalıştırılmadı. Canlı servis için anahtar kullanılmadı.
 
 Kaynak: [Google Robotics streaming görüntü örneği](https://ai.google.dev/gemini-api/docs/robotics-streaming).
+
+## İkinci tablet raporu: farklı çıktı kanalı
+
+Kaynak: `robotics-live-1796420211653.json`, şema v2, aynı Samsung SM-X210.
+Tek kullanıcı turu gönderimi etkin. Üç tur yine boş sayılmıştır; süreler
+2236, 3457 ve 3476 ms, ilk metin süreleri null. Her turda dört
+`serverContent` mesajı, sıfır `modelParts` ve bir `outputTranscription`
+mesajı vardır. Üçünde de `generationCompleteSeen=true`.
+
+`errors=1`, üç ardışık boş yanıttan sonra istemcinin kendi durdurma
+sayacıdır; `lastErrorCode=null`, bu kayıttan HTTP hatası çıkarılamaz.
+
+Sayaçlar transkripsiyon alanının geldiğini gösteriyor, fakat alan içeriği
+kaydedilmediği için metnin boş olup olmadığı bilinmiyor. İstemci yalnızca
+`modelTurn.parts.text` alanını gösteriyordu; `outputTranscription.text`
+okunmuyordu. Güncellemede normal metin yoksa transkripsiyon metni gösterilir.
+Her iki kanal gelirse normal metin seçilir, aynı yanıt iki kez birleştirilmez.
+İlk metin süresi iki kanaldan gelen ilk görünür metni kapsar. Rapora yalnızca
+`answerSource` ve `outputTranscriptionCharacters` eklenir; içerik yazılmaz.
+Bu ayrıştırma eksikliği giderildi; gerçek metin ve görüntü doğruluğu yeni
+canlı denemede ayrıca doğrulanmalıdır.
+
+Transkripsiyon düzeltmesinin yerel kontrolü: APK ve test APK'sı derlendi;
+altı JVM testi geçti; lint sıfır hata, 20 uyarı. Yedi protokol testi
+`emulator-5554` üzerinde doğrudan `AndroidJUnitRunner` ile geçti (`OK (7 tests)`).
+Testler transkripsiyonun yedek yanıt olarak seçilmesini, parçalı metindeki
+boşlukları, iki kanalın çoğaltılmamasını ve boş transkripsiyonun yanıt
+sayılmamasını da kapsar. Bu testlerde canlı servis kullanılmadı.

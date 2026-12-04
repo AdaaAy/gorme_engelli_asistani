@@ -15,6 +15,7 @@ internal object LiveFrameTurn {
 /** Ham yanıt, düşünce metni ve medya verisini rapora taşımayan sınırlı sayaçlar. */
 internal class LiveTurnOutput {
     private val text = StringBuilder()
+    private val transcription = StringBuilder()
     private var messages = 0
     private var parts = 0
     private var textParts = 0
@@ -33,7 +34,13 @@ internal class LiveTurnOutput {
         content.optString("interactionStatus").takeIf {
             it in setOf("INTERACTION_STATUS_UNSPECIFIED", "IN_PROGRESS", "IDLE")
         }?.let { interactionStatus = it }
-        if (content.has("outputTranscription")) transcriptionMessages++
+        content.optJSONObject("outputTranscription")?.let { transcript ->
+            transcriptionMessages++
+            val chunk = transcript.optString("text", "")
+            check(transcription.length + chunk.length <= 8_000)
+            if (chunk.isNotBlank()) onText()
+            transcription.append(chunk)
+        }
         val chunks = content.optJSONObject("modelTurn")?.optJSONArray("parts") ?: return
         for (index in 0 until chunks.length()) {
             val part = chunks.getJSONObject(index)
@@ -53,13 +60,20 @@ internal class LiveTurnOutput {
         }
     }
 
-    fun answer() = text.toString()
+    // İki kanalı birleştirmek aynı yanıtı iki kez gösterebilir; normal metin önceliklidir.
+    fun answer() = text.toString().ifBlank { transcription.toString() }
 
     fun diagnostics(): JSONObject = JSONObject()
         .put("serverContentMessages", messages).put("modelParts", parts)
         .put("visibleTextParts", textParts).put("thoughtParts", thoughtParts)
         .put("inlineDataParts", mediaParts).put("otherParts", otherParts)
         .put("outputTranscriptionMessages", transcriptionMessages)
+        .put("outputTranscriptionCharacters", transcription.length)
+        .put("answerSource", when {
+            text.isNotBlank() -> "modelTurn"
+            transcription.isNotBlank() -> "outputTranscription"
+            else -> "empty"
+        })
         .put("generationCompleteSeen", generationComplete).put("waitingForInputSeen", waitingForInput)
         .put("interactionStatus", interactionStatus)
 }

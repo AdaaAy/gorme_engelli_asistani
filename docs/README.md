@@ -11,7 +11,9 @@ Robotics Live için yalnızca debug APK'da ayrı kamera deneyi eklendi.
 Bulut deneyi ana algılama ve ses akışına bağlı değildir. İlk tablet denemesinde
 [üç tur metinsiz tamamlandı](../benchmark/results/robotics-live-2026-12-05.md).
 Görüntü ve istemi tek turda gönderen güncelleme ile içerik kaydetmeyen mesaj
-türü sayaçları eklendi. Güncel protokolün canlı doğrulaması, TalkBack ve yanıt doğruluğu bekliyor.
+türü sayaçları eklendi. İkinci raporda her turda transkripsiyon alanı geldiği
+görüldü; normal metin yoksa bu alanı gösteren düzeltme eklendi.
+Güncel yanıtın canlı doğrulaması, TalkBack ve içerik doğruluğu bekliyor.
 
 | Yolculuk adımı | Durum ve doğrulama | Sıradaki adım |
 |---|---|---|

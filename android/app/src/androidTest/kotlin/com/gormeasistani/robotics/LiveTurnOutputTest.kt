@@ -37,16 +37,44 @@ class LiveTurnOutputTest {
         assertFalse(diagnostic.toString().contains("visible" + " answer"))
     }
 
-    @Test fun emptyTurnRetainsOnlySafeTypeCounts() {
+    @Test fun transcriptionIsUsedWithoutModelPartsAndItsContentStaysOutOfReport() {
         val output = LiveTurnOutput()
         output.consume(JSONObject("""{"modelTurn":{"parts":[{"inlineData":{"data":"private-media","mimeType":"audio/pcm"}}]},"outputTranscription":{"text":"private-transcript"},"waitingForInput":true,"interactionStatus":"private-value","turnComplete":true}""")) {}
-        assertEquals("", output.answer())
+        assertEquals("private-transcript", output.answer())
         val diagnostic = output.diagnostics()
         assertEquals(1, diagnostic.getInt("inlineDataParts"))
         assertEquals(1, diagnostic.getInt("outputTranscriptionMessages"))
+        assertEquals("private-transcript".length, diagnostic.getInt("outputTranscriptionCharacters"))
+        assertEquals("outputTranscription", diagnostic.getString("answerSource"))
         assertTrue(diagnostic.getBoolean("waitingForInputSeen"))
         assertEquals("UNREPORTED", diagnostic.getString("interactionStatus"))
         assertFalse(diagnostic.toString().contains("private-"))
+    }
+
+    @Test fun splitTranscriptionPreservesSpacesAndSignalsFirstText() {
+        val output = LiveTurnOutput()
+        var events = 0
+        for (chunk in listOf("Otobüs", " ", "619")) {
+            output.consume(JSONObject().put("outputTranscription", JSONObject().put("text", chunk))) { events++ }
+        }
+        assertEquals("Otobüs 619", output.answer())
+        assertEquals(2, events)
+    }
+
+    @Test fun modelTextTakesPriorityWithoutDuplicatingTranscription() {
+        val output = LiveTurnOutput()
+        output.consume(JSONObject("""{"outputTranscription":{"text":"transcript"},"modelTurn":{"parts":[{"text":"model-answer"}]}}""")) {}
+        assertEquals("model-answer", output.answer())
+        assertEquals("modelTurn", output.diagnostics().getString("answerSource"))
+    }
+
+    @Test fun emptyTranscriptionDoesNotCountAsAnAnswer() {
+        val output = LiveTurnOutput()
+        var events = 0
+        output.consume(JSONObject("""{"outputTranscription":{"finished":true},"turnComplete":true}""")) { events++ }
+        assertEquals("", output.answer())
+        assertEquals(0, events)
+        assertEquals("empty", output.diagnostics().getString("answerSource"))
     }
 
     @Test fun oversizedTextIsRejected() {
