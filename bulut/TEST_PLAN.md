@@ -1,3 +1,11 @@
+# 0.4 kullanım denemesi
+
+1. Geliştirici önce sabit konumda ve elde sabit telefonla 30 sn yerel ölçüm alır. Aynı yerde telefonu yavaşça çevirerek tekrarlar. İki özeti ayrı kaydedin. Değişen, benzer ve eksik pencereleri birlikte raporlayın.
+2. Sabit, insansız sahnelerde üç otomatik kare alın. Bir denemede kadraj sabit kalsın, diğerinde yanıt beklenirken kutu çıkarılsın. Önceden beklenen bulguları yazın. Sessiz kalan kareleri de değerlendirin.
+3. Katılımcının onayıyla oturarak kısa oturumlar yapın. Gerekirse araştırmacı katılımcının söylediği seçenekleri kaydetsin. Denemeyi değerlendir ile kare başına birden çok etiket seçin. Yeni kişi veya senaryo öncesi ölçümü kaydedip değerlendirmeleri temizleyin.
+4. Ses motorunun tamamlanma oranını başlayan bildirimler içinde, geç veya değişmiş kadraj oranını bütün geçerli otomatik yanıtlar içinde hesaplayın. Kullanıcı görüşlerini ve gözlemcinin kaçırılan nesne sayımını ayrı raporlayın. Hatalı API istekleri değerlendirme ekranına girmez, ayrıca sayılmalıdır.
+5. Katılımcılı hareket çalışması öncesi kurumun etik ve güvenlik sürecini tamamlayın. Önce ekiple kapalı, engelsiz alanda refakatli, sessiz yerel ölçüm yapın. Bulut/Robotics'i hareket kararlarına dahil etmeyin. Hareket desteği ve durdurma yetkisi katılımcıda kalır.
+
 # Birlikte yapılacak kontroller
 
 1. İzin reddi, izin verme, yerel önizleme ve Türkçe ses. TalkBack ve büyük yazıyla başlat/durdur erişilebilir olmalı.

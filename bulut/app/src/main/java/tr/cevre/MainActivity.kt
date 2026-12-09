@@ -32,7 +32,9 @@ import java.text.DateFormat
 import java.util.Date
 
 class MainActivity : ComponentActivity() {
+    private val cloudKey by lazy { CloudKey(this) }
     private val settings: Settings by viewModels()
+    private val journal by lazy { Journal(getSharedPreferences("diagnostics",MODE_PRIVATE)) }
     private lateinit var budget: Budget
     private lateinit var voice: Voice
     private lateinit var camera: CameraFrames
@@ -58,6 +60,12 @@ class MainActivity : ComponentActivity() {
         return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
     }
 
+    private var replayDialog:ReplayDialog?=null
+    private val selectVideo=registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if(uri!=null && uri.scheme=="content") {
+            replayDialog=ReplayDialog(this,uri,settings,budget,::online,voice).also { it.show() }
+        }
+    }
     private var compareIndex = 0
     private lateinit var compareView: LinearLayout
     private lateinit var rawButton: Button
@@ -89,19 +97,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (settings.key.isEmpty()) {
+            runCatching { cloudKey.read() }.onSuccess { settings.key = it }
+                .onFailure { toast("Saklanan anahtar açılamadı. Bulut ayarlarından yenileyebilirsiniz.") }
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         else window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         budget = Budget(getSharedPreferences("budget",MODE_PRIVATE))
         buildUi()
         camera = CameraFrames(this,live)
-        voice = Voice(this) { n,t ->
+        voice = Voice(this,::audioFinished) { n,t ->
+            if(replayDialog?.audio(n.id,AudioEnd.PLAYING,t)==true) return@Voice
             val stats = settings.stats.getValue(settings.model)
-            if (n.id != stats.speechId) {
+            if (!n.replay && n.id != stats.speechId) {
+                settings.trials.items.find { it.id == n.id }?.apply { start = t-n.at; audio = AudioEnd.PLAYING }
                 stats.speechId = n.id
+                journal.add(settings.model,Stage.TTS_START,ms=t-n.at)
                 stats.speech = "#${n.id} · ${t-n.at} ms"
             }
         }
-        session = Session(lifecycleScope,camera,settings,budget,::online,::speak,voice::stop)
+        session = Session(lifecycleScope,camera,settings,budget,journal,::online,::speak,voice::stop)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { session.state.collect { render(it) } }
@@ -116,6 +131,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         session.stop("Analiz kapalı. Devam etmek için yeniden başlatın.",false)
+        settings.trials.items.forEach { it.phrase = null }
+        replayDialog?.close()
+        replayDialog=null
         importJob?.cancel()
         privateDialog?.dismiss()
         privateDialog = null
@@ -126,6 +144,14 @@ class MainActivity : ComponentActivity() {
         voice.close()
         camera.destroy()
         super.onDestroy()
+    }
+    private fun audioFinished(n:Notice,reason:AudioEnd,at:Long) {
+        if (replayDialog?.audio(n.id,reason,at)==true || n.replay) return
+        settings.trials.items.find { it.id == n.id }?.let {
+            it.end = at-n.at
+            it.audio = reason
+            journal.add(it.model,if (reason == AudioEnd.DONE) Stage.TTS_DONE else Stage.TTS_CUT,ms=it.end)
+        }
     }
     private fun speak(text: String, notice: Notice?) {
         voice.speak(text,notice)
@@ -199,6 +225,7 @@ class MainActivity : ComponentActivity() {
         status = c.label("",20)
         notice = c.label("",22)
         health = c.label("",16)
+        c.action("Denemeyi değerlendir",true) { review() }
         c.action("Bir kareyi analiz et",true) { start(Mode.SINGLE) }
         c.action("Çevreyi anlat",true) { start(Mode.DESCRIBE) }
         c.action("Nesneleri ve konumlarını incele",true) { start(Mode.SPATIAL) }
@@ -208,10 +235,40 @@ class MainActivity : ComponentActivity() {
             val n = session.state.value.notice
             if (n == null || n.expired())
                 voice.speak("Güncel bildirim yok. Yeni bir kare alın.")
-            else voice.speak("Önceki kare. ${n.text}",n)
+            else voice.speak("Önceki kare. ${n.text}",n.copy(replay=true))
         }
         c.action("Durumu seslendir") { voice.speak("${status.text}. ${health.text}") }
         c.action("Ayarlar ve API anahtarı",true) { setup() }
+        c.action("Yerel kadraj ölçümü · 30 saniye",true) {
+            AlertDialog.Builder(this).setTitle("Bulut kapalı · 30 saniye")
+                .setMessage("Önce sabit durarak telefonu yavaşça çevirin. Yalnız kadraj değişimi ölçülür. Engel uyarısı veya yönlendirme yapılmaz. Görüntüler gönderilmez ve dosyaya kaydedilmez.")
+                .setNegativeButton("Vazgeç",null)
+                .setPositiveButton("Ölç") { _,_ ->
+                    if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                        permission.launch(Manifest.permission.CAMERA)
+                    else { live.isVisible = true; session.localTrial() }
+                }.show()
+        }
+        c.action("Bağlantıyı örnek görselle dene",true) {
+            if (settings.key.isBlank()) setup()
+            else AlertDialog.Builder(this).setTitle(settings.model.title)
+                .setMessage("Google’a yalnızca uygulamanın çizdiği mavi kare ve kırmızı daire gönderilir. Kamera açılmaz. Bir deneme sayılır. Sonuç geliştirici panelinde görünür. Live için yaklaşık 1 dakika uygulamayı açık tutun.")
+                .setNegativeButton("Vazgeç",null)
+                .setPositiveButton("Dene") { _,_ ->
+                    settings.debug = true
+                    compareIndex = 0
+                    start(Mode.SINGLE,models=listOf(settings.model),gallery=diagnosticFrame())
+                }.show()
+        }
+        c.action("Tanı kayıtları",true) {
+            val history = column()
+            history.label("En yeni olay üstte. Son 60 teknik olay telefonda tutulur. READY kurulum onayı, VALIDATED geçerli yanıt, STALE geç yanıt, ERROR hata anlamına gelir.")
+            history.label(journal.entries().ifBlank { "Henüz kayıt yok." },16)
+            AlertDialog.Builder(this).setTitle("Tanı kayıtları")
+                .setView(ScrollView(this).apply { addView(history) })
+                .setNeutralButton("Kayıtları sil") { _,_ -> journal.clear() }
+                .setPositiveButton("Kapat",null).show()
+        }
         c.label("Kamera ve ölçümler",21,true)
         peek = c.action("Kamera önizlemesini aç",true) {
             if (camera.active) session.stop("Önizleme kapatıldı.") else start(null)
@@ -225,6 +282,15 @@ class MainActivity : ComponentActivity() {
         debug = c.action("") { settings.debug = !settings.debug; render(session.state.value) }
         panel = column()
         c.add(panel)
+        panel.action("Örnek video · Koltuk, minder ve terlik",true) {
+            session.stop("Örnek video açılıyor",false)
+            val uri="android.resource://$packageName/${R.raw.oda_deneyi}".toUri()
+            replayDialog=ReplayDialog(this,uri,settings,budget,::online,voice).also { it.show() }
+        }
+        panel.action("Video Replay · Yerel veya bulut",true) {
+            session.stop("Video seçiliyor",false)
+            selectVideo.launch("video/*")
+        }
         panel.action("Deney ayarları",true) { experiment() }
         panel.action("Kamera karesini karşılaştır",true) { compare(null) }
         panel.action("Galeriden karşılaştır",true) {
@@ -254,10 +320,10 @@ class MainActivity : ComponentActivity() {
         if (s.active) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         peek.show(if (s.preview) "Kamera önizlemesini kapat" else "Kamera önizlemesini aç")
-        status.show(s.status)
+        status.show(session.liveStatus() ?: s.status)
         health.show((if (online()) "İnternet bağlı" else "İnternet yok") + " · ${voice.status}\n" +
-            if (settings.key.isEmpty()) "Bulut kapalı. Ayarlardan anahtar girin."
-            else "${settings.model.title} · ${cadences[settings.interval]} · Bugün ${budget.count()}/${settings.limits.day}" +
+            if (s.active && !s.cloud) "Yerel kamera · Gönderim yok" else if (settings.key.isEmpty()) "Bulut kapalı. Ayarlardan anahtar girin."
+            else "${settings.model.title} · ${cadences[settings.interval]} · Bugün ${budget.count()} deney isteği" +
                 if (settings.model.lab) "\nSabit sahne deneyi · Hareket kararlarında kullanmayın." else "")
         notice.isVisible = s.notice != null
         s.notice?.let {
@@ -284,7 +350,9 @@ class MainActivity : ComponentActivity() {
         if (!settings.debug) { details.show(""); metrics.show(""); return }
         val model = r?.model ?: settings.model
         metrics.show("${model.id} · Düşünme ${settings.levels[model]}\nHedef ${cadences[settings.interval]}\n" +
-            "Cihaz ${budget.count()}/${settings.limits.day} · ${settings.limits.rpm}/dk · Google kotası bilinmiyor\n" +
+            "Yöntem ${if(model==Model.LIVE) "Live" else if(settings.spatial.adaptive) "Adaptif REST" else "REST"} · Son bildirim yaşı ${s.notice?.let { "${(clock()-it.at)/1000} sn" } ?: "—"}\n" +
+            s.changes.joinToString("\n") { "${it.kind} · ${it.f.spatial?.priority} · ${it.f.name}" } + "\n" +
+            "Cihaz ${budget.count()} · ${settings.limits.rpm}/dk · Google kotası bilinmiyor\n" +
             settings.stats.getValue(model).summary() +
             "\nSon bildirim (geçmiş) · ${s.notice?.text ?: "—"}")
         rawButton.isVisible = r != null
@@ -309,7 +377,7 @@ class MainActivity : ComponentActivity() {
             else {
                 appendLine(r.reply.scene.text)
                 r.reply.scene.items.forEachIndexed { i,f ->
-                    appendLine("${i+1}. ${f.message()}")
+                    appendLine("${i+1}. ${f.spatial?.let { "${it.priority} · ${it.zone} · ${it.detail}" } ?: f.message()}")
                     appendLine(f.box?.let { "[${it.top}, ${it.left}, ${it.bottom}, ${it.right}] · Merkez (${it.y}, ${it.x})" }
                         ?: "Geçerli kutu yok")
                     f.point?.let { appendLine("Model noktası [${it.y}, ${it.x}]") }
@@ -347,6 +415,98 @@ class MainActivity : ComponentActivity() {
         dialog.setOnDismissListener { if (privateDialog === dialog) privateDialog = null }
         dialog.show()
     }
+
+    private val saveTrial = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            val data = settings.trials.export()
+            lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        requireNotNull(contentResolver.openOutputStream(uri,"wt")).use { it.write(data.toByteArray()) }
+                    }
+                    toast("Ölçümler kaydedildi.")
+                } catch (e:CancellationException) { throw e }
+                catch (e:Exception) { toast("Ölçümler kaydedilemedi.") }
+            }
+        }
+    }
+    private fun review() {
+        val trials = settings.trials
+        val c = column().apply { setPadding(dp(18),0,dp(18),dp(10)) }
+        c.label(trials.summary())
+        trials.runs.forEach { run ->
+            c.action(run.summary()+"\nZaman çizelgesini incele") {
+                privateDialog?.dismiss()
+                reviewVideo(run)
+            }
+        }
+        c.label("Son 60 kamera sonucu ve son yerel ölçüm bellekte tutulur. Bir kare seçip birden fazla görüş işaretleyebilirsiniz. Video raporunda anonim test sahnesinin bulguları ve elle girilen olay adları da bulunur.")
+        val dialog = AlertDialog.Builder(this).setTitle("Deneme sonuçları")
+            .setView(ScrollView(this).apply { addView(c) })
+            .setPositiveButton("Kapat",null).create()
+        if (trials.items.isNotEmpty() || trials.local.isNotEmpty() || trials.runs.isNotEmpty()) {
+            c.action("Ölçümleri JSON olarak kaydet") {
+                dialog.dismiss()
+                saveTrial.launch("cevre-deneme.json")
+            }
+            c.action("Yeni deneme için sonuçları temizle") {
+                AlertDialog.Builder(this).setMessage("Bellekteki değerlendirmeler ve yerel ölçüm silinsin mi?")
+                    .setNegativeButton("Vazgeç",null).setPositiveButton("Sil") { _,_ ->
+                        trials.runs.clear()
+                        trials.items.clear()
+                        trials.local = ""
+                        dialog.dismiss()
+                    }.show()
+            }
+        }
+        trials.items.forEach { item ->
+            c.action(item.label()) {
+                dialog.dismiss()
+                val choices = Rating.entries
+                val checked = BooleanArray(choices.size) { choices[it] in item.ratings }
+                val rate = AlertDialog.Builder(this).setTitle("Kare #${item.id}")
+                    .setMultiChoiceItems(choices.map { it.label }.toTypedArray(),checked) { _,i,on -> checked[i] = on }
+                    .setNegativeButton("Vazgeç") { _,_ -> review() }
+                    .setPositiveButton("Kaydet") { _,_ ->
+                        item.ratings = choices.filterIndexed { i,_-> checked[i] }.toSet()
+                        review()
+                    }.create()
+                secure(rate)
+            }
+        }
+        secure(dialog)
+    }
+
+    private fun reviewVideo(run:ReplayRun) {
+        val c=column()
+        c.label(run.summary())
+        val dialog=AlertDialog.Builder(this).setTitle("Video zaman çizelgesi")
+            .setView(ScrollView(this).apply {addView(c)}).setPositiveButton("Kapat",null).create()
+        for(f in run.frames) {
+            val detail=f.findings.joinToString(" · ") { "${it.spatial?.priority} ${it.name}" }
+            c.action("${f.video} ms · ${f.status}\n$detail\n${f.text ?: "Sesli bildirim yok"} · ${f.audio.label}\n${f.judgement ?: "İncele"}") {
+                val eligible=run.events.indices.filter { f.video in run.events[it].at until run.events[it].until && f.speech!=null }
+                val options=eligible.map {run.events[it].label} + listOf("Yanlış bildirim","Gereksiz tekrar")
+                val checked=BooleanArray(options.size) { index -> when(index) {
+                    eligible.size -> f.judgement=="yanlış"
+                    eligible.size+1 -> f.judgement=="gereksiz tekrar"
+                    else -> eligible[index] in f.confirmed
+                } }
+                AlertDialog.Builder(this).setTitle("Duyulan bildirim hangi olayı karşıladı?")
+                    .setMultiChoiceItems(options.toTypedArray(),checked){_,i,b->checked[i]=b}
+                    .setPositiveButton("Kaydet"){_,_ ->
+                        f.confirmed=eligible.filterIndexed {i,_->checked[i]}.toSet()
+                        f.judgement=when {checked[eligible.size]->"yanlış";checked.last()->"gereksiz tekrar";else->"incelendi"}
+                        run.reviewed=false
+                        dialog.dismiss();reviewVideo(run)
+                    }.setNegativeButton("Vazgeç",null).show()
+            }
+        }
+        if(run.model!=null) c.action("İncelemeyi tamamla") {
+            run.reviewed=true;dialog.dismiss();review()
+        }
+        secure(dialog)
+    }
     private fun raw(result:ResultFrame) {
         val c = column()
         c.setPadding(dp(16),0,dp(16),dp(10))
@@ -370,14 +530,14 @@ class MainActivity : ComponentActivity() {
         val models = Model.entries.associateWith {
             check("${it.title} · ${settings.levels[it]}",it != Model.LIVE)
         }
-        val approved = check("Sabit, insansız ve kişisel veri içermeyen deneyi onaylıyorum. Sonuçları hareket veya güvenlik kararlarında kullanmayacağım.",false)
+        c.label("Model karşılaştırması sabit, kişisel veri içermeyen deney sahneleri içindir.")
         val dialog = AlertDialog.Builder(this).setTitle("Aynı kareyi karşılaştır")
             .setView(ScrollView(this).apply { addView(c) }).setNegativeButton("Vazgeç",null)
             .setPositiveButton("Analiz et",null).create()
         secure(dialog)
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val chosen = models.filterValues { it.isChecked }.keys.toList()
-            if (!approved.isChecked || chosen.isEmpty()) toast("En az bir model seçin ve deney koşullarını onaylayın.")
+            if (chosen.isEmpty()) toast("Karşılaştırılacak modelleri seçin.")
             else {
                 dialog.dismiss()
                 compareIndex = 0
@@ -399,6 +559,13 @@ class MainActivity : ComponentActivity() {
         val interval = spinner("Hedef aralık",cadences.values.toList(),cadences.getValue(settings.interval))
         val edge = spinner("En uzun kenar · piksel",listOf("768","1024","1280","1600","1920"),settings.quality.edge.toString())
         val jpeg = spinner("JPEG kalitesi",listOf("70","82","85","92","95"),settings.quality.jpeg.toString())
+        fun toggle(title:String,value:Boolean)=CheckBox(this).also {
+            it.text=title; it.isChecked=value; it.minHeight=dp(48); c.add(it)
+        }
+        val previous=toggle("REST · Önceki doğrulanmış gözlemi ipucu olarak gönder",settings.spatial.prior)
+        val boxes=toggle("Sürekli analizde kutu koordinatları",settings.spatial.geometry)
+        val adaptive=toggle("REST · Sabit görüntüde daha seyrek gönder",settings.spatial.adaptive)
+        val cap=spinner("Sürekli REST çıktı token sınırı",listOf("1024","2048","4096","8192"),settings.spatial.output.toString())
         c.label("Düşünme düzeyleri",20,true)
         val levels = Model.entries.filter { it != Model.LIVE }.associateWith {
             spinner(it.title,it.levels,settings.levels.getValue(it))
@@ -415,7 +582,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         val l = settings.limits
-        val day = number("Günlük istek",l.day,1000)
         val sessionSize = number("Oturum başına istek",l.session,500)
         val minutes = number("Oturum süresi · dakika",l.minutes,60)
         val rpm = number("Dakikada istek",l.rpm,120)
@@ -424,10 +590,11 @@ class MainActivity : ComponentActivity() {
             .setPositiveButton("Uygula",null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             fun EditText.value() = text.toString().toInt()
-            val limits = runCatching { Limits(day.value(),sessionSize.value(),minutes.value(),rpm.value()) }.getOrNull()
+            val limits = runCatching { Limits(sessionSize.value(),minutes.value(),rpm.value()) }.getOrNull()
             if (limits == null) toast("Sınırlar için belirtilen aralıkta tam sayı girin.")
             else {
                 session.stop("Deney ayarları uygulandı.")
+                settings.spatial=SpatialOptions(boxes.isChecked,previous.isChecked,adaptive.isChecked,cap.selectedItem.toString().toInt())
                 settings.limits = limits
                 settings.interval = cadences.keys.elementAt(interval.selectedItemPosition)
                 settings.quality = Quality(edge.selectedItem.toString().toInt(),jpeg.selectedItem.toString().toInt())
@@ -440,7 +607,7 @@ class MainActivity : ComponentActivity() {
     private fun setup() {
         val c = column().apply { setPadding(dp(20),0,dp(20),dp(10)); isFocusableInTouchMode = true }
         val scroll = ScrollView(this).apply { addView(c) }
-        c.label("Her analizde kamera karesi ve varsa soru Google’a gönderilir. Ücretsiz katmanda veriler ürün geliştirmede kullanılabilir ve insanlar tarafından incelenebilir. İnsan, plaka, özel belge veya kişisel bilgi içeren sahneleri göndermeyin.")
+        c.label("Son 60 teknik olay telefonda tutulur. Tanı kayıtlarına içerik veya anahtar yazılmaz. Her analizde seçilen görüntü ve varsa soru Google’a gönderilir. Ücretsiz katmanda veriler ürün geliştirmede kullanılabilir ve insanlar tarafından incelenebilir. İnsan, plaka, özel belge veya kişisel bilgi içeren sahneleri göndermeyin.")
         c.label("Google AI Studio anahtarı",19,true)
         val input = EditText(this).apply {
             hint = if (settings.key.isBlank()) "Anahtarı yapıştır" else "Boş bırakırsanız mevcut anahtar korunur"
@@ -468,17 +635,7 @@ class MainActivity : ComponentActivity() {
             it.text = label; it.textSize = 18f; it.isChecked = checked; it.minHeight = dp(52); c.add(it)
         }
         val vibration = check("Titreşim",settings.vibrate)
-        val consent = check("18 yaşımı doldurdum. Sabit konumda, kişisel veri içermeyen akademik denemelerde Google’a gönderimi kabul ediyorum.",false)
-        val free = check("Bu anahtarın projesinde faturalandırmanın kapalı olduğunu kontrol ettim.",false)
-        val lab = check("Robotics ER 2’yi yalnız sabit konumda, insan içermeyen kontrollü sahnelerde deneyeceğim. Sonuçları hareket veya güvenlik kararlarında kullanmayacağım.",false)
-        lab.isVisible = settings.model.lab
-        models.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                lab.isVisible = Model.entries[position].lab
-                if (!lab.isVisible) lab.isChecked = false
-            }
-        }
+        c.label("Anahtar bu telefonda şifreli saklanır. Yolculuk ve manuel betimleme aynı anahtarı kullanır.")
         c.action("Türkçe ses ayarlarını aç") {
             runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                 .onFailure { startActivity(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) }
@@ -486,6 +643,10 @@ class MainActivity : ComponentActivity() {
         val dialog = AlertDialog.Builder(this).setTitle("Bulut ve ses ayarları").setView(scroll)
             .setNegativeButton("Vazgeç",null).setPositiveButton("Uygula",null)
             .setNeutralButton("Anahtarı sil") { _,_ ->
+                if (runCatching { cloudKey.save("") }.isFailure) {
+                    toast("Saklanan anahtar silinemedi.")
+                    return@setNeutralButton
+                }
                 settings.key = ""
                 session.stop("Anahtar silindi. Bulut kapalı.")
             }.create()
@@ -499,11 +660,11 @@ class MainActivity : ComponentActivity() {
             if (key.isNotEmpty() && (key.length !in 12..512 || key.any { it.code !in 33..126 })) {
                 input.error = "Anahtarı kontrol edin"
                 input.requestFocus()
-            } else if (key.isNotEmpty() && (!free.isChecked || !consent.isChecked ||
-                    (selected.lab && !lab.isChecked))) {
-                Toast.makeText(this,"Bulut için seçilen modelin tüm kullanım onayları gerekli.",Toast.LENGTH_LONG).show()
-                scroll.fullScroll(View.FOCUS_DOWN)
             } else {
+                if (key != settings.key && runCatching { cloudKey.save(key) }.isFailure) {
+                    toast("Anahtar cihazda saklanamadı.")
+                    return@setOnClickListener
+                }
                 settings.key = key
                 settings.vibrate = vibration.isChecked
                 settings.model = selected

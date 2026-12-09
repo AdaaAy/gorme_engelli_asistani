@@ -71,4 +71,4 @@ cd ml && python -m venv .venv && .venv/Scripts/activate && pip install -r requir
 
 ## Bulut
 
-[Çevre Asistanı 0.3](bulut/README.md) ayrı bir Android araştırma prototipidir. Gemini Flash ve Robotics ile sahne betimleme, Türkçe ses ve aynı karede model karşılaştırması sunar. POCO X6 Pro üzerinde kurulum ve açılış doğrulandı. Gerçek API ve ses denemesi bekliyor.
+[Çevre Asistanı 0.10.1](bulut/README.md) bağımsız Android prototipidir. Google Haritalar yürüyüş veya toplu taşıma tarifini verirken seçilen Gemini modeli kameradan gelen iki kareyi yorumlar. Uygulama geçiş alanını etkileyen güncel bulguları seslendirir. [POCO denemesi ve doğrulama sonuçları](benchmark/results/bulut-0.10-poco.md)

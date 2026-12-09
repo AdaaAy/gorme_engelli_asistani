@@ -80,17 +80,30 @@ class ProtocolTest {
     }
     @Test fun localWebSocketReusesSessionAndJoinsOnlyFinalText() = runBlocking {
         MockWebServer().use { server ->
+            var turnIndex = 0
+            val lastReceipt = java.util.concurrent.CountDownLatch(1)
             val listener = object : WebSocketListener() {
+                override fun onClosing(webSocket:WebSocket,code:Int,reason:String) { webSocket.close(1000,null) }
                 override fun onMessage(webSocket:WebSocket,text:String) {
                     val m = Json.parseToJsonElement(text).jsonObject
                     if ("setup" in m) {
                         webSocket.send("""{"setupComplete":{}}""")
                         return
                     }
+                    if ("toolResponse" in m) {
+                        if (turnIndex == 3 && m == LiveWire.receipt("call-1")) lastReceipt.countDown()
+                        else if (m == LiveWire.receipt("call-1")) webSocket.send(chunk("",true))
+                        else webSocket.close(1008,"bad receipt")
+                        return
+                    }
                     val parts = m["clientContent"]!!.jsonObject["turns"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray
                     val tag = parts[1].jsonObject["text"]!!.jsonPrimitive.content.substringAfterLast("turn = ").trim('"')
                     val content = scene.dropLast(1)+""","turn":"$tag"}"""
                     webSocket.send("""{"serverContent":{"modelTurn":{"parts":[{"thought":true,"text":"ignore"}]}}}""")
+                    if (++turnIndex >= 2) {
+                        webSocket.send("""{"toolCall":{"functionCalls":[{"name":"report_scene","id":"call-1","args":$content}]}}""")
+                        return
+                    }
                     webSocket.send(chunk(content.take(24)))
                     webSocket.send(chunk(content.drop(24),true))
                 }
@@ -110,8 +123,99 @@ class ProtocolTest {
                 val t = System.nanoTime()
                 repeat(2) { assertTrue(client.analyze(jpeg,Mode.AUTO,"").scene.clear) }
                 assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-t) >= 990)
+                assertTrue(client.receivedReport)
+                val events = mutableListOf<Stage>()
+                client.trace = { events.add(it) }
+                val reply = kotlinx.coroutines.withTimeout(4000) { client.analyze(jpeg,Mode.SINGLE,"") }
+                assertTrue(reply.scene.clear)
+                assertTrue(Stage.WS_ACK in events && Stage.WS_COMPLETE !in events)
+                client.close()
+                assertTrue(lastReceipt.await(2,TimeUnit.SECONDS))
                 assertEquals(1,server.requestCount)
             } finally { client.close() }
+        }
+    }
+
+    @Test fun safeDiagnostics() {
+        assertEquals(Fault.MODEL,remoteFault(1008,"models/x is not found for API version"))
+        assertEquals(Fault.QUOTA,remoteFault(1011,"quota exceeded"))
+        assertEquals(Fault.UNKNOWN,remoteFault(1008,""))
+        val e = httpIssue(400,"API key not valid: secret-sentinel")
+        assertEquals(Fault.KEY,e.fault)
+        assertFalse(e.reason.contains("secret-sentinel"))
+        assertEquals(Fault.DNS,networkIssue(java.net.UnknownHostException("hidden")).fault)
+    }
+    @Test fun liveRequiresTagAndAcceptsCompleteFences() {
+        assertTrue(JsonPrimitive("turn") in LiveWire.schema.getValue("required").jsonArray)
+        val body = scene.dropLast(1)+""","turn":"f123"}"""
+        val fence = "\u0060".repeat(3)
+        for (label in listOf("JSON","json","")) {
+            val msg = chunk("$fence$label\r\n$body\r\n$fence",true)
+            assertEquals(body,LiveTurn("f123").accept(LiveWire.message(msg))!!.raw)
+        }
+        val cases = mapOf("" to Fault.EMPTY,scene to Fault.TURN,"{" to Fault.JSON,
+            body.replace("good","bad") to Fault.SCENE)
+        for ((raw,fault) in cases) {
+            val error = runCatching { LiveTurn("f123").accept(LiveWire.message(chunk(raw,true))) }.exceptionOrNull()
+            assertEquals(fault,(error as Issue).fault)
+        }
+    }
+
+    @Test fun liveRejectsInvalidCallsWithoutAcknowledging() {
+        val args = scene.dropLast(1)+""","turn":"f1"}"""
+        val call = """{"toolCall":{"functionCalls":[{"name":"report_scene","id":"x","args":$args}]}}"""
+        for(bad in listOf(call.replace("f1","f2"),call.replace("report_scene","other"),
+            call.replace("\"id\":\"x\",",""),call.replace("good","bad"))) {
+            var sent = false
+            val t = LiveTurn("f1") { sent = true }
+            assertTrue(runCatching { t.accept(LiveWire.message(bad)) }.isFailure)
+            assertFalse(sent)
+        }
+        val t = LiveTurn("f1")
+        assertNull(t.accept(LiveWire.message(call)))
+        assertTrue(runCatching { t.accept(LiveWire.message(call)) }.isFailure)
+        val decl = LiveWire.setup()["setup"]!!.jsonObject["tools"]!!.jsonArray.single()
+            .jsonObject["functionDeclarations"]!!.jsonArray.single().jsonObject
+        assertEquals("BLOCKING",decl["behavior"]!!.jsonPrimitive.content)
+        assertEquals("OBJECT",decl["parameters"]!!.jsonObject["type"]!!.jsonPrimitive.content)
+    }
+    @Test fun thoughtOnlyDoesNotBecomeAScene() {
+        val m = """{"serverContent":{"modelTurn":{"parts":[{"thought":true,"text":"hidden"}]},"turnComplete":true}}"""
+        val issue = runCatching { LiveTurn("x").accept(LiveWire.message(m)) }.exceptionOrNull() as Issue
+        assertEquals(Fault.THOUGHT_ONLY,issue.fault)
+        assertFalse(issue.reason.contains("hidden"))
+    }
+
+    @Test fun continuousRestUsesV3ForRepeatedImages() = runBlocking {
+        val raw="""{"version":"3","visibility":"good","objects":[{"name":"koltuk","p":"P2","zone":"iki yan","detail":"İki koltuk geçiş alanını sınırlıyor","count":2,"link":"bounds","uncertain":false}]}"""
+        MockWebServer().use { server ->
+            server.start()
+            val g=Gemini("fixture",Model.ROBOTICS,"LOW",Call.Factory { req ->
+                Gemini.http.newCall(req.newBuilder().url(server.url(req.url.encodedPath)).build())
+            })
+            val mem=SceneMemory()
+            for(i in 1..2) {
+                server.enqueue(MockResponse().setBody(candidate.replace(JsonPrimitive(scene).toString(),JsonPrimitive(raw).toString())))
+                val r=g.analyze(jpeg,Mode.AUTO,"")
+                val update=mem.update(r.scene,3000L*i)
+                assertEquals(i==1,update.message!=null)
+                assertNotNull(r.validated)
+                assertTrue(r.validated!!>=r.firstResponse!!)
+                assertTrue("P2" in server.takeRequest().body.readUtf8())
+            }
+        }
+    }
+    @Test fun webSocketUpgrade503ClassifiedAtSetup() = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setResponseCode(503));server.start()
+            val client=RoboticsLive("fixture",WebSocket.Factory { req,l ->
+                Gemini.http.newWebSocket(req.newBuilder().url(server.url("/live")).build(),l)
+            })
+            try {
+                val issue=runCatching {client.open()}.exceptionOrNull() as Issue
+                assertEquals(503,issue.code);assertEquals(Fault.SERVER,issue.fault)
+                assertEquals(1,server.requestCount)
+            } finally {client.close()}
         }
     }
 }

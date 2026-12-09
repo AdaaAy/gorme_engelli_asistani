@@ -1,4 +1,12 @@
-# Çevre Asistanı 0.3
+# Çevre Asistanı 0.10.1
+
+## Yolculuk
+
+`JourneyActivity`, rota hedefini Google Haritalar'a iletir. `JourneyService` uygulama ön plandayken kamera servisini başlatır. Haritalar kendi sesli tarifini verirken servis kamera karelerini bağımsız olarak örnekler. Model rota geometrisini almaz.
+
+`JourneyCloud` son iki uygun kareyi tek JPEG içinde seçili REST veya WebSocket sağlayıcısına gönderir. Aynı anda tek istek çalışır. Yanıt geldiğinde son karenin yaşı, yönü, görüntü tonları ve kamera akışının sürekliliği karşılaştırılır. Kesinti öncesindeki veya 7 saniyeyi aşmış yanıt ses kuyruğuna girmez. Güncel bulguları `SceneMemory` önceliklendirir ve tekrarları bastırır. Servis, sesi başlatmadan hemen önce güncelliği tekrar denetler.
+
+## Manuel betimleme ve deney araçları
 
 ```
 MainActivity → Session → CameraFrames veya galleryFrame → JPEG
@@ -14,7 +22,7 @@ CameraX arka kameranın en yeni karesini istek anında işleyip ImageProxy'yi ka
 
 Session önce cihaz bütçesini ve Live hız sınırını bekler. Otomatik modda bir yanıt bitmeden ikinci istek başlamaz. Aralık istek başlangıcından hesaplanır. Karşılaştırma tek Frame nesnesindeki aynı baytları kullanır. Her modelin çevre açıklaması, nesneleri, koordinatları ve nihai JSON'u ayrı gösterilir. Karşılaştırma hatada durur ve önceki sonuçları korur. Kamera bulgusu gibi seslendirmez.
 
-Durdur veya onPause kamerayı, HTTP çağrısını ya da WebSocket'i ve sesi kapatır. Görüntüler ve sonuçlar RAM'dedir. ViewModel anahtarı, ayarları ve özet ölçümleri tutar. Diskte yalnız bütçe kayıtları vardır. Varsayılan cihaz sınırları 40/gün, 12/oturum, 2 dakika, 5/dk. Dakika kontrolü 60,5 saniyelik kayan pencere kullanır. Hatalı/iptal edilmiş gönderimlerin bütçesi iade edilmez. Cihaz tarihi, veri temizleme ve harici kullanımlar nedeniyle bu sayım Google kotasıyla örtüşmeyebilir.
+Durdur veya onPause kamerayı, HTTP çağrısını ya da WebSocket'i ve sesi kapatır. Görüntüler ve sonuçlar RAM'dedir. ViewModel anahtarı, ayarları ve özet ölçümleri tutar. Varsayılan olarak diskte bütçe sayacı ve en fazla 60 teknik olay tutulur. Tanı kayıtları yalnız zaman, model, aşama, hata sınıfı, varsa sayısal kod ve süre içerir. Ham sunucu mesajı, anahtar, görüntü, soru ve yanıt kaydedilmez. Varsayılan cihaz sınırları 40/gün, 12/oturum, 2 dakika, 5/dk. Dakika kontrolü 60,5 saniyelik kayan pencere kullanır. Hatalı/iptal edilmiş gönderimlerin bütçesi iade edilmez. Cihaz tarihi, veri temizleme ve harici kullanımlar nedeniyle bu sayım Google kotasıyla örtüşmeyebilir.
 
 ## Çıktı ve ses
 
@@ -22,7 +30,7 @@ Gemini.kt içindeki Prompt v2 ortak sistem talimatı, 5 görev ve şema içerir.
 
 Zemin/üst engel 5, geçiş engeli 4 puan alır. Merkez +2, belirsizlik −1. Olası engeller önceliklidir. Son bildirilen nesneler ad, ilişki, yerleşim ve en yakın koordinatla bire bir eşleştirilir. 1000 birimlik ölçekte yatay veya dikey fark en az 150 olduğunda ya da bölge değişip yatay fark en az 45 olduğunda yeniden bildirim mümkündür. Kaybolma, belirsizliğin azalması ve ilişkinin değişmesi de eşleşmeyi kırar. Bu eşikler deneysel, gerçek dünya hareketi ölçülmez.
 
-TTS yalnız cihazdaki Türkçe sesi seçer. Yeni bildirim eskisini keser. Kareden itibaren otomatik 8 sn, hızlı tek kare 20 sn, diğer manuel modlar 45 sn geçerlidir. Süresi dolan ses kesilir ve tekrar engellenir. Geç sonuç panelde işaretlenir. İlk gecikmede uyarı verilir, otomatik döngü devam edebilir.
+TTS yalnız cihazdaki Türkçe sesi seçer. Yeni bildirim eskisini keser. Kareden itibaren otomatik 8 sn, hızlı tek kare 20 sn, diğer manuel modlar 45 sn geçerlidir. Süresi dolan bildirimin başlaması ve tekrarı engellenir. Zamanında başlayan cümleye otomatik modda 6,5 sn, manuelde 55 sn ses bütçesi ayrılır. Tamamlanma, hata ve kesilmeler ayrı izlenir. Geç sonuç panelde işaretlenir. İlk gecikmede uyarı verilir, otomatik döngü devam edebilir.
 
 ## Ölçüm tanımları
 
@@ -30,3 +38,10 @@ TTS yalnız cihazdaki Türkçe sesi seçer. Yeni bildirim eskisini keser. Karede
 - İstek süresi gövde hazırlığı, ağ ve doğrulamayı kapsar. Live bağlantı kurulumu ayrıca ölçülür. Karşılaştırmada önceki modelin süresi diğer modele yazılmaz. Gerçek sıklık son iki otomatik istek başlangıcının farkından hesaplanır.
 - Ses süresi kareden TTS motorunun ilk onStart geri çağrısına kadardır. Hoparlörden ölçüm yapılmaz. Her başarılı kare ses üretmeyebilir.
 - JPEG boyutu toplam ağ trafiği değildir. Token sayısı yalnız API bildirirse gösterilir. Live toplamı bağlam içerebilir. İstek kimliği ve zaman yereldir. API modelVersion alanı varsa ayrıca gösterilir.
+## Kadraj değişimi ve değerlendirme
+
+CameraX yaklaşık 230 ms aralıkla parlaklık düzleminden 32×24 örnek alır. Bellekte en fazla 9 saniye ve 64 örnek tutulur. Otomatik analizde yanıt gelince kaynak kareyle aradaki örnekler karşılaştırılır. Dönüş değişirse veya parlaklık farkı en az 32 olan nokta sayısı tüm görüntüde 116'ya ya da 8×8 bölgede 26'ya ulaşırsa sonuç okunmaz. Örnekler arası boşluk 750 ms'yi aşarsa veya karşılaştırma örneği yoksa sonuç bilinmiyor sayılır. Bildirim ekranında ve raporda nedenler ayrı tutulur. Eşikler deneysel. Konuşma sırasında sahne yeniden doğrulanmaz.
+
+Yerel ölçümde 8. saniyeden itibaren saniyede bir, önceki 4, 5 ve 7 saniyelik pencereler incelenir. Örtüşen ölçümler bağımsız deneme sayılmaz. Model çağrısı yoktur. Yerel özet ve son 60 kamera sonucu RAM'de saklanır. Kullanıcının isteğiyle kaydedilen JSON ölçüm ve etiketleri içerir. Fotoğraf, soru, yanıt metni ve anahtar dahil edilmez.
+
+0.5 sürekli analizinde v3 şema, SceneMemory ve Video Replay kullanılır. Manuel görevler v2 kullanır. [Güncel sürekli analiz tasarımı ve ölçümler](REPLAY.md)

@@ -24,10 +24,20 @@ enum class Relation(val phrase: String, val weight: Int) {
     other("", 0)
 }
 data class Finding(val name: String, val relation: Relation, val uncertain: Boolean, val box: Box?,
-                   val point: Point? = null, val placement: String = "unknown") {
+                   val point: Point? = null, val placement: String = "unknown", val spatial:SpatialRole? = null) {
     val anchor get() = point ?: box?.let { Point(it.y,it.x) }
     val distanceMeters: Double? get() = null
     val score get() = relation.weight + (if (anchor?.zone == "ortada") 2 else 0) - (if (uncertain) 1 else 0)
+    fun brief():String {
+        val place = anchor?.zone?.let { " $it" } ?: ""
+        val hint = when(relation) {
+            Relation.ground -> " Olası seviye farkı."
+            Relation.overhead -> " Sarkıyor olabilir."
+            Relation.path -> " Olası engel."
+            Relation.other -> ""
+        }
+        return "Karede$place $name" + (if (uncertain) " olabilir." else ".") + hint
+    }
     fun message(): String {
         val place = anchor?.zone?.let { " $it" } ?: ""
         val noun = if (uncertain) "$name benzeri bir şekil" else name
@@ -40,17 +50,17 @@ data class Scene(val clear: Boolean, val text: String, val items: List<Finding>)
 // Reject malformed required fields. Missing or malformed geometry never implies a location.
 object SceneParser {
     private val unsafe = Regex(
-        """güvenli|emniyetli|tehlikesiz|sorunsuz|risksiz|engelsiz|geçilebil|geçebilir|yürüyebil|ilerleyebil|devam ed|yol açık|yol boş|engel yok|tehlike yok|metre|\b\d+\s*(?:m|cm|km)\b|\b(?:geç|git|yürü|ilerle|dön|dur|atla|çık|in|bekle|geçin|gidin|yürüyün|ilerleyin|dönün|durun|atlayın|çıkın|inin|bekleyin)\b""")
+        """güvenli|emniyetli|tehlikesiz|sorunsuz|risksiz|engelsiz|geçilebil|geçebilir|yürüyebil|ilerleyebil|devam ed|yol açık|yol boş|engel yok|tehlike yok|metre|\b\d+\s*(?:m|cm|km)\b|(?<![\p{L}\p{M}\p{N}_])(?:geç|git|yürü|ilerle|dön|dur|atla|çık|in|bekle|geçin|gidin|yürüyün|ilerleyin|dönün|durun|atlayın|çıkın|inin|bekleyin)(?![\p{L}\p{M}\p{N}_])""")
     private fun JsonObject.str(k: String): String = getValue(k).jsonPrimitive.let {
         require(it.isString)
         it.content.trim()
     }
-    private fun checked(s: String, limit: Int): String {
+    internal fun checked(s: String, limit: Int): String {
         require(s.length in 1..limit && !s.any { it.isISOControl() || it.category == CharCategory.FORMAT })
-        require(!unsafe.containsMatchIn(s.lowercase(Locale.forLanguageTag("tr"))))
+        if (unsafe.containsMatchIn(s.lowercase(Locale.forLanguageTag("tr")))) throw Issue(Fault.FILTER)
         return s
     }
-    private fun box(raw: JsonElement?): Box? {
+    internal fun box(raw: JsonElement?): Box? {
         val a = raw as? JsonArray ?: return null
         if (a.size != 4) return null
         val v = a.map {
@@ -62,6 +72,7 @@ object SceneParser {
     }
     fun parse(body: String): Scene {
         val obj = Json.parseToJsonElement(body).jsonObject
+        if (obj["version"] == JsonPrimitive("3")) return SpatialPrompt.parse(obj)
         require(obj.keys.all { it in setOf("version","summary","visibility","objects","turn") })
         require(obj.str("version") == VERSION)
         val visibility = obj.str("visibility")
@@ -130,6 +141,6 @@ class NotificationPolicy {
         val choice = available.firstOrNull { it.relation != Relation.other } ?:
             available.firstOrNull().takeIf { scene.items.none { it.relation != Relation.other } }
         heard = retained + listOfNotNull(choice)
-        return choice?.message()
+        return if (mode == Mode.AUTO) choice?.brief() else choice?.message()
     }
 }

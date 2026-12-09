@@ -1,3 +1,49 @@
+# 0.10.1 · 9 Aralık 2026
+
+Yolculuk sırasında kaybolan kamera görüntüsünün geri gelmesi, telefonun dönüp eski yönüne gelmesi ve kare akışının uzun süre durması için bir regresyon testi eklendi. Test, önceki isteğe ait yanıtın üç durumda da elendiğini ve yeni akışta yorumların tekrar kabul edildiğini doğrular.
+
+35 yerel JVM testi geçti. Bunlar istek ve yanıt biçimini, yerel test sunucusuyla REST ve WebSocket iletişimini, sahne önceliklerini, tekrarları, en güncel karenin seçimini ve seslendirmeden önceki güncellik kararını kapsar. Debug APK ve Android cihaz test APK’sı derlendi. Debug APK'nın v2 imzası doğrulandı. GitHub'a hazırlanan kopyada Android Lint 0 hata ve 56 uyarı bildirdi. Bunların 33'ü arayüz metinleri, 21'i Kotlin yardımcıları, 2'si bağımlılık sürümleriyle ilgili. Bu denetimde bağlı telefon yoktu. 0.10.1 için cihaz testi, Haritalar sesiyle birlikte kullanım ve sokakta engel tespit başarısı ölçülmedi.
+
+## 0.10 cihaz gözlemi
+
+POCO X6 Pro üzerinde Google Haritalar öndeyken ER 2 Preview tek bir isteğe cevap verdi. Son karenin alınmasından yanıtın işlenmesine kadar 16.335 ms geçti. Uygulama 7 saniyelik eşiği geçen yanıtı seslendirmedi. En hızlı ayarda sonraki isteğin gönderimi yanıt kaydından yaklaşık 6 ms sonraydı. Tek örnek, ortalama yanıt süresini hesaplamak için yeterli değildir.
+
+# 0.5 · 5 Aralık 2026
+
+31 yerel JVM/protokol testi geçti. İmzalı APK, 0 hata ve 47 lint uyarısı. Gömülü 640×360 test videosu masaüstünde çözüldü. 240 kare, 10 FPS ve beş zaman noktasında minder/terlik başlangıç ve bitiş pikselleri doğrulandı. Örnek video sentetiktir. Model başarısı ölçümü içermez.
+
+Sahne testlerinde koltuklar, minder ve terlikler ilk cümlede birlikte temsil edildi. Dekorun bastırılması, geçici algılama kaybı, tekrar görünme, rol yükseltme, dördüncü önemli bulgu, Türkçe hareket komutu filtresi ve olaydan sese zaman hesabı sınandı. REST tekrarlı JPEG isteği ve Live 503 yerel test sunucusunda denendi.
+
+POCO önceki 0.4 açılışından sonra bu derlemede ADB'de görünmedi. 0.5 üzerinde gerçek kamera, Replay, TTS, Google model kıyası ve bildirilen gerçek 503 aşaması bekliyor. Önceki 0.3.3 Live ölçümleri 0.5 performans sonucu olarak kullanılmamalıdır.
+
+SHA-256 `55DAC783DC27348A2FA7686FD6E330321AA25E44782CF7F8103D0BE47E158F1A`
+
+# 0.4 · 5 Aralık 2026
+
+Önceki sürümde POCO üzerinde aynı Live oturumunda üç geçerli sonuç alındı. Kamera → ses başlangıcı 6994, 5184 ve 4032 ms. Kullanıcı zaman zaman sesin kesildiğini bildirdi.
+
+0.4 APK derlendi, imza doğrulandı. 24 yerel test geçti, lint 0 hata ve 10 uyarı. Altı yeni test sentetik örneklerle parlaklık örnekleme, geçici değişim, eksik kare, yerel ölçüm, ses zaman bütçesi ve dışa aktarma verilerini kapsıyor. POCO yeniden bağlandı. 0.4 güncellemesi ve uygulama açılışı doğrulandı. 0.4'te gerçek ses davranışı, TalkBack, kadraj eşikleri ve dosya kaydetme cihazda denenmedi.
+
+# 0.3.3 · 5 Aralık 2026
+
+0.3.2 cihaz kaydı READY 520 ms, REQUEST ve yaklaşık 40 sn sonra STOP PAUSE gösterdi. Raporun gelip gelmediği bilinmiyor. 0.3.3 tek karede doğrulanmış işlev çağrısını onay kuyruğuna aldıktan sonra sonucu verir. Otomatik analizde tur sonu beklenir. WS_SENT ve WS_ACK yerel gönderim kuyruğunu gösterir, sunucu teslim garantisi vermez.
+
+18 test geçti. Yerel WebSocket testinde tur sonu gelmeden tek kare sonucunun gösterilebildiği ve onayın sunucuya ulaştığı kontrol edildi. POCO kurulumu ve açılış doğrulandı. Google üzerinde yeni deneme bekliyor.
+
+# 0.3.2 · 5 Aralık 2026
+
+POCO üzerinde 0.3.1 ile iki gerçek Live kurulum onayı (400 ve 398 ms) görüldü. İki tur oturum başlangıcından 10196 ve 11326 ms sonra EMPTY ile bitti. Bu kayıtlar geçerli sahne yanıtı veya boşluğun sebebini göstermiyor.
+
+0.3.2 ile report_scene ve aynı kimlikle onay, boş son metin ve düşünme ayrımı yerel testlere eklendi. 18 test geçti. APK imzası, POCO güncellemesi ve açılış doğrulandı. Yeni yanıt yolunun Google üzerinde doğrulaması bekliyor.
+
+# 0.3.1 · 5 Aralık 2026
+
+POCO X6 Pro'da 0.3 için mevcut logcat ve çıkış geçmişinde uygulama çökmesi bulunmadı. 4 Aralık yerel bütçe sayacı 18 idi. Model ve sonuç geçmişi saklanmadığından bu sayı Live başarısını veya hatasını göstermez.
+
+0.3.1 imzası doğrulandı, güncelleme kuruldu ve açıldı. İnternet bağlı, kamera izni verilmiş ve Türkçe ses motoru hazır göründü. Google API sunucusunun 443 portuna TCP erişimi vardı. Anahtar girilmedi, gerçek API veya duyulabilir ses doğrulanmadı.
+
+Yerel testler 16/16 başarılı. lintDebug 0 hata, 10 uyarı. Tanı kodları ve Live JSON biçimlerinin denetimi eklendi.
+
 # Gerçek kontroller • 0.3 • 3 Aralık 2026
 
 - Windows, JDK 21, Android SDK 36. Gradle assembleDebug başarılı.
@@ -6,10 +52,10 @@
 - Gövde, desteklenen düzeyler, aynı test baytları, JSON şeması, koordinatlar, gecikme eşikleri, bildirim değişimleri ve dakika bütçesi sınandı. Yanlış tur kodu, kesinti, içerik engeli ve eksik yanıtlar için olumsuz testler var.
 - lintDebug tamamlandı. Yerel SDK yolu düzeltildi. Son sonuç 0 hata ve 11 araç/bağımlılık güncelleme uyarısı. Derleyicinin ayrıca Gradle 9 uyumluluğu hakkında uyarısı var.
 - apksigner ile v2 imzası doğrulandı. aapt paket kimliği tr.cevre.asistan, sürüm 0.3 (3), alt sınır API 26, hedef 36 ve arm64-v8a desteğini gösterdi.
-- POCO X6 Pro üzerinde kurulum ve açılış doğrulandı. Kamera ve galeri dönüşümleri, gerçek API/WSS, kullanıcı kotası, ses, TalkBack, hız, doğruluk ve karşılaştırma cihazda doğrulanmadı. Yerel testlerde gerçek resim veya Google anahtarı kullanılmadı.
+- adb devices -l boş döndü. POCO kurulumu, kamera ve galeri dönüşümleri, gerçek API/WSS, kullanıcı kotası, ses, TalkBack, hız, doğruluk ve karşılaştırma cihazda doğrulanmadı. Yerel testlerde gerçek resim veya Google anahtarı kullanılmadı.
 
-0.3 APK · 5.402.314 bayt · SHA-256
+[0.3 APK](dist/Cevre-0.3-debug.apk) · 5.402.314 bayt · SHA-256
 
 `64C2DED30BFB2C6F39F2BE2BA9532D2CC0D0B0B66FDD17DE6888CE0D11858014`
 
-0.2 APK ayrı tutuldu. 0.3 yüklüyken Android daha eski sürümü doğrudan yüklemeyi reddedebilir.
+[0.2 APK](dist/Cevre-0.2-debug.apk) ayrı tutuldu. 0.3 yüklüyken Android daha eski sürümü doğrudan yüklemeyi reddedebilir.

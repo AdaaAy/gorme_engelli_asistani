@@ -1,4 +1,8 @@
-# Durum • 3 Aralık 2026
+# Durum • 9 Aralık 2026
+
+0.10.1 sürümünde kullanıcı hedefi, ulaşım biçimini ve bulut modelini seçerek yolculuğu başlatır. Google Haritalar rotayı ve sesli tarifi sağlar. Çevre Asistanı kamera servisi üzerinden önceki ve güncel kareyi modele gönderir, geçiş alanını etkileyen yeni bulguları Türkçe seslendirebilir. Kamera akışı kesildiğinde bekleyen yorum geçerliliğini kaybeder. Manuel betimleme ayarlardan açılabilir. [Cihaz gözlemi ve otomatik test sonuçları](TEST_RESULTS.md)
+
+## 3 Aralık 2026
 
 Başlangıçta bu klasörde yalnız boş Git deposu vardı. Android, YOLO/YOLOE, navigasyon, derinlik veya test materyali bulunamadı. Önceki çalışmalar silinmedi.
 

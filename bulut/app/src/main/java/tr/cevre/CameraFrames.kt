@@ -15,7 +15,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 
 fun clock() = SystemClock.elapsedRealtime()
-data class Frame(val image: Bitmap, val jpeg: ByteArray, val time: Long, val wall: Long, val digest:String)
+data class Frame(val image: Bitmap, val jpeg: ByteArray, val time: Long, val wall: Long, val digest:String,val sensorNs:Long?=null,val sensorClock:Boolean=false)
 
 class CameraFrames(private val owner: ComponentActivity, private val view: PreviewView) {
     private val worker = Executors.newSingleThreadExecutor()
@@ -23,8 +23,12 @@ class CameraFrames(private val owner: ComponentActivity, private val view: Previ
     private var analysis: ImageAnalysis? = null
     private var preview: Preview? = null
     private var pending = AtomicReference<CompletableDeferred<Frame>?>()
+    var history = ViewWindow()
+        private set
+    @Volatile private var realtime=false
     val active get() = analysis != null
 
+    @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
     suspend fun open(options: Quality) {
         if (active) return
         val future = ProcessCameraProvider.getInstance(owner)
@@ -33,7 +37,7 @@ class CameraFrames(private val owner: ComponentActivity, private val view: Previ
             runCatching { future.get() }.onSuccess { ready.complete(it) }
                 .onFailure { ready.completeExceptionally(it) }
         }, ContextCompat.getMainExecutor(owner))
-        val p = withTimeoutOrNull(6000) { ready.await() } ?: throw Issue("Kamera başlatılamadı.")
+        val p = withTimeoutOrNull(6000) { ready.await() } ?: throw Issue("Kamera başlatılamadı.",Fault.CAMERA)
         val live = Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
         val stream = ImageAnalysis.Builder().setResolutionSelector(ResolutionSelector.Builder()
             .setResolutionStrategy(ResolutionStrategy(Size(options.edge,options.edge*3/4),
@@ -42,34 +46,51 @@ class CameraFrames(private val owner: ComponentActivity, private val view: Previ
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
         val requests = AtomicReference<CompletableDeferred<Frame>?>()
         pending = requests
+        val samples = ViewWindow()
+        history = samples
+        var last = -1000L
         stream.setAnalyzer(worker) { image ->
             try {
-                requests.getAndSet(null)?.let { ticket ->
-                    try { ticket.complete(convert(image,options)) }
-                    catch (e: Exception) { ticket.completeExceptionally(Issue("Kamera karesi işlenemedi.")) }
+                val request = requests.getAndSet(null)
+                val delivered = clock()
+                val hardware = image.imageInfo.timestamp / 1_000_000
+                val at = if(realtime && hardware in 1..delivered) hardware else delivered
+                if (request != null || at-last >= 230) {
+                    last = at
+                    try {
+                        val y = image.planes[0]
+                        samples.add(sampleY(at,image.imageInfo.rotationDegrees,y.buffer,
+                            image.width,image.height,y.rowStride,y.pixelStride))
+                    } catch (_:Exception) { /* Missing samples produce UNKNOWN. */ }
+                }
+                request?.let { ticket ->
+                    try { ticket.complete(convert(image,options,at)) }
+                    catch (e: Exception) { ticket.completeExceptionally(Issue("Kamera karesi işlenemedi.",Fault.CAMERA)) }
                 }
             } finally { image.close() }
         }
         provider = p
         preview = live
         analysis = stream
-        p.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,live,stream)
+        val bound = p.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,live,stream)
+        realtime = androidx.camera.camera2.interop.Camera2CameraInfo.from(bound.cameraInfo)
+            .getCameraCharacteristic(android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == android.hardware.camera2.CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
     }
 
     suspend fun next(): Frame {
         analysis!!.targetRotation = view.display.rotation
         val ticket = CompletableDeferred<Frame>()
         pending.set(ticket)
-        return withTimeoutOrNull(5000) { ticket.await() } ?: throw Issue("Kameradan kare alınamadı.")
+        return withTimeoutOrNull(5000) { ticket.await() } ?: throw Issue("Kameradan kare alınamadı.",Fault.CAMERA)
     }
 
-    private fun convert(image: ImageProxy, options: Quality): Frame {
-        val time = clock()
+    private fun convert(image: ImageProxy, options: Quality,time:Long): Frame {
         val wall = System.currentTimeMillis()
-        return encodeFrame(image.toBitmap(),image.imageInfo.rotationDegrees,false,options,time,wall)
+        return encodeFrame(image.toBitmap(),image.imageInfo.rotationDegrees,false,options,time,wall).copy(sensorNs=image.imageInfo.timestamp,sensorClock=realtime && time==image.imageInfo.timestamp/1_000_000)
     }
 
     fun close() {
+        history = ViewWindow()
         pending.getAndSet(null)?.cancel()
         analysis?.clearAnalyzer()
         analysis?.let { provider?.unbind(it) }
@@ -82,7 +103,7 @@ class CameraFrames(private val owner: ComponentActivity, private val view: Previ
 
 data class Quality(val edge:Int = 1280,val jpeg:Int = 85)
 
-private fun encodeFrame(raw:Bitmap,rotation:Int,flip:Boolean,options:Quality,time:Long,wall:Long):Frame {
+internal fun encodeFrame(raw:Bitmap,rotation:Int,flip:Boolean,options:Quality,time:Long,wall:Long):Frame {
     val scale = (options.edge.toFloat() / maxOf(raw.width,raw.height)).coerceAtMost(1f)
     val matrix = Matrix().apply {
         if (flip) setScale(-1f,1f)
@@ -114,4 +135,16 @@ fun galleryFrame(resolver:android.content.ContentResolver,uri:android.net.Uri,op
     opts.inJustDecodeBounds = false
     val bitmap = source().use { requireNotNull(BitmapFactory.decodeStream(it,null,opts)) }
     return encodeFrame(bitmap,exif.rotationDegrees,exif.isFlipped,options,clock(),System.currentTimeMillis())
+}
+fun diagnosticFrame():Frame {
+    val bitmap = Bitmap.createBitmap(480,320,Bitmap.Config.ARGB_8888)
+    Canvas(bitmap).apply {
+        drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.color = Color.BLUE
+        drawRect(45f,90f,185f,230f,paint)
+        paint.color = Color.RED
+        drawCircle(350f,160f,70f,paint)
+    }
+    return encodeFrame(bitmap,0,false,Quality(),clock(),System.currentTimeMillis())
 }
