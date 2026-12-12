@@ -1,4 +1,43 @@
-# 0.4 kullanım denemesi
+# Çevre Asistanı 0.11.0 deneme rehberi
+
+## 1. Evde aynı sahneyi iki modelle deneyin
+
+1. Güncelleme olarak kurun. Ana ekranda **Gemini 3.5 Flash-Lite**, **Ayarlar ve geçmiş → Analiz aralığı → En hızlı** seçin. İnternet bağlantısı ve Türkçe cihaz sesi gerekiyor.
+2. **Ayarlar ve geçmiş → Videoyla dene → Örneği oynat** yolunu izleyin. Hedef yazmanız gerekmez. 24 saniye boyunca ekranı açık tutun. Video sesi kapalıdır. Seçilen modelin yorumlarını uygulama seslendirir.
+3. Minder 4. saniyede, terlikler 11. saniyede belirir. **Deneme kayıtları** içindeki en yeni oturumu açın. Sistem bu sözcüklerin geçtiği cümlelerin başlama zamanını ve tamamlanma durumunu gösterir. Farklı bir kelime kullanılması veya hatalı bir cümlede sözcüğün geçmesi sonucu etkiler.
+4. Aynı videoyu **Robotics ER 2 Live** ile tekrar oynatın. Vaktiniz varsa her modelle üçer kez deneyin. **Deneme kayıtları → Modelleri karşılaştır** ekranında güncel yanıt sayısını ve ses başlangıç sürelerini birlikte okuyun. İstekleri zaman aşımına uğrayan bir model yalnızca hızlı cevaplarının ortancasıyla iyi görünebilir.
+
+## 2. Kısa yürüyüş
+
+İlk denemeyi görüşünüz açıkken, yanınızda bir gözlemciyle ve trafikten uzak, tanıdık bir alanda yapın. Geçişi denemek için bir engelin üzerine yürümeyin. Gözlemci yandan görünen bir nesne, daralan geçiş ve sabit sahne gibi durumları not edebilir.
+
+1. Arka kamera kapalı kalmayacak şekilde telefonu sabitleyin. Hedefi yazın veya söyleyin. **Yürüyerek → Yolculuğu başlat** seçin. Haritalar gerekirse rotayı onaylamanızı ister. Ses paketi eksikse Türkçe ses ayarlarını kontrol edin.
+2. Haritalar sesli navigasyonu üstlenir. Çevre Asistanı görünür geçişteki doğrudan engeli önce, ilgili sınırları ardından söylemeye çalışır. Yürüyüş sırasında birebir rota çizgisi, kesin uzaklık, geçiş garantisi veya sabit aralıkla yorum beklemeyin.
+3. Bildirimde **İşaretle** ile önemli anları kaydedin. Özellikle kaçırılan nesne, yanlış yön, gecikme, ses kesilmesi ve gereksiz tekrarları işaretleyin. Güvenli bir yerde durup kamerayı birkaç saniye kapatın ve tekrar açın. Eski yorumun dönmemesini kontrol edin.
+4. **Duraklat** ile kamera analizine ara verin, ardından sürdürün. Yolculuk sonunda **Bitir** seçin. Haritalar ayrı çalıştığından kendi navigasyonunu da kapatın.
+
+### İsteğe bağlı iki ayar
+
+- **Haritalar adımları** açılırsa Android bildirim erişimi gerekir. Desteklenen bir yönlendirme bildiriminden genel adım çıkarılabilirse modele iletilir. Bu özelliği önce kapalı, sonra açık deneyerek kayıt içindeki rota olaylarını karşılaştırabilirsiniz.
+- **İşaretlere görüntü ekle** kapalı başlar. Açıkken yalnızca işaret anında güncel kare çifti ve varsa son 7 saniyedeki model girdisi kaydedilir. Özel bilgi içermeyen bir alanda kullanın. 12 görüntülü işaretten sonra metin işaretleri sürer.
+
+## 3. Sonuçları okuyun
+
+| Gözlem | Kayıtta bakılacak alan |
+| --- | --- |
+| Hiç ses gelmedi | İstek, güncel yanıt, geciken veya değişen görüntü, ses motoru ve odak olayları |
+| Engel bildirimi yarıda kaldı | Ses başladı, ses sonucu ve kesinti nedeni |
+| Aynı engel tekrar söylendi | İlk sesin tamamlanması, konum, sayı ve geçişi kaplama değişimi |
+| Bir engel kayıtta bile yok | İşaret anındaki sahne, varsa model girdisi, gözlemci notu |
+| Sadece Haritalar konuştu | Çevre seslerini sistem ve rota bildirimlerinden ayrı kontrol edin |
+
+**Deneme kayıtları → Oturum → İşaretleri ve örnek olayları incele** bölümünden olayı seçin. “Kaçırdı”, “Yanlış”, “Kesildi” gibi bir etiket ve kısa bir not ekleyin. **JSON olarak kaydet** teknik inceleme için yeterlidir. Görüntülü işaret varsa **Görüntülerle birlikte ZIP kaydet** seçildiğinde `report.json`, işaret anı için `mark-N.jpg` ve varsa son model girdisi için `input-N.jpg` bulunur. N, olay sıra numarasıdır.
+
+Kareden ses başlangıcına ölçümü, modele verilen son görüntünün zamanından başlar. Engel daha önce ortaya çıkmış olabilir. Ses motorunun tamamlanma kaydı kişinin duyduğunu veya modelin doğru yorum yaptığını kanıtlamaz. Zaman aşımını ve sessiz geçen denemeleri de rapora katın.
+
+## Eski sürümlerin deneyleri
+
+### 0.4 kullanım denemesi
 
 1. Geliştirici önce sabit konumda ve elde sabit telefonla 30 sn yerel ölçüm alır. Aynı yerde telefonu yavaşça çevirerek tekrarlar. İki özeti ayrı kaydedin. Değişen, benzer ve eksik pencereleri birlikte raporlayın.
 2. Sabit, insansız sahnelerde üç otomatik kare alın. Bir denemede kadraj sabit kalsın, diğerinde yanıt beklenirken kutu çıkarılsın. Önceden beklenen bulguları yazın. Sessiz kalan kareleri de değerlendirin.

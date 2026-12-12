@@ -15,7 +15,9 @@ class Voice(context: Context, private val finished:(Notice,AudioEnd,Long)->Unit,
     private var engine: TextToSpeech? = null
     var status = "Türkçe ses hazırlanıyor"
         private set
-    private var ready = false
+    var ready = false
+        private set
+    var navigationAudio = false
     init {
         engine = TextToSpeech(context.applicationContext) { code ->
             handler.post { setup(code) }
@@ -30,6 +32,11 @@ class Voice(context: Context, private val finished:(Notice,AudioEnd,Long)->Unit,
                 !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
         } ?: return
         if (tts.setVoice(voice) != TextToSpeech.SUCCESS) return
+        if (navigationAudio) {
+            tts.setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        }
         ready = true
         status = "Türkçe ses hazır"
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

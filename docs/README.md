@@ -59,4 +59,4 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
-[Çevre Asistanı 0.10.1](../bulut/README.md) bağımsız Android prototipidir. Google Haritalar yürüyüş veya toplu taşıma tarifini verirken seçilen Gemini modeli kameradan gelen iki kareyi yorumlar. Uygulama geçiş alanını etkileyen güncel bulguları seslendirir. [POCO denemesi ve doğrulama sonuçları](../benchmark/results/bulut-0.10-poco.md)
+[Çevre Asistanı 0.11.0](../bulut/README.md) yürüyüş ve video denemelerinde Gemini yorumlarını ve seslendirme sonuçlarını karşılaştırmayı sağlar. POCO X6 Pro'da güncelleme, açılış ve kare sırası doğrulandı. Gerçek bulut gecikmesi ve yürüyüş sırasında zamanında ulaşan uyarı oranı için saha denemesi bekleniyor. [Deneme rehberi](../bulut/TEST_PLAN.md) · [POCO doğrulaması](../benchmark/results/bulut-0.11-poco.md)

@@ -1,6 +1,10 @@
-# POCO X6 Pro üzerinde ilk açılış
+# Çevre Asistanı 0.11.0 kurulumu
 
-1. [0.3 APK’yı](dist/Cevre-0.3-debug.apk) USB dosya aktarımıyla telefonun Download klasörüne kopyalayın. Dosya Yöneticisi → İndirilenler → Cevre-0.3-debug.apk → Yükle veya Güncelle. Gerekirse yalnız Dosya Yöneticisi için “Bu kaynaktan yüklemeye izin ver” seçeneğini açın. Kurulumdan sonra izni kapatın. USB hata ayıklama gerekmez.
+[Derleme adımlarını](README.md#kaynaktan-derleme) tamamladıktan sonra `app/build/outputs/apk/debug/app-debug.apk` dosyasını telefonda açın. Aynı imzayla derlenen önceki sürüm kuruluysa **Güncelle** seçeneğini kullanın. Uygulama **Yolculuk** ekranıyla açılır. **Ayarlar ve geçmiş → Videoyla dene → Örneği oynat** seçeneğiyle başlayabilirsiniz. [Deneme rehberi](TEST_PLAN.md)
+
+## 0.3 sürümünde POCO X6 Pro üzerinde ilk açılış
+
+1. 0.3 APK’yı USB dosya aktarımıyla telefonun Download klasörüne kopyalayın. Dosya Yöneticisi → İndirilenler → Cevre-0.3-debug.apk → Yükle veya Güncelle. Gerekirse yalnız Dosya Yöneticisi için “Bu kaynaktan yüklemeye izin ver” seçeneğini açın. Kurulumdan sonra izni kapatın. USB hata ayıklama gerekmez.
 2. Çevre Asistanı → Kamera önizlemesini aç → Uygulamayı kullanırken izin ver. Aynı düğmeye yeniden basın. Önizleme yereldir. Durumu seslendir ile Türkçe sesi deneyin.
 3. Ses yoksa medya sesini açın. Uygulamada Ayarlar ve API anahtarı → Türkçe ses ayarlarını aç. Telefon ayarlarında “Metin okuma” ya da “Metinden konuşmaya” araması da yapılabilir. Tercih edilen motorun dişli simgesi → Ses verilerini yükle → Türkçe. Menü adları değişebilir. Yükleme bitince uygulamayı tamamen kapatıp yeniden açın.
 4. [API kurulumunu](API_SETUP.md) yapın. Sabit konumda, kadrajda yalnız bir kutu veya sandalye varken model olarak Robotics ER 2 Preview seçip Bir kareyi analiz et düğmesine basın. Geliştirici panelini aç ile kareyi, açıklamayı ve gecikmeyi inceleyin.

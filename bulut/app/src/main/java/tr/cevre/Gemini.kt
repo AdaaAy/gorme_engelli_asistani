@@ -137,7 +137,7 @@ class Gemini internal constructor(private val key:String, private val model:Mode
             putJsonArray("contents") { add(Prompt.turn(jpeg,if(auto && options.journey) question else if(auto) SpatialPrompt.task(question) else Prompt.task(mode,question))) }
             putJsonObject("generationConfig") {
                 put("responseMimeType","application/json")
-                put("responseJsonSchema",if(auto) SpatialPrompt.schema(options.geometry) else Prompt.schema)
+                put("responseJsonSchema",if(auto) SpatialPrompt.schema(options.geometry, options.journey) else Prompt.schema)
                 put("maxOutputTokens",if(auto) options.output else if (level in listOf("MEDIUM","HIGH")) 8192 else 4096)
                 putJsonObject("thinkingConfig") { put("thinkingLevel",level) }
             }

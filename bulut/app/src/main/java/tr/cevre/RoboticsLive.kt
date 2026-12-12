@@ -49,7 +49,7 @@ internal object LiveWire {
                     put("name",REPORT)
                     put("description","Report the current image analysis to the user. Call once for each new image.")
                     put("behavior","BLOCKING")
-                    put("parameters",parameter(if(options == null) schema else forTurn(SpatialPrompt.schema(options.geometry))))
+                    put("parameters",parameter(if(options == null) schema else forTurn(SpatialPrompt.schema(options.geometry, options.journey))))
                 } }
             } }
             putJsonObject("systemInstruction") {
@@ -64,6 +64,19 @@ internal object LiveWire {
         putJsonObject("clientContent") {
             putJsonArray("turns") { add(Prompt.turn(jpeg,"$task\nreport_scene çağır. Bu kare için turn = \"$tag\"")) }
             put("turnComplete",true)
+        }
+    }
+    fun video(jpeg: ByteArray) = buildJsonObject {
+        putJsonObject("realtimeInput") {
+            putJsonObject("video") {
+                put("mimeType", "image/jpeg")
+                put("data", java.util.Base64.getEncoder().encodeToString(jpeg))
+            }
+        }
+    }
+    fun trigger(task: String, tag: String) = buildJsonObject {
+        putJsonObject("realtimeInput") {
+            put("text", "$task\nSon gönderilen görsel için report_scene çağır. turn = \"$tag\"")
         }
     }
     fun message(raw:String):JsonObject {
@@ -130,6 +143,8 @@ class RoboticsLive internal constructor(private val key:String,
         private set
     @Volatile private var singleReportFinished = false
     var continuous:SpatialOptions?=null
+    var videoInput = false
+    private var completing: LiveTurn? = null
     var receivedReport = false
         private set
     private val inbox = Channel<String>(128)
@@ -172,8 +187,22 @@ class RoboticsLive internal constructor(private val key:String,
             true
         } ?: throw Issue("Live kurulum süresi doldu.",Fault.TIMEOUT)
     }
+    // Deliver the validated tool result immediately. Only the next request waits for the
+    // server to finish the preceding turn, before selecting a new pair of images.
+    internal suspend fun awaitNextTurn() {
+        val pending = completing ?: return
+        withTimeoutOrNull(2000L) {
+            while (pending.accept(LiveWire.message(inbox.receive())) == null) {
+                currentCoroutineContext().ensureActive()
+            }
+            completing = null
+            true
+        } ?: throw Issue(Fault.ACK_TIMEOUT)
+    }
+
     override suspend fun analyze(jpeg:ByteArray,mode:Mode,question:String):Reply {
         check(!singleReportFinished) // single-shot connections cannot be reused
+        awaitNextTurn()
         progress = null
         val seen = mutableSetOf<Stage>()
         fun note(stage:Stage) {
@@ -188,11 +217,16 @@ class RoboticsLive internal constructor(private val key:String,
         }
         val task = if(mode == Mode.AUTO && continuous?.journey == true) question
             else if(mode == Mode.AUTO && continuous != null) SpatialPrompt.task("") else Prompt.task(mode,question)
-        val packet = LiveWire.turn(jpeg,task,tag).toString()
+        val walking = mode == Mode.AUTO && continuous?.journey == true
+        val packets = if (walking && videoInput)
+            listOf(LiveWire.video(jpeg).toString(), LiveWire.trigger(task, tag).toString())
+        else listOf(LiveWire.turn(jpeg,task,tag).toString())
         delay(cooldown(now()))
         currentCoroutineContext().ensureActive()
         failure?.let { throw it }
-        if (socket?.send(packet) != true) throw Issue("Live karesi gönderilemedi.")
+        for (packet in packets) {
+            if (socket?.send(packet) != true) throw Issue("Live karesi gönderilemedi.", Fault.NETWORK)
+        }
         lastSend = now()
         note(Stage.WS_SENT)
         return withTimeoutOrNull(45_000) {
@@ -218,6 +252,9 @@ class RoboticsLive internal constructor(private val key:String,
                 // Only reusable sessions must drain the follow-up before the next frame.
                 if (mode != Mode.AUTO && turn.reported) {
                     singleReportFinished = true
+                    reply = turn.validatedReport()
+                } else if (walking && turn.reported && reply == null) {
+                    completing = turn
                     reply = turn.validatedReport()
                 }
                 if(reply!=null) reply=reply.copy(firstResponse=first,wireDone=done,validated=tick(),usage=usage)

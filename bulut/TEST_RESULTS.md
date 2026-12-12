@@ -1,3 +1,15 @@
+# 0.11.0 · 13 Aralık 2026
+
+Uygulama ve cihaz testi APK’ları yeniden derlendi. 59 JVM testi geçti. Atlanan veya başarısız test yok. Lint 0 hata, 68 uyarı bildirdi. APK v2 imzası doğrulandı. Sertifika, masaüstündeki 0.10 APK'sının sertifikasıyla eşleşti. Paket `tr.cevre.asistan`, sürüm kodu 15.
+
+Yeni kontroller kesilen bildirimin tekrar değerlendirilmesini, öncelikli bulgunun ses sırasını, geçişin kısmen kapanmasından tamamen kapanmasına geçişi, 7 saniyelik sürenin ve kamera kesintisinin bekleyen işi iptal etmesini, düşük hızda yön tutarlılığını ve Haritalar adımlarının ayıklanmasını kapsar. Yerel WebSocket sunucusu ile Live video girişi, kare kodu doğrulaması, tur bitmeden raporun kullanılabilmesi ve aynı oturumdaki sonraki isteğin doğru sırada ilerlemesi sınandı.
+
+Günlük testleri dosya kesintisi, notların kalıcılığı, görüntüsüz JSON, isteğe bağlı görüntülü ZIP, kayıt silme, örnek videoya ait zaman eşleştirmesi ve gecikme istatistiklerini kapsar. Örnek video ölçümü sözcük eşleşmesi üzerinden yapılır.
+
+POCO X6 Pro üzerinde 0.10'dan 0.11.0'a güncelleme yapıldı. Açılış, Ayarlar ve geçmiş ekranı, kayıtlı anahtar durumu ve Deneme kayıtları ekranı kontrol edildi. Cihazda çalışan `JourneyInputDeviceTest` iki sentetik karenin JPEG içindeki sırasını, eski kare çiftinin reddini ve tamponun temizlenmesini doğruladı. Bir cihaz testi geçti.
+
+Bu kurulum kontrolünde gerçek Google yanıt süresi, Live bağlantısı, navigasyonla eşzamanlı ses, Haritalar bildirimleri, dosya seçici ve saha performansı ölçülmedi. Aşağıdaki 16,3 saniyelik POCO ölçümü 0.10 sürümüne aittir.
+
 # 0.10.1 · 9 Aralık 2026
 
 Yolculuk sırasında kaybolan kamera görüntüsünün geri gelmesi, telefonun dönüp eski yönüne gelmesi ve kare akışının uzun süre durması için bir regresyon testi eklendi. Test, önceki isteğe ait yanıtın üç durumda da elendiğini ve yeni akışta yorumların tekrar kabul edildiğini doğrular.
@@ -54,8 +66,8 @@ Yerel testler 16/16 başarılı. lintDebug 0 hata, 10 uyarı. Tanı kodları ve 
 - apksigner ile v2 imzası doğrulandı. aapt paket kimliği tr.cevre.asistan, sürüm 0.3 (3), alt sınır API 26, hedef 36 ve arm64-v8a desteğini gösterdi.
 - adb devices -l boş döndü. POCO kurulumu, kamera ve galeri dönüşümleri, gerçek API/WSS, kullanıcı kotası, ses, TalkBack, hız, doğruluk ve karşılaştırma cihazda doğrulanmadı. Yerel testlerde gerçek resim veya Google anahtarı kullanılmadı.
 
-[0.3 APK](dist/Cevre-0.3-debug.apk) · 5.402.314 bayt · SHA-256
+0.3 APK · 5.402.314 bayt · SHA-256
 
 `64C2DED30BFB2C6F39F2BE2BA9532D2CC0D0B0B66FDD17DE6888CE0D11858014`
 
-[0.2 APK](dist/Cevre-0.2-debug.apk) ayrı tutuldu. 0.3 yüklüyken Android daha eski sürümü doğrudan yüklemeyi reddedebilir.
+0.2 APK ayrı tutuldu. 0.3 yüklüyken Android daha eski sürümü doğrudan yüklemeyi reddedebilir.

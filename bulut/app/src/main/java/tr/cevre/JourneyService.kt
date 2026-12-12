@@ -6,7 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.camera2.CameraCharacteristics
-import android.media.*
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.*
 import android.util.Log
 import android.util.Size
@@ -28,7 +29,7 @@ import kotlin.math.atan
 
 internal data class JourneyState(val active: Boolean = false, val ready: Boolean = false,
     val paused: Boolean = false, val message: String = "", val audio: String = "",
-    val cloud: String = "", val review: String = "")
+    val cloud: String = "", val review: String = "", val audioReady: Boolean = false)
 
 class JourneyService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
@@ -39,6 +40,7 @@ class JourneyService : Service(), LifecycleOwner {
         const val START = "tr.cevre.journey.START"
         const val STOP = "tr.cevre.journey.STOP"
         const val TOGGLE = "tr.cevre.journey.TOGGLE"
+        const val MARK = "tr.cevre.journey.MARK"
         private const val CHANNEL = "journey-camera"
         private const val ID = 260
     }
@@ -46,10 +48,13 @@ class JourneyService : Service(), LifecycleOwner {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
-    private val audio by lazy { getSystemService(AudioManager::class.java) }
     private lateinit var heading: JourneyHeading
-    private lateinit var voice: Voice
-    private lateinit var focus: AudioFocusRequest
+    private var narration: JourneyAudio? = null
+    private var field: FieldLog? = null
+    private var lastCameraState = ""
+    private var terminal = false
+    private var logWarning = false
+    private var sensorTime = false
     private var provider: ProcessCameraProvider? = null
     private var stream: ImageAnalysis? = null
     private var orientation: OrientationEventListener? = null
@@ -60,56 +65,43 @@ class JourneyService : Service(), LifecycleOwner {
     @Volatile private var landscapeFov = 64.0
     private var lastSample = -1000L
     private var frames = 0
-    private var notices = 0
-    private var spoken = 0
     private var totalMs = 0L
     private var lastGood = 0L
     private var lastLog = 0L
     private var warningSince = 0L
     private var pendingWarning = ""
     private var arrivedAtFrame = false
-    private var seq = 0
     private var isStarted = false
-    private var speakingId = 0
     private var noticeVersion = 0
     @Volatile private var cloud: JourneyCloud? = null
     private var cloudStatus = ""
-    private var activeSpeech = false
-    private var cloudSpeech: WalkStamp? = null
-    private var nextComment = 0
 
     override fun onCreate() {
         super.onCreate()
         registry.currentState = Lifecycle.State.CREATED
         heading = JourneyHeading(this)
-        val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
-        focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setAudioAttributes(attributes).setOnAudioFocusChangeListener { change ->
-                if (change < 0) voice.stop()
-            }.build()
-        voice = Voice(this, { n, _, _ ->
-            if (n.id == speakingId) {
-                activeSpeech = false
-                cloudSpeech = null
-                audio.abandonAudioFocusRequest(focus)
-            }
-        }, { _, _ -> spoken++ })
         notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Yolculuk kamerası", NotificationManager.IMPORTANCE_LOW))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             START -> if (!isStarted && !ending) begin(intent)
-            TOGGLE -> if (isStarted && !ending && state.value.ready) {
+            MARK -> if (isStarted && !ending && !terminal) {
+                display(cloud?.mark() ?: "Kayıt kullanılamıyor.")
+            } else if (!isStarted) stopSelf()
+            TOGGLE -> if (isStarted && !ending && !terminal) {
                 paused = !paused
                 pauseVersion++
-                nextComment++
+                field?.event(if (paused) "paused" else "resumed")
+                MapContext.reset()
+                lastCameraState = ""
+                pendingWarning = ""
+                lastGood = clock()
+                narration?.clear(if (paused) "PAUSED" else "RESUMED")
                 cloud?.toggle(!paused)
-                voice.stop()
                 val message = if (paused) "Çevre uyarıları duraklatıldı." else "Çevre uyarıları açık."
                 update(message)
-                announce(message, clock())
+                narration?.system(message)
             } else if (!isStarted) stopSelf()
             else -> finishJourney("Yolculuk sona erdi.")
         }
@@ -125,6 +117,7 @@ class JourneyService : Service(), LifecycleOwner {
             .setContentText(text).setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .addAction(Notification.Action.Builder(null, "İşaretle", command(MARK, 3)).build())
             .addAction(Notification.Action.Builder(null, if (paused) "Uyarıları sürdür" else "Uyarıları duraklat", command(TOGGLE, 1)).build())
             .addAction(Notification.Action.Builder(null, "Bitir", command(STOP, 2)).build()).build()
     }
@@ -140,12 +133,21 @@ class JourneyService : Service(), LifecycleOwner {
             state.value = JourneyState(active = true, message = "Kamera hazırlanıyor.")
             val model = Model.entries.first { it.id == intent.getStringExtra("model") }
             val intervalMs = intent.getIntExtra("intervalSeconds", 0).coerceIn(0, 30) * 1000L
-            cloud = JourneyCloud(this, model, intervalMs, { text ->
+            MapContext.reset()
+            val log = FieldLog(this, model.id, intervalMs, intent.getBooleanExtra("transit", false))
+            field = log
+            log.event("route", null, clock(), "context" to MapContext.status(this))
+            val speaker = JourneyAudio(this, log, { base, now, age ->
+                val session = cloud
+                if (session == null) "STOPPED" else session.rejection(base, now, age)
+            }, ::display)
+            narration = speaker
+            cloud = JourneyCloud(this, model, intervalMs, log, { text ->
                 if (!ending) {
                     cloudStatus = text
                     state.value = state.value.copy(cloud = text)
                 }
-            }, ::comment, ::outage)
+            }, speaker::submit, ::outage) { MapContext.snapshot(this) }
             cloud?.start()
             heading.start(fine)
             lastGood = clock()
@@ -169,6 +171,8 @@ class JourneyService : Service(), LifecycleOwner {
                 stream = analysis
                 val camera = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
                 val info = Camera2CameraInfo.from(camera.cameraInfo)
+                sensorTime = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
+                    CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
                 val sensor = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
                 val lens = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
                 if (sensor != null && lens != null && lens > 0) {
@@ -194,8 +198,10 @@ class JourneyService : Service(), LifecycleOwner {
 
     private fun process(image: ImageProxy) {
         try {
-            val at = clock()
-            if (ending || at - lastSample < 800) return
+            val now = clock()
+            val sensorAt = image.imageInfo.timestamp / 1_000_000
+            val at = if (sensorTime && sensorAt > 0 && sensorAt <= now) sensorAt else now
+            if (ending || at - lastSample < WALK_SAMPLE_MS) return
             lastSample = at
             val version = pauseVersion
             if (paused) {
@@ -204,7 +210,7 @@ class JourneyService : Service(), LifecycleOwner {
             }
             val angle = image.imageInfo.rotationDegrees
             val portrait = if (angle % 180 == 0) image.height > image.width else image.width > image.height
-            val view = heading.view(at, if (portrait) portraitFov else landscapeFov)
+            val view = heading.view(now, if (portrait) portraitFov else landscapeFov)
             val y = image.planes.first()
             val buffer = y.buffer
             var sum = 0
@@ -217,7 +223,7 @@ class JourneyService : Service(), LifecycleOwner {
             try {
                 if (version == pauseVersion && !ending) cloud?.offer(raw, angle, view, at, dark)
             } finally { raw.recycle() }
-            val ms = clock() - at
+            val ms = clock() - now
             val warning = when {
                 dark -> "Kamera görüntüsü çok karanlık."
                 view.riding -> "Araç hızında hareket algılandı. Çevre uyarıları beklemede."
@@ -225,11 +231,17 @@ class JourneyService : Service(), LifecycleOwner {
                 else -> ""
             }
             main.post {
-                if (ending || version != pauseVersion) return@post
+                if (ending || terminal || version != pauseVersion) return@post
                 lastGood = at
                 frames++
                 totalMs += ms
-                cloudSpeech?.let { if (cloud?.current(it, clock(), 14_000) != true) voice.stop() }
+                narration?.check()
+                val cameraState = warning.ifEmpty { if (view.courseKnown) "HEADING_KNOWN" else "HEADING_UNKNOWN" }
+                if (lastCameraState != cameraState) {
+                    lastCameraState = cameraState
+                    field?.event("camera", null, at, "reason" to cameraState, "headingKnown" to view.courseKnown,
+                        "frameAgeMs" to (now - at))
+                }
                 if (!arrivedAtFrame) {
                     arrivedAtFrame = true
                     update("Kamera açık.")
@@ -237,13 +249,13 @@ class JourneyService : Service(), LifecycleOwner {
                 if (pendingWarning != warning) { pendingWarning = warning; warningSince = at }
                 if (warning.isNotEmpty() && at - warningSince >= 2200 && state.value.message != warning) {
                     update(warning)
-                    announce(warning, at)
+                    narration?.system(warning)
                 } else if (warning.isEmpty() && state.value.message != "Kamera açık.") {
                     update("Kamera açık.")
                 }
-                if (at - lastLog >= 5000) {
+                if (at - lastLog >= 15_000 || lastLog == 0L) {
                     lastLog = at
-                    Log.i("CevreYol", "frames=$frames meanMs=${totalMs / frames} alerts=$notices spoken=$spoken")
+                    sampleHealth()
                     persistSummary()
                 }
             }
@@ -252,79 +264,104 @@ class JourneyService : Service(), LifecycleOwner {
     }
 
     private fun update(message: String) {
-        state.value = JourneyState(true, arrivedAtFrame, paused, message, voice.status, cloudStatus)
+        state.value = JourneyState(true, arrivedAtFrame && !terminal, paused, message, narration?.status.orEmpty(),
+            cloudStatus, audioReady = narration?.ready == true)
         notifications.notify(ID, notification(message))
     }
-    private fun outage(message: String, terminal: Boolean) {
-        if (ending) return
-        if (!terminal) {
-            announce(message, clock())
-            return
-        }
-        nextComment++
-        paused = true
-        pauseVersion++
-        state.value = state.value.copy(ready = false, message = message)
-        announce(message, clock())
-        main.postDelayed({ if (!ending) finishJourney(message) }, 5000)
-    }
-    private fun comment(text: String, base: WalkStamp) {
-        val number = ++nextComment
-        fun deliver() {
-            val age = clock() - base.at
-            if (number != nextComment || ending || paused || age > 10_000) return
-            if (cloud?.current(base, clock()) != true) return
-            if (activeSpeech || audio.isMusicActive) {
-                main.postDelayed(::deliver, 300)
-                return
+
+    private fun sampleHealth() {
+        val signal = runCatching {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            when {
+                caps == null -> "OFFLINE"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WIFI"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "CELLULAR"
+                else -> "OTHER"
             }
-            notices++
-            announce(text, clock(), base)
-        }
-        deliver()
+        }.getOrDefault("UNKNOWN")
+        val battery = getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        field?.event("health", null, clock(), "frames" to frames, "signal" to signal,
+            "batteryPct" to battery.takeIf { it in 0..100 }, "cpuMs" to (totalMs / frames.coerceAtLeast(1)))
     }
-    private fun announce(text: String, time: Long, base: WalkStamp? = null) {
+
+    private fun outage(message: String, fatal: Boolean) {
+        if (ending || terminal) return
+        if (fatal) {
+            terminal = true
+            paused = true
+            pauseVersion++
+            narration?.clear("TERMINAL")
+            update(message)
+            main.postDelayed({ if (!ending) finishJourney(message) }, 5000)
+        }
+        narration?.system(message)
+    }
+
+    private fun display(text: String) {
+        if (ending) return
         val version = ++noticeVersion
         notifications.notify(ID, notification(text))
         main.postDelayed({
             if (!ending && version == noticeVersion) notifications.notify(ID, notification(state.value.message))
         }, 3500)
-        getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(160, VibrationEffect.DEFAULT_AMPLITUDE))
-        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return
-        speakingId = ++seq
-        activeSpeech = true
-        cloudSpeech = base
-        voice.speak(text, Notice(text, time, speakingId, 1800))
+        getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(140, VibrationEffect.DEFAULT_AMPLITUDE))
     }
+
     private val watchdog = object : Runnable {
         override fun run() {
-            if (ending) return
-            val age = clock() - lastGood
-            if (age > 20000) { finishJourney("Kameradan görüntü gelmiyor. Çevre algılama durdu."); return }
-            if (age > 3500 && arrivedAtFrame && state.value.message != "Kamera görüntüsü kesildi.") {
-                update("Kamera görüntüsü kesildi.")
-                announce("Kamera görüntüsü kesildi.", clock())
+            if (ending || terminal) return
+            val now = clock()
+            val age = now - lastGood
+            if (!paused) {
+                if (age > 20_000) {
+                    finishJourney("Kameradan görüntü gelmiyor. Çevre algılama durdu.")
+                    return
+                }
+                if (age > 3500 && arrivedAtFrame && state.value.message != "Kamera görüntüsü kesildi.") {
+                    field?.event("camera", null, now, "reason" to "NO_FRAME", "ageMs" to age)
+                    update("Kamera görüntüsü kesildi.")
+                    narration?.system("Kamera görüntüsü kesildi.")
+                } else if (age <= 3500) cloud?.checkHealth(now)
             }
-            if (state.value.audio != voice.status) state.value = state.value.copy(audio = voice.status)
-            main.postDelayed(this, 1200)
+            narration?.check()
+            val audio = narration?.status.orEmpty()
+            if (state.value.audio != audio) state.value = state.value.copy(audio = audio, audioReady = narration?.ready == true)
+            if (!logWarning && (field?.failed == true || field?.truncated == true)) {
+                logWarning = true
+                narration?.system("Deneme kaydı durdu. Çevre analizi sürüyor.")
+            }
+            main.postDelayed(this, 1000)
         }
     }
+
     private fun fail(message: String, cause: Throwable) {
         Log.w("CevreYol", "$message ${cause.javaClass.simpleName}")
         main.post { if (!ending) finishJourney(message) }
     }
+
     private fun persistSummary() {
-        val summary = "$frames kare işlendi · $notices uyarı · $spoken ses başlangıcı" +
-            (if (frames > 0) " · ortalama ${totalMs / frames} ms/kare" else "") +
-            (cloud?.let { "\n${it.summary}" } ?: "")
+        val summary = "$frames kare · ${narration?.startedCount ?: 0} çevre sesi başladı · " +
+            "${narration?.completedCount ?: 0} tamamlandı" + (cloud?.let { "\n${it.summary}" } ?: "")
         getSharedPreferences("journey", MODE_PRIVATE).edit().putString("summary", summary).apply()
     }
+
+    private fun endSession(message: String) {
+        ending = true
+        MapContext.reset()
+        cloud?.close()
+        narration?.close()
+        if (isStarted) {
+            sampleHealth()
+            persistSummary()
+            field?.finish(message)
+        }
+        state.value = JourneyState(message = message, review = cloud?.report.orEmpty())
+    }
+
     private fun finishJourney(message: String) {
         if (ending) return
-        ending = true
-        cloud?.close()
-        persistSummary()
-        state.value = JourneyState(message = message, review = cloud?.report.orEmpty())
+        endSession(message)
         if (isStarted && message != "Yolculuk sona erdi.") {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 150, 400), -1))
             val n = notification(message)
@@ -336,9 +373,9 @@ class JourneyService : Service(), LifecycleOwner {
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
+
     override fun onDestroy() {
-        ending = true
-        cloud?.close()
+        if (!ending) endSession("Çevre algılama durdu.")
         main.removeCallbacksAndMessages(null)
         orientation?.disable()
         heading.close()
@@ -346,10 +383,6 @@ class JourneyService : Service(), LifecycleOwner {
         stream?.let { provider?.unbind(it) }
         registry.currentState = Lifecycle.State.DESTROYED
         worker.shutdown()
-        voice.close()
-        audio.abandonAudioFocusRequest(focus)
-        if (isStarted) persistSummary()
-        if (state.value.active) state.value = JourneyState(message = "Çevre algılama durdu.", review = cloud?.report.orEmpty())
         super.onDestroy()
     }
 }

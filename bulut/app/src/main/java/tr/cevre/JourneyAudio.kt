@@ -1,0 +1,189 @@
+package tr.cevre
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+
+internal const val WALK_PLAYBACK_MS = 14_000L
+
+internal fun WalkSpeech.invalidAt(
+    now: Long, playing: Boolean, rejection: (WalkStamp, Long, Long) -> String?
+): String? {
+    if (!proposal.current) return "SUPERSEDED"
+    return rejection(base, now, if (playing) WALK_PLAYBACK_MS else WALK_MAX_AGE_MS)
+}
+
+internal fun shouldYieldToMedia(urgent: Boolean, waitedMs: Long) =
+    waitedMs < if (urgent) 900L else 2200L
+
+/** All speech state and proposal ownership changes run on the main thread. */
+internal class JourneyAudio(
+    context: Context,
+    private val field: FieldLog,
+    private val rejection: (WalkStamp, Long, Long) -> String?,
+    private val display: (String) -> Unit
+) {
+    private val main = Handler(Looper.getMainLooper())
+    private val manager = context.getSystemService(AudioManager::class.java)
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        .setOnAudioFocusChangeListener({ change ->
+            if (change < 0 && running != null) stopRunning("AUDIO_FOCUS_LOST")
+        }, main).build()
+    private val voice = Voice(context, ::finished, ::started).apply { navigationAudio = true }
+    private data class Utterance(
+        val id: Int, val text: String, val enqueued: Long, val walk: WalkSpeech? = null,
+        var started: Boolean = false, var waitReason: String? = null
+    )
+    private var nextId = 0
+    private var queued: Utterance? = null
+    private var running: Utterance? = null
+    private var stopReason: String? = null
+    private var closed = false
+    private var lastStatus = ""
+    private val retry = Runnable { check() }
+    val status get() = voice.status
+    val ready get() = voice.ready
+    var startedCount = 0
+        private set
+    var completedCount = 0
+        private set
+
+    fun submit(item: WalkSpeech) {
+        val now = clock()
+        val entry = Utterance(++nextId, item.proposal.text, now, item)
+        field.event("speech_queued", item.request, now, "text" to entry.text,
+            "priority" to if (item.proposal.urgent) "P1" else "CONTEXT")
+        if (closed) return drop(entry, "STOPPED")
+        val pending = queued
+        if (pending?.walk?.proposal?.urgent == true && !item.proposal.urgent &&
+            pending.walk.invalidAt(now, false, rejection) == null) {
+            drop(entry, "PRIORITY")
+            return
+        }
+        pending?.let { drop(it, "REPLACED") }
+        queued = entry
+        if (item.proposal.urgent && running != null && running?.walk?.proposal?.urgent != true)
+            stopRunning("PRIORITY")
+        check()
+    }
+
+    fun system(text: String) {
+        if (closed) return
+        display(text)
+        field.event("system_notice", null, clock(), "text" to text)
+        if (queued?.walk != null || running?.walk?.proposal?.urgent == true) return
+        queued = Utterance(++nextId, text, clock())
+        check()
+    }
+
+    fun check() {
+        if (closed) return
+        val now = clock()
+        if (lastStatus != status) {
+            lastStatus = status
+            field.event("audio_status", null, now, "text" to status)
+            if (!ready && !status.contains("hazırlanıyor")) display(status)
+        }
+        val active = running
+        active?.walk?.invalidAt(now, active.started, rejection)?.let { stopRunning(it) }
+        val entry = queued ?: return
+        main.removeCallbacks(retry)
+        val waited = now - entry.enqueued
+        val invalid = entry.walk?.invalidAt(now, false, rejection)
+        if (invalid != null || (entry.walk == null && waited > 4000)) {
+            queued = null
+            drop(entry, invalid ?: "EXPIRED")
+            return
+        }
+        val reason = when {
+            running != null -> "SPEECH_BUSY"
+            !ready -> "TTS_NOT_READY"
+            field.walking && manager.isMusicActive && shouldYieldToMedia(entry.walk?.proposal?.urgent == true, waited) -> "MEDIA_BUSY"
+            manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> "FOCUS_DENIED"
+            else -> null
+        }
+        if (reason != null) {
+            if (entry.waitReason != reason && entry.walk != null)
+                field.event("speech_wait", entry.walk.request, now, "reason" to reason)
+            entry.waitReason = reason
+            main.postDelayed(retry, 180)
+            return
+        }
+        queued = null
+        running = entry
+        val startWindow = entry.walk?.let { (WALK_MAX_AGE_MS - (now - it.base.at)).coerceIn(1, 1800) } ?: 1800L
+        voice.speak(entry.text, Notice(entry.text, now, entry.id, startWindow))
+    }
+
+    private fun started(notice: Notice, at: Long) {
+        val entry = running?.takeIf { it.id == notice.id } ?: return
+        val item = entry.walk
+        if (item == null) {
+            field.event("system_started", null, at, "text" to entry.text)
+        } else {
+            val invalid = item.invalidAt(at, false, rejection)
+            if (invalid != null) {
+                stopRunning(invalid)
+                return
+            }
+            startedCount++
+            field.event("speech_started", item.request, at, "ageMs" to (at - item.base.at),
+                "waitMs" to (at - entry.enqueued))
+            display(entry.text)
+        }
+        entry.started = true
+    }
+
+    private fun finished(notice: Notice, end: AudioEnd, at: Long) {
+        val entry = running?.takeIf { it.id == notice.id } ?: return
+        running = null
+        manager.abandonAudioFocusRequest(focus)
+        val item = entry.walk
+        val result = stopReason ?: if (!entry.started && end == AudioEnd.DONE) "NO_START" else end.name
+        if (item == null) {
+            field.event("system_finished", null, at, "reason" to result)
+        } else {
+            val done = result == AudioEnd.DONE.name && item.proposal.current
+            if (done) completedCount++
+            item.proposal.finish(done)
+            field.event("speech_finished", item.request, at,
+                "reason" to if (!done && result == "DONE") "SUPERSEDED" else result,
+                "ageMs" to (at - item.base.at))
+        }
+        if (queued != null && !closed) main.post(retry)
+    }
+
+    private fun drop(entry: Utterance, reason: String) {
+        val item = entry.walk ?: return
+        item.proposal.finish(false)
+        field.event("dropped", item.request, clock(), "reason" to reason,
+            "stage" to (entry.waitReason ?: "SPEECH_QUEUE"), "ageMs" to (clock() - item.base.at))
+    }
+
+    private fun stopRunning(reason: String) {
+        stopReason = reason
+        voice.stop()
+        stopReason = null
+    }
+
+    fun clear(reason: String) {
+        main.removeCallbacks(retry)
+        queued?.let { drop(it, reason) }
+        queued = null
+        stopRunning(reason)
+    }
+
+    fun close() {
+        if (closed) return
+        closed = true
+        clear("STOPPED")
+        voice.close()
+        main.removeCallbacksAndMessages(null)
+    }
+}

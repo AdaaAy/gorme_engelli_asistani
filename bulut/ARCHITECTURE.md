@@ -1,10 +1,16 @@
-# Çevre Asistanı 0.10.1
+# Çevre Asistanı 0.11.0
 
 ## Yolculuk
 
 `JourneyActivity`, rota hedefini Google Haritalar'a iletir. `JourneyService` uygulama ön plandayken kamera servisini başlatır. Haritalar kendi sesli tarifini verirken servis kamera karelerini bağımsız olarak örnekler. Model rota geometrisini almaz.
 
 `JourneyCloud` son iki uygun kareyi tek JPEG içinde seçili REST veya WebSocket sağlayıcısına gönderir. Aynı anda tek istek çalışır. Yanıt geldiğinde son karenin yaşı, yönü, görüntü tonları ve kamera akışının sürekliliği karşılaştırılır. Kesinti öncesindeki veya 7 saniyeyi aşmış yanıt ses kuyruğuna girmez. Güncel bulguları `SceneMemory` önceliklendirir ve tekrarları bastırır. Servis, sesi başlatmadan hemen önce güncelliği tekrar denetler.
+
+Yürüyüş ve örnek video aynı `JourneyCloud` ve `JourneyAudio` hattını kullanır. `WalkStamp` son görüntü, süreklilik ve yön değişimini kontrol eder. İstek kesintide ya da güncel karenin 7 saniyelik süresi dolunca iptal edilir. Kamera örnekleme hedefi 600 ms'dir. Live görüntü girişinde iki panel tek JPEG olarak iletilir, ardından kare kimliğini içeren görev gelir. İlk doğrulanmış araç çağrısı ses kuyruğuna girebilir. Sonraki gönderim önceki turun kapanmasını bekler. Protokol hatalarında aynı modelde önceki aktarım biçimine dönülebilir.
+
+`SceneMemory.propose` bir bulguyu seslendirmeye ayırır. Ses motoru başarılı tamamlanmayı bildirirse tekrar bastırılır. Kesinti veya ses odağı reddinde bildirim serbest kalır ve sonraki güncel görüntüyle yeniden değerlendirilebilir. Bir sistem bildirimi çevre sesi sayacına girmez.
+
+`FieldLog` uygulama içi olayları tek bir yazıcıyla zaman sıralı JSONL dosyalarına ekler. En fazla 20 oturum tutulur. Teknik kayıt oturum başına yaklaşık 2 MiB ile sınırlıdır. Kalan not alanı ayrıca ayrılır. Görüntülü işaretler açıkça etkinleştirilirse 12 işarete kadar ayrı JPEG kaydedilebilir. Model anahtarı, ham sunucu yanıtı, harita bildirim metni ve kesin konum alanları günlüğe yazılmaz. `FieldHistory` özet, zaman çizelgesi, etiket, dışa aktarım ve silme işlemlerini sağlar.
 
 ## Manuel betimleme ve deney araçları
 

@@ -1,4 +1,8 @@
-# Durum • 9 Aralık 2026
+# Durum • 13 Aralık 2026
+
+0.11.0 POCO X6 Pro'ya kuruldu. Açılış, ayarlar, deneme geçmişi ve kamera karelerinin paketlenmesi cihazda doğrulandı. Yürüyüş, örnek video ve galeri videosu aynı görüntü çifti, bulut isteği ve ses yönetimini kullanır. Tekrar kararı sesin tamamlanmasına bağlıdır. Süresi dolan istekler ve kesintiye uğrayan uyarılar kaydedilir. Android bildirim erişimi verilirse kısa süreli Haritalar adımı kullanılabilir. [Deneme rehberi](TEST_PLAN.md) · [Test raporu](TEST_RESULTS.md)
+
+## 9 Aralık 2026
 
 0.10.1 sürümünde kullanıcı hedefi, ulaşım biçimini ve bulut modelini seçerek yolculuğu başlatır. Google Haritalar rotayı ve sesli tarifi sağlar. Çevre Asistanı kamera servisi üzerinden önceki ve güncel kareyi modele gönderir, geçiş alanını etkileyen yeni bulguları Türkçe seslendirebilir. Kamera akışı kesildiğinde bekleyen yorum geçerliliğini kaybeder. Manuel betimleme ayarlardan açılabilir. [Cihaz gözlemi ve otomatik test sonuçları](TEST_RESULTS.md)
 

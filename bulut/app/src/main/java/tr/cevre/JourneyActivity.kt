@@ -40,6 +40,11 @@ class JourneyActivity : ComponentActivity() {
     private lateinit var maps: Button
     private lateinit var speak: Button
     private lateinit var cloudOptions: Button
+    private lateinit var history: FieldHistory
+    private lateinit var replay: FieldReplay
+    private lateinit var reports: Button
+    private lateinit var marker: Button
+    private lateinit var speechSettings: Button
     private lateinit var models: Spinner
     private lateinit var disclosure: TextView
     private val modelChoices = Model.entries
@@ -74,6 +79,8 @@ class JourneyActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        history = FieldHistory(this)
+        replay = FieldReplay(this)
         // Version 0.7 unpacked the optional depth model into this disposable cache file.
         java.io.File(cacheDir, "depth-5ad16964.onnx").delete()
         pendingMap = savedInstanceState?.getBoolean("pending") == true
@@ -116,18 +123,24 @@ class JourneyActivity : ComponentActivity() {
         walk = mode("Yürüyerek")
         transit = mode("Toplu taşıma")
         add(modes)
-        modes.check(if (prefs.getBoolean("transit", false)) transit.id else walk.id)
+        modes.check(if (savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)) transit.id else walk.id)
         val modelTitle = label("Çevreyi yorumlayan model", 20)
         models = picker(modelTitle, modelLabels, modelChoices.indexOfFirst {
             it.id == prefs.getString("model", Model.LITE.id)
         }.coerceAtLeast(0))
-        disclosure = label("Yol tarifini Haritalar verir. Kamera görüntüleri Google’a gönderilir.", 17)
+        disclosure = label("Yol tarifini Haritalar verir. Kamera kareleri Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.", 16)
         start = button("Yolculuğu başlat", true, ::prepare)
         status = label("", 17).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         maps = button("Rotayı Haritalar’da aç", action = ::openMap)
+        speechSettings = button("Türkçe ses ayarlarını aç") {
+            runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        }
+        marker = button("Bu anı işaretle") { command(JourneyService.MARK) }
         pause = button("Çevre uyarılarını duraklat") { command(JourneyService.TOGGLE) }
         stop = button("Yolculuğu bitir") { command(JourneyService.STOP) }
         cloudOptions = button("Ayarlar ve geçmiş", action = ::optionsDialog)
+        reports = button("Deneme kayıtları") { history.show() }
         models.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
@@ -139,7 +152,7 @@ class JourneyActivity : ComponentActivity() {
             if (value.active || value.message.isNotEmpty()) starting = false
             if (!value.active && value.message.isNotEmpty() && !starting) pendingMap = false
             render()
-            if (value.ready && pendingMap) {
+            if (value.ready && !value.paused && pendingMap && value.audioReady) {
                 pendingMap = false
                 openMap()
             }
@@ -176,8 +189,11 @@ class JourneyActivity : ComponentActivity() {
     }
     private fun optionsDialog() {
         val saved = runCatching { CloudKey(this).read().isNotBlank() }.getOrDefault(false)
+        val pictures = prefs.getBoolean(MARK_PICTURES, false)
         val options = arrayOf("Başlangıç konumu", "Analiz aralığı · ${intervalLabel(intervalSeconds)}", "Son yolculuk",
-            if (saved) "Manuel betimleme · Anahtar kayıtlı" else "Manuel betimleme ve API anahtarı")
+            if (saved) "Manuel betimleme · Anahtar kayıtlı" else "Manuel betimleme ve API anahtarı",
+            "Haritalar adımları · ${MapContext.status(this)}", "Videoyla dene",
+            "İşaretlere görüntü ekle · " + (if (pictures) "Açık" else "Kapalı"), "Deneme rehberi")
         AlertDialog.Builder(this).setItems(options) { _, index ->
             when (index) {
                 0 -> {
@@ -198,6 +214,26 @@ class JourneyActivity : ComponentActivity() {
                         .setPositiveButton("Kapat", null).show()
                 }
                 3 -> startActivity(Intent(this, MainActivity::class.java))
+                4 -> MapContext.settings(this)
+                5 -> if (saved) replay.show(selectedModel, intervalSeconds * 1000L)
+                    else askKey { replay.show(selectedModel, intervalSeconds * 1000L) }
+                6 -> AlertDialog.Builder(this).setTitle("İşaretlere görüntü ekle")
+                    .setMessage("Açarsanız yürüyüşte İşaretle’ye bastığınızda son iki kare ve varsa son model girdisi telefona kaydedilir. Bir denemede en fazla 12 görüntülü işaret tutulur. Görüntüler yalnızca görüntülü ZIP dosyasına eklenir. Kadrajda kişiler ve özel bilgiler görünebilir.")
+                    .setPositiveButton(if (pictures) "Kapat" else "Aç") { _, _ ->
+                        prefs.edit().putBoolean(MARK_PICTURES, !pictures).apply()
+                    }.setNegativeButton("Vazgeç", null).show()
+                7 -> AlertDialog.Builder(this).setTitle("İlk deneme")
+                    .setMessage("""
+                        1. Ana ekranda modeli seçin. Ayarlar ve geçmiş içinden Videoyla dene ve Örneği oynat seçeneklerini açın. 24 saniyelik videoyu ekranda tutun.
+
+                        2. Minder 4. saniyede, terlikler 11. saniyede belirir. Deneme kayıtları’nda bu sözcükleri içeren seslerin ne zaman başladığı ve tamamlanıp tamamlanmadığı görünür.
+
+                        3. Yürüyüşte Haritalar rotayı tarif eder. Gerekirse rotayı seçip Başlat’a dokunun. Çevre Asistanı yeni bulguları kısaca söyler. Aynı sahnede sessizlik beklenir. Geciken yorumlar elenebilir.
+
+                        4. Bir sorun görürseniz bildirimde İşaretle’yi kullanın. Bitir’e dokunduktan sonra Deneme kayıtları’nda o anı seçip not ekleyin ve raporu kaydedin.
+
+                        İlk yürüyüşü refakatle, trafikten uzak bir alanda yapın. Sessizlik yolun açık olduğunu göstermez.
+                    """.trimIndent()).setPositiveButton("Kapat", null).show()
             }
         }.show()
     }
@@ -215,7 +251,7 @@ class JourneyActivity : ComponentActivity() {
             }.setNegativeButton("Vazgeç", null).show()
     }
 
-    private fun askKey() {
+    private fun askKey(afterSave: () -> Unit = ::prepare) {
         val input = EditText(this).apply {
             hint = "Google AI Studio anahtarı"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
@@ -232,7 +268,7 @@ class JourneyActivity : ComponentActivity() {
             val key = input.text.toString().trim()
             if (key.length !in 12..512 || key.any { it.code !in 33..126 }) input.error = "Anahtarı kontrol edin"
             else if (runCatching { CloudKey(this).save(key) }.isFailure) input.error = "Anahtar saklanamadı"
-            else { dialog.dismiss(); prepare() }
+            else { dialog.dismiss(); afterSave() }
         }
     }
 
@@ -277,12 +313,14 @@ class JourneyActivity : ComponentActivity() {
         render()
         try { startForegroundService(Intent(this, JourneyService::class.java).setAction(JourneyService.START)
             .putExtra("model",selectedModel.id)
+            .putExtra("transit", transit.isChecked)
             .putExtra("intervalSeconds", intervalSeconds)) }
         catch (_: RuntimeException) {
             starting = false; pendingMap = false; info = "Kamera hizmeti başlatılamadı."; render()
         }
     }
     private fun openMap() {
+        pendingMap = false
         val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
             .appendQueryParameter("api", "1")
             .appendQueryParameter("destination", target.text.toString().trim())
@@ -311,6 +349,10 @@ class JourneyActivity : ComponentActivity() {
         start.isVisible = !busy
         disclosure.isVisible = !busy
         maps.isVisible = state.ready
+        speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
+            !state.audio.contains("hazırlanıyor")
+        marker.isVisible = state.ready && !state.paused
+        reports.isVisible = !busy
         stop.isVisible = state.active
         pause.isVisible = state.ready
         cloudOptions.isVisible = !busy
@@ -330,6 +372,7 @@ class JourneyActivity : ComponentActivity() {
         outState.putBoolean("pending", pendingMap)
         outState.putString("target", target.text.toString())
         outState.putString("origin", origin)
+        outState.putBoolean("transit", transit.isChecked)
     }
     private companion object {
         var lastTarget = ""
