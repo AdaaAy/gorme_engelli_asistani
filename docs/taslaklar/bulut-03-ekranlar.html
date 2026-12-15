@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Çevre Asistanı — ekran taslağı</title>
+<style>
+  :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #070e18; color: #f4f7fb; font-size: 18px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button, select, input { min-height: 56px; border-radius: 14px; padding: 14px 18px; border: 1px solid #76899f; background: #18283b; }
+  button { cursor: pointer; text-align: center; white-space: normal; }
+  button:hover { border-color: #a3f1da; }
+  :focus-visible { outline: 3px solid #ffd57d; outline-offset: 4px; }
+  .studio { max-width: 1100px; margin: auto; padding: 32px 20px; }
+  .eyebrow { color: #9eafc3; font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; }
+  .studio h1 { margin: 8px 0 12px; font-size: clamp(1.5rem, 4vw, 2rem); }
+  .intro { max-width: 64ch; color: #bdcbdc; line-height: 1.6; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 430px) minmax(0, 1fr); gap: 48px; align-items: start; margin-top: 32px; }
+  .phone { background: #0b1523; border: 1px solid #4c6078; border-radius: 28px; padding: 28px 22px; box-shadow: 0 24px 64px #0006; min-width: 0; }
+  .brand { display: flex; gap: 10px; align-items: center; margin-bottom: 36px; font-size: .9rem; font-weight: 650; color: #a3f1da; }
+  .brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid currentColor; border-radius: 50%; }
+  h2 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 12px; overflow-wrap: anywhere; }
+  p { line-height: 1.55; }
+  .muted { color: #bdcbdc; }
+  .stack { display: grid; gap: 12px; }
+  .section { margin-top: 24px; }
+  .primary { background: #a3f1da; color: #08251e; border-color: #a3f1da; min-height: 72px; font-weight: 750; font-size: 1.15rem; }
+  .quiet { background: transparent; }
+  .danger { color: #ffd0cc; border-color: #bb827e; background: transparent; }
+  label { display: block; margin-bottom: 10px; font-weight: 650; }
+  input, select { width: 100%; min-width: 0; }
+  input::placeholder { color: #b0c0d1; }
+  .disclosure { font-size: .9rem; color: #bdcbdc; }
+  .card { border: 1px solid #52667f; background: #132237; border-radius: 18px; padding: 20px; overflow-wrap: anywhere; }
+  .card h3 { font-size: 1.1rem; margin: 8px 0; }
+  .card p { margin-bottom: 0; }
+  .tag { display: inline-block; color: #a3f1da; font-weight: 750; font-size: .9rem; }
+  .warning .tag { color: #ffd57d; }
+  .footer { margin-top: 28px; border-top: 1px solid #364b63; padding-top: 18px; }
+  .footer button { width: 100%; }
+  .notes h2 { font-size: 1.25rem; margin-top: 28px; }
+  .notes p, .notes li { color: #bdcbdc; line-height: 1.65; }
+  .notes li + li { margin-top: 10px; }
+  .switcher { display: grid; gap: 10px; }
+  .switcher button[aria-pressed="true"] { border-color: #a3f1da; background: #23483f; }
+  .notice { margin-top: 16px; color: #ffd57d; }
+  dialog { background: #132237; color: #f4f7fb; border: 1px solid #76899f; border-radius: 22px; padding: 24px; width: min(420px, calc(100% - 32px)); }
+  dialog::backdrop { background: #000b; }
+  dialog h2 { font-size: 1.45rem; }
+  [hidden] { display: none !important; }
+  @media (max-width: 760px) { .workspace { grid-template-columns: minmax(0, 1fr); gap: 32px; } .phone { max-width: 430px; width: 100%; margin: auto; } }
+</style>
+<main class="studio">
+  <div class="eyebrow">Bulut 03 / Adım 02 / Taslak v1</div>
+  <h1>Bir hedef. Açık bir yolculuk durumu.</h1>
+  <p class="intro">Etkileşimli tasarım önizlemesi. Kamera, mikrofon, konum, Haritalar ve bulut bağlantısı çalıştırılmaz. Ekranlar örnek veriler kullanır.</p>
+  <div class="workspace">
+    <section class="phone" aria-label="Mobil ekran taslağı">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">Ç</span> Çevre Asistanı</div>
+      <section id="home" aria-labelledby="home-title">
+        <h2 id="home-title" tabindex="-1">Nereye gitmek<br>istiyorsun?</h2>
+        <p class="muted">Hedefini söyle veya aşağıya yaz.</p>
+        <div class="stack section">
+          <button id="main-action" class="primary" type="button">Hedefi söyle</button>
+          <div class="section">
+            <label for="target">Hedefi yaz</label>
+            <input id="target" placeholder="Hastane, durak veya adres" maxlength="180" autocomplete="off">
+          </div>
+          <div>
+            <label for="mode">Ulaşım şekli</label>
+            <select id="mode"><option>Yürüyerek</option><option>Toplu taşıma</option></select>
+          </div>
+        </div>
+        <p class="disclosure">Yol tarifini Google Haritalar verir. Yolculukta kamera görüntüleri çevre betimlemesi için Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.</p>
+        <div class="footer"><button class="quiet" type="button" id="settings">Ayarlar ve geçmiş</button></div>
+      </section>
+      <section id="journey" aria-labelledby="journey-title" hidden>
+        <div class="eyebrow">Yolculuk</div>
+        <h2 id="journey-title" tabindex="-1">Aktif yolculuk</h2>
+        <p class="muted" id="destination"></p>
+        <div class="card section" role="status" aria-live="polite" aria-atomic="true">
+          <span class="tag" id="state-label"></span>
+          <h3 id="state-title"></h3>
+          <p class="muted" id="state-detail"></p>
+        </div>
+        <div class="stack section">
+          <button id="pause" class="primary" type="button">Betimlemeyi duraklat</button>
+          <button id="maps" type="button">Google Haritalar’a dön</button>
+          <button id="mark" class="quiet" type="button">Bu anı işaretle</button>
+          <button id="finish" class="danger" type="button">Yolculuğu bitir</button>
+        </div>
+        <p class="disclosure">Betimleme gelmemesi yolun açık olduğunu göstermez.</p>
+      </section>
+      <p id="feedback" class="notice" role="status" aria-live="polite" hidden></p>
+    </section>
+    <aside class="notes" aria-label="Taslak senaryoları ve tasarım notları">
+      <h2 style="margin-top: 0">Örnek ekranı seç</h2>
+      <div class="switcher" role="group" aria-label="Örnek ekranlar">
+        <button type="button" data-screen="home" aria-pressed="true">01 · Ana ekran</button>
+        <button type="button" data-screen="active" aria-pressed="false">02 · Aktif yolculuk</button>
+        <button type="button" data-screen="paused" aria-pressed="false">03 · Duraklatılmış</button>
+        <button type="button" data-screen="offline" aria-pressed="false">04 · Bağlantı bekleniyor</button>
+      </div>
+      <h2>Ana ekran</h2>
+      <p>Tek vurgulu eylem: hedef yokken “Hedefi söyle”, hedef girildiğinde “Yolculuğu başlat”. Yazılı giriş her zaman görünür. Model seçimi ve deneme kayıtları Ayarlar ve geçmiş altında öneriliyor.</p>
+      <h2>Aktif yolculuk</h2>
+      <p>Hedef ve ulaşım özeti üstte. Durum yalnız renkle anlatılmaz. Duraklatıldığında ana eylem “Betimlemeyi sürdür” olur. Bağlantı yokken eski bir yorum güncelmiş gibi gösterilmez.</p>
+      <h2>Uygulama için ölçüler</h2>
+      <ul>
+        <li>Başlık 32 sp, ana eylem 22 sp, gövde 18 sp başlangıç önerisi.</li>
+        <li>Ana eylem en az 72 dp; diğer eylemler en az 56 dp. Yükseklik metinle büyür.</li>
+        <li>Tek sütun, kaydırılabilir içerik; ekran altında sabitlenip metni örten düğme yok.</li>
+        <li>Durum değişiminde nazik ekran okuyucu bildirimi; odak yerinde kalır.</li>
+      </ul>
+      <p>HTML ölçüleri CSS pikselidir. Android dp/sp, TalkBack, büyük yazı ve POCO doğrulaması uygulama adımlarında yapılacak.</p>
+    </aside>
+  </div>
+</main>
+<dialog id="speech-dialog" aria-labelledby="speech-title">
+  <h2 id="speech-title">Sesli hedef örneği</h2>
+  <p class="muted">Bu taslak mikrofonu açmaz. Tanıma sonucu olarak örnek hedefi kullanabilirsin.</p>
+  <div class="stack"><button id="sample-target" class="primary" type="button">Örnek hedef: Ulukent İstasyonu</button><button id="cancel-speech" type="button">Vazgeç</button></div>
+</dialog>
+<script>
+  const el = id => document.getElementById(id);
+  let screen = 'home';
+  const states = {
+    active: ['Betimleme etkin', 'Görüntü yanıtı bekleniyor', 'Yeni ve güncel bir yanıt geldiğinde seslendirilecek.'],
+    paused: ['Betimleme duraklatıldı', 'Çevre betimlemesine ara verildi', 'Yeni analiz gönderilmez. Google Haritalar ayrı çalışmaya devam edebilir.'],
+    offline: ['Bağlantı bekleniyor', 'Güncel betimleme alınamıyor', 'İnternet bağlantısını kontrol et. Eski yanıtlar seslendirilmez.']
+  };
+  function feedback(message) { el('feedback').textContent = message; el('feedback').hidden = false; }
+  function updateAction() { el('main-action').textContent = el('target').value.trim() ? 'Yolculuğu başlat' : 'Hedefi söyle'; }
+  function show(next, moveFocus = false) {
+    screen = next;
+    const home = next === 'home';
+    el('home').hidden = !home; el('journey').hidden = home; el('feedback').hidden = true;
+    document.querySelectorAll('[data-screen]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.screen === next)));
+    if (!home) {
+      const [label, title, detail] = states[next];
+      el('destination').textContent = (el('target').value.trim() || 'Ulukent İstasyonu') + ' · ' + el('mode').value;
+      el('state-label').textContent = label; el('state-title').textContent = title; el('state-detail').textContent = detail;
+      el('state-label').parentElement.classList.toggle('warning', next !== 'active');
+      el('pause').textContent = next === 'paused' ? 'Betimlemeyi sürdür' : 'Betimlemeyi duraklat';
+      el('mark').hidden = next === 'paused';
+    }
+    if (moveFocus) el(home ? 'home-title' : 'journey-title').focus();
+  }
+  el('target').addEventListener('input', updateAction);
+  el('main-action').addEventListener('click', () => {
+    if (el('target').value.trim()) show('active', true);
+    else el('speech-dialog').showModal();
+  });
+  el('sample-target').addEventListener('click', () => {
+    el('target').value = 'Ulukent İstasyonu'; updateAction(); el('speech-dialog').close(); el('main-action').focus();
+  });
+  el('cancel-speech').addEventListener('click', () => el('speech-dialog').close());
+  el('pause').addEventListener('click', () => show(screen === 'paused' ? 'active' : 'paused'));
+  el('finish').addEventListener('click', () => { show('home', true); feedback('Örnek yolculuk bitti. Gerçek Haritalar navigasyonu ayrıca bitirilir.'); });
+  el('maps').addEventListener('click', () => feedback('Taslak: uygulamada Google Haritalar açılacak.'));
+  el('mark').addEventListener('click', () => feedback('Taslak: bu an için deneme kaydına işaret eklenecek.'));
+  el('settings').addEventListener('click', () => feedback('Taslak: model seçimi, deneme kayıtları ve diğer ayarlar burada açılacak.'));
+  document.querySelectorAll('[data-screen]').forEach(button => button.addEventListener('click', () => show(button.dataset.screen)));
+</script>
+</html>
