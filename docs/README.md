@@ -59,4 +59,10 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+[15 günlük mobil teslim planı](bulut-03-teslim-plani.md) kapsamında
+16 Aralık başlangıç akışı ve açık maddeler [raporlandı](../benchmark/results/bulut-03-baslangic-2026-12-16.md).
+0.11.0 debug APK derlendi; 59 JVM testi geçti, lint 0 hata / 79 uyarı bildirdi.
+Bu oturumda yalnız Samsung tablet bağlı olduğundan POCO'da açılış ve kullanım
+doğrulaması bekliyor; planın ilk adımı henüz tamamlanmadı.
+
 [Çevre Asistanı 0.11.0](../bulut/README.md) yürüyüş ve video denemelerinde Gemini yorumlarını ve seslendirme sonuçlarını karşılaştırmayı sağlar. POCO X6 Pro'da güncelleme, açılış ve kare sırası doğrulandı. Gerçek bulut gecikmesi ve yürüyüş sırasında zamanında ulaşan uyarı oranı için saha denemesi bekleniyor. [Deneme rehberi](../bulut/TEST_PLAN.md) · [POCO doğrulaması](../benchmark/results/bulut-0.11-poco.md)
