@@ -97,6 +97,17 @@ internal suspend fun awaitWalkReply(
     }
 }
 
+internal fun Fault.walkRetryMessage() = when (this) {
+    Fault.QUOTA -> R.string.walk_quota
+    Fault.DNS, Fault.NETWORK, Fault.TLS -> R.string.walk_connection
+    Fault.TIMEOUT -> R.string.walk_delay
+    else -> R.string.walk_retry
+}
+
+internal fun Fault.walkRetryMs(failures: Int): Long =
+    if (this == Fault.QUOTA) 60_000L * failures.coerceIn(1, 5)
+    else 1000L shl (failures - 1).coerceIn(0, 5)
+
 internal class JourneyCloud(
     private val context: Context, val model: Model,
     private val intervalMs: Long,
@@ -126,7 +137,7 @@ internal class JourneyCloud(
     private var lastHealthNotice: Long? = null
     private var delayWasAnnounced = false
     private var lastInput: SentImage? = null
-    private var delayed = false
+    private var delayMessage: String? = null
     private var lastFresh: Long? = null
     private var waitingSince: Long? = null
     @Volatile private var activeRequest: Int? = null
@@ -144,7 +155,7 @@ internal class JourneyCloud(
         resetInput()
         enabled.value = on
         lastFresh = null
-        delayed = false
+        delayMessage = null
         delayWasAnnounced = false
         lastHealthNotice = null
         lastSend = null
@@ -160,7 +171,7 @@ internal class JourneyCloud(
         resetInput()
     }
 
-    private fun resetInput() {
+    @Synchronized private fun resetInput() {
         frames.clear()
         stamp.value = null
         waitingSince = null
@@ -203,18 +214,20 @@ internal class JourneyCloud(
 
     // A healthy but unchanged scene is intentionally quiet. Only missing fresh results count.
     @Synchronized fun checkHealth(now: Long) {
-        if (!available || !enabled.value || delayed) return
+        if (!available || !enabled.value || delayMessage != null) return
         val started = waitingSince ?: return
         val since = maxOf(started, lastFresh ?: started)
         val deliberateWait = if (lastSend != null) intervalMs else 0L
         if (now - since < deliberateWait + WALK_MAX_AGE_MS) return
-        signalDelay("Güncel çevre yorumu gecikiyor.")
+        signalDelay(context.getString(R.string.walk_delay))
     }
 
     private fun signalDelay(text: String) {
+        // Invalidate the pending request and both frames, even when the same error repeats.
+        resetInput()
+        if (delayMessage == text) return
+        delayMessage = text
         onDelay(text)
-        if (delayed) return
-        delayed = true
         field.event("cloud_delayed", activeRequest, clock(), "reason" to text)
         val now = clock()
         if (lastHealthNotice?.let { now - it < 30_000 } != true) {
@@ -299,7 +312,7 @@ internal class JourneyCloud(
                             client = null
                         }
                         activeRequest = null
-                        if (reason == "EXPIRED") signalDelay("Güncel çevre yorumu gecikiyor.")
+                        if (reason == "EXPIRED") signalDelay(context.getString(R.string.walk_delay))
                         update(if (reason == "EXPIRED") "Süre doldu, güncel kare bekleniyor" else "Yeni kadraj bekleniyor")
                         continue
                     }
@@ -336,14 +349,14 @@ internal class JourneyCloud(
                     visual?.invoke(WalkVisual(base, pair.second, reply.scene))
                     val firstFresh = lastFresh == null
                     lastFresh = now
-                    if (delayed) {
-                        delayed = false
+                    if (delayMessage != null) {
+                        delayMessage = null
                         field.event("cloud_recovered", request, now)
-                        if (proposal == null && delayWasAnnounced)
-                            outage("Çevre yorumları yeniden aktif.", false)
+                        if (proposal == null && delayWasAnnounced && reply.scene.clear)
+                            outage(context.getString(R.string.walk_recovered), false)
                         delayWasAnnounced = false
                     } else if (firstFresh && proposal == null && reply.scene.clear) {
-                        outage("Çevre analizi aktif.", false)
+                        outage(context.getString(R.string.walk_active), false)
                     }
                     if (proposal == null) {
                         update(if (reply.scene.clear) "Yeni öncelikli bulgu yok" else "Görüntü net değil")
@@ -366,13 +379,14 @@ internal class JourneyCloud(
                         Fault.THOUGHT_ONLY, Fault.JSON, Fault.SCENE)
                     if (fallback) useCompatibleInput(fault.name)
                     activeRequest = null
-                    if (fallback || fault == Fault.ACK_TIMEOUT) continue
+                    if (fallback || fault == Fault.ACK_TIMEOUT) {
+                        resetInput()
+                        continue
+                    }
                     if (fault in setOf(Fault.KEY, Fault.INPUT, Fault.ACCESS, Fault.MODEL)) throw Issue(fault)
-                    val quota = fault == Fault.QUOTA
                     failures++
-                    signalDelay(if (quota) "Google istek sınırına ulaşıldı. Çevre yorumu beklemede."
-                        else "Çevre yorumu kesildi. Yeniden deneniyor.")
-                    val wait = if (quota) 60_000L * failures.coerceAtMost(5) else 1000L shl (failures - 1).coerceAtMost(5)
+                    signalDelay(context.getString(fault.walkRetryMessage()))
+                    val wait = fault.walkRetryMs(failures)
                     field.event("retry", null, clock(), "reason" to fault.name, "attempt" to failures, "waitMs" to wait)
                     update("${fault.label}. ${wait / 1000} sn sonra yeniden denenecek")
                     delay(wait)
@@ -382,9 +396,15 @@ internal class JourneyCloud(
             throw e
         } catch (e: Exception) {
             available = false
-            val reason = (e as? Issue)?.fault?.label ?: "Bulut hazırlığı başarısız"
+            resetInput()
+            val reason = context.getString(when ((e as? Issue)?.fault) {
+                Fault.KEY -> R.string.walk_key_error
+                Fault.ACCESS -> R.string.walk_access_error
+                Fault.MODEL, Fault.INPUT -> R.string.walk_model_error
+                else -> R.string.walk_cloud_error
+            })
             update(reason)
-            outage("Çevre yorumu durdu. $reason.", true)
+            outage(reason, true)
         } finally {
             activeRequest?.let { field.event("dropped", it, clock(), "reason" to "CANCELLED") }
             activeRequest = null

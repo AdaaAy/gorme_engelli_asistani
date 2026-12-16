@@ -36,6 +36,12 @@ Android geçici ses odağı kaybı bildirdiğinde betimleme kesilir. Odak geri g
 güncelliğini koruyan uyarılar değerlendirilir. Kesilen cümle baştan oynatılmaz.
 Telefon ve navigasyon ayarlarına göre konuşmalar yine çakışabilir.
 
+### Analiz kesilirse
+
+- **Bağlantı kesildiğinde** internet bağlantısını kontrol edin. Uygulama otomatik olarak yeniden dener. **Kullanım sınırında** ilk deneme bir dakika sonra yapılır. Sınır sürerse bekleme süresi beş dakikaya kadar uzar.
+- **Kamera görüntüsü kesilirse** uygulama eski görüntüye ait betimlemeyi durdurur. Görüntü 20 saniyeden uzun süre gelmezse yolculuk sonlandırılır. Kamera iznini ve kamerayı kullanan diğer uygulamaları kontrol edin.
+- Kesintiden sonra yeni kareler değerlendirilir. Bir uyarının kesilmesi veya yeni bir uyarı gelmemesi yolun açık olduğunu göstermez.
+
 - Yeşil kart analiz sürecini gösterir. Yolun açık olduğunu garanti etmez.
 - Sarı kart olası doğrudan engeli bildirir. Görünen geçişin tamamını kapladığı
   bildirilen belirsiz olmayan bir engelde kırmızı kart gösterilir. Bu, uzaklık

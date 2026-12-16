@@ -2,6 +2,8 @@
 
 ## Yolculuk
 
+Yürüyüşte bekleyen ve okunmakta olan betimlemeler için aynı 7 saniyelik sınır kullanılır. Süre, analiz edilen son karenin zamanından başlar. Ardışık kareler arasında 1.400 ms aşılırsa yeni bir görüntü dizisi başlar. Bağlantı veya kota hatasında önceki kare çifti ve zaman damgası temizlenir. Yeni istek için iki yeni kare gerekir. Ses odağı geçici olarak kaybedilmişse kuyruğun temizlenmesi bekleme durumunu kaldırmaz.
+
 `JourneyActivity`, rota hedefini Google Haritalar'a iletir. `JourneyService` uygulama ön plandayken kamera servisini başlatır. Haritalar kendi sesli tarifini verirken servis kamera karelerini bağımsız olarak örnekler. Model rota geometrisini almaz.
 
 `JourneyCloud` son iki uygun kareyi tek JPEG içinde seçili REST veya WebSocket sağlayıcısına gönderir. Aynı anda tek istek çalışır. Yanıt geldiğinde son karenin yaşı, yönü, görüntü tonları ve kamera akışının sürekliliği karşılaştırılır. Kesinti öncesindeki veya 7 saniyeyi aşmış yanıt ses kuyruğuna girmez. Güncel bulguları `SceneMemory` önceliklendirir ve tekrarları bastırır. Servis, sesi başlatmadan hemen önce güncelliği tekrar denetler.

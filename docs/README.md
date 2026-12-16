@@ -59,6 +59,12 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+Yürüyüşte bağlantı, kota ve kamera sorunları ayrı Türkçe uyarılarla gösteriliyor.
+Kesinti öncesindeki görüntüler geçersiz kılınıyor. Ses sırasındaki ve okunmakta olan
+betimlemelerde aynı 7 saniyelik sınır uygulanıyor. Otomatik testlerde örnek hata
+durumları kullanıldı. [Gerçek cihazda kesinti ve toparlanma](../bulut/TEST_PLAN.md#yürüyüşte-hata-ve-toparlanma)
+ile eski sesin ne kadar sürede kesildiği henüz ölçülmedi.
+
 Rotalı yolculukta Google Haritalar'a ilk aktarım ile açık Haritalar'a dönüş ayrıldı.
 API 37 emülatöründe rota istekleri uygulamadan çıkmadan yakalandı. İkinci bir Android
 ses odağı isteğiyle geçici kayıpta bekleme ve odak dönüşü sınandı. [POCO denemesinde](../bulut/TEST_PLAN.md#haritalar-ve-ses-odağı)
@@ -79,8 +85,8 @@ için internet ve Google AI Studio anahtarı gerekir. Gerçek engellerle saha de
 
 Aktif yolculuk ekranı artık [kamera karelerini ve uyarı kartlarını](../bulut/README.md#yürüyüş-ekranı)
 gösteriyor. API 37 emülatöründe örnek verilerle normal ölçekte ve 320 dp genişlikte
-%200 yazıyla 13 Android testi geçti. TalkBack açıkken sesli hedef onay başlığı, kart ve eylem etiketleri
-erişilebilirlik ağacında denetlendi. 59 JVM testi geçti. POCO'da gerçek kamera,
+%200 yazıyla 14 Android testi geçti. TalkBack açıkken sesli hedef onay başlığı, kart ve eylem etiketleri
+erişilebilirlik ağacında denetlendi. 61 JVM testi geçti. POCO'da gerçek kamera,
 ses ve TalkBack hareketleri, modelin kutu doğruluğu, P95 ve false-safe rate ölçümü bekliyor.
 
 Çevre Asistanı'nın ana ekranı ve rota önizlemesi

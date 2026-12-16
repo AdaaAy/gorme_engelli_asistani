@@ -7,13 +7,11 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 
-internal const val WALK_PLAYBACK_MS = 14_000L
-
 internal fun WalkSpeech.invalidAt(
-    now: Long, playing: Boolean, rejection: (WalkStamp, Long, Long) -> String?
+    now: Long, rejection: (WalkStamp, Long, Long) -> String?
 ): String? {
     if (!proposal.current) return "SUPERSEDED"
-    return rejection(base, now, if (playing) WALK_PLAYBACK_MS else WALK_MAX_AGE_MS)
+    return rejection(base, now, WALK_MAX_AGE_MS)
 }
 
 internal fun shouldYieldToMedia(urgent: Boolean, waitedMs: Long) =
@@ -89,6 +87,7 @@ internal class JourneyAudio(
     private var closed = false
     private var lastStatus = ""
     private val retry = Runnable { check() }
+    private val expireSpeech = Runnable { check() }
     val status get() = voice.status
     val ready get() = voice.ready
     var startedCount = 0
@@ -113,7 +112,7 @@ internal class JourneyAudio(
         if (closed) return drop(entry, "STOPPED")
         val pending = queued
         if (pending?.walk?.proposal?.urgent == true && !item.proposal.urgent &&
-            pending.walk.invalidAt(now, false, rejection) == null) {
+            pending.walk.invalidAt(now, rejection) == null) {
             drop(entry, "PRIORITY")
             return
         }
@@ -142,11 +141,11 @@ internal class JourneyAudio(
             if (!ready && !status.contains("hazırlanıyor")) display(status)
         }
         val active = running
-        active?.walk?.invalidAt(now, active.started, rejection)?.let { stopRunning(it) }
+        active?.walk?.invalidAt(now, rejection)?.let { stopRunning(it) }
         val entry = queued ?: return
         main.removeCallbacks(retry)
         val waited = now - entry.enqueued
-        val invalid = entry.walk?.invalidAt(now, false, rejection)
+        val invalid = entry.walk?.invalidAt(now, rejection)
         if (invalid != null || (entry.walk == null && waited > 4000)) {
             queued = null
             drop(entry, invalid ?: "EXPIRED")
@@ -169,6 +168,9 @@ internal class JourneyAudio(
         }
         queued = null
         running = entry
+        entry.walk?.let {
+            main.postDelayed(expireSpeech, (it.base.at + WALK_MAX_AGE_MS + 1 - now).coerceAtLeast(0))
+        }
         val startWindow = entry.walk?.let { (WALK_MAX_AGE_MS - (now - it.base.at)).coerceIn(1, 1800) } ?: 1800L
         voice.speak(entry.text, Notice(entry.text, now, entry.id, startWindow))
     }
@@ -179,7 +181,7 @@ internal class JourneyAudio(
         if (item == null) {
             field.event("system_started", null, at, "text" to entry.text)
         } else {
-            val invalid = item.invalidAt(at, false, rejection)
+            val invalid = item.invalidAt(at, rejection)
             if (invalid != null) {
                 stopRunning(invalid)
                 return
@@ -195,6 +197,7 @@ internal class JourneyAudio(
     private fun finished(notice: Notice, end: AudioEnd, at: Long) {
         val entry = running?.takeIf { it.id == notice.id } ?: return
         running = null
+        main.removeCallbacks(expireSpeech)
         if (!focus.waiting) focus.release()
         val item = entry.walk
         val result = stopReason ?: if (!entry.started && end == AudioEnd.DONE) "NO_START" else end.name
@@ -224,11 +227,15 @@ internal class JourneyAudio(
         stopReason = null
     }
 
-    fun clear(reason: String) {
+    fun discard(reason: String) {
         main.removeCallbacks(retry)
         queued?.let { drop(it, reason) }
         queued = null
         stopRunning(reason)
+    }
+
+    fun clear(reason: String) {
+        discard(reason)
         focus.release()
     }
 

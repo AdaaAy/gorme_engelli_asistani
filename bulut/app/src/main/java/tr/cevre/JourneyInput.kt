@@ -3,7 +3,7 @@ package tr.cevre
 import android.graphics.*
 import java.io.ByteArrayOutputStream
 
-internal const val MAX_WALK_FRAME_GAP_MS = 1750L
+internal const val MAX_WALK_FRAME_GAP_MS = 1400L
 
 /** Only the two timestamped pictures used by the active request plus the current pair are retained. */
 internal data class WalkFrame(val at: Long, val upright: Bitmap, val axis: Float?)

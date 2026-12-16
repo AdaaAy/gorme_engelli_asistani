@@ -68,18 +68,35 @@ class WalkRuntimeTest {
         val speech = WalkSpeech(1, base, memory.propose(scene, base.at)!!)
         val current = base.copy(at = 7900L)
         val check = { stamp: WalkStamp, now: Long, max: Long -> stamp.rejection(current, now, max) }
-        assertNull(speech.invalidAt(7999, false, check))
-        assertEquals("EXPIRED", speech.invalidAt(8001, false, check))
-        assertNull(speech.invalidAt(8001, true, check))
+        assertNull(speech.invalidAt(7999, check))
+        assertEquals("EXPIRED", speech.invalidAt(8001, check))
+        assertEquals("INTERRUPTED", speech.invalidAt(7999) { stamp, now, max -> stamp.rejection(null, now, max) })
         speech.proposal.finish(false)
         val confirmed = memory.propose(scene, 8200)!!
-        assertEquals("SUPERSEDED", speech.invalidAt(8001, true, check))
+        assertEquals("SUPERSEDED", speech.invalidAt(8001, check))
         confirmed.finish(true)
         assertNull(memory.propose(scene, 9300))
         assertTrue(shouldYieldToMedia(true, 100))
         assertFalse(shouldYieldToMedia(true, 1000))
         assertTrue(shouldYieldToMedia(false, 1000))
         assertFalse(shouldYieldToMedia(false, 2500))
+    }
+
+    @Test fun retriesDistinguishQuotaFromConnectivityAndStayBounded() {
+        assertEquals(R.string.walk_connection, Fault.DNS.walkRetryMessage())
+        assertEquals(R.string.walk_connection, Fault.NETWORK.walkRetryMessage())
+        assertEquals(R.string.walk_delay, Fault.TIMEOUT.walkRetryMessage())
+        assertEquals(R.string.walk_quota, Fault.QUOTA.walkRetryMessage())
+        assertEquals(1000L, Fault.NETWORK.walkRetryMs(1))
+        assertEquals(32000L, Fault.NETWORK.walkRetryMs(9))
+        assertEquals(60000L, Fault.QUOTA.walkRetryMs(1))
+        assertEquals(300000L, Fault.QUOTA.walkRetryMs(9))
+    }
+
+    @Test fun identicalSceneAfterCameraGapRejectsTheOldResult() {
+        val next = base.copy(at = 2401, continuousSince = 2401).following(base)
+        assertEquals("INTERRUPTED", base.rejection(next, 2401))
+        assertNull(next.rejection(next, 2401))
     }
 
     @Test fun rejectionKeepsTheReasonForLaterDiagnosis() {

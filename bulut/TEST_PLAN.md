@@ -22,6 +22,13 @@
 - Haritalar sesli yönlendirirken ve çevre betimlemesi sürerken iki sırayı da deneyin. Çakışma, kaçan uyarı ve bekleme sürelerini not edin. Odak kaybında `AUDIO_FOCUS_LOST`, beklemede `FOCUS_TRANSIENT_LOSS` kayıtlarını inceleyin. Eski uyarının yeniden başlamadığını kontrol edin.
 - Haritalar konuşurken duraklatın ve bitirin. Ses odağı geri geldiğinde eski betimlemenin başlamadığını doğrulayın. Serbest yürüyüşte Haritalar açılmamalı.
 
+### Yürüyüşte hata ve toparlanma
+
+- Sabit bir deneme sahnesinde ses beklerken bağlantıyı kesin. Kadrajı değiştirip bağlantıyı geri getirin. Kesinti öncesindeki nesne okunmamalı. Yeni yorum gelmeden analiz etkin görünmemeli.
+- Kota için gerçek kotayı tüketmeden 429 test yanıtı kullanın. İlk yeniden deneme 60 saniye sonra olmalı. Aynı hata her denemede yeniden seslendirilmemeli.
+- Kamera akışını kesip aynı sahneyle devam ettirin. Görüntü kaybı uyarısı bağlantı mesajından önce gelmeli. Kesinti 20 saniyeyi aşarsa yolculuk kapanmalı. Karanlık görüntüyü ayrıca deneyin.
+- TalkBack ile hata metinlerini, %200 yazıda mesajları ve duraklatma/bitirme eylemlerini kontrol edin.
+
 ### İsteğe bağlı iki ayar
 
 - **Haritalar adımları** açılırsa Android bildirim erişimi gerekir. Desteklenen bir yönlendirme bildiriminden genel adım çıkarılabilirse modele iletilir. Bu özelliği önce kapalı, sonra açık deneyerek kayıt içindeki rota olaylarını karşılaştırabilirsiniz.

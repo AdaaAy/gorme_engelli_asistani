@@ -183,6 +183,9 @@ class JourneyService : Service(), LifecycleOwner {
             }, speaker::submit, ::outage, visual = { result ->
                 if (!ending && !paused && !terminal) {
                     val fresh = result?.takeIf { cloud?.rejection(it.base, clock()) == null }
+                    if (fresh != null && (state.value.delayNotice.isNotEmpty() || !fresh.scene.clear)) {
+                        speaker.discard(if (fresh.scene.clear) "RECOVERED" else "POOR_VIEW")
+                    }
                     main.removeCallbacks(expireVisual)
                     if (fresh != null) main.postDelayed(expireVisual,
                         (fresh.base.at + WALK_MAX_AGE_MS + 1 - clock()).coerceAtLeast(0L))
@@ -190,14 +193,17 @@ class JourneyService : Service(), LifecycleOwner {
                         delayNotice = if (fresh != null) "" else state.value.delayNotice)
                 }
             }, onDelay = { text ->
-                if (!ending && !paused) state.value = state.value.copy(visual = null, delayNotice = text)
+                if (!ending && !paused && !terminal) {
+                    if (!state.value.cameraLost && state.value.cameraWarning.isBlank()) speaker.discard("CLOUD_DELAY")
+                    state.value = state.value.copy(visual = null, delayNotice = text)
+                }
             }) { MapContext.snapshot(this) }
             cloud?.start()
             heading.start(fine)
             lastGood = clock()
             main.postDelayed(watchdog, 1500)
             attachCamera()
-        } catch (e: Exception) { fail("Kamera hizmeti başlatılamadı. Kamera iznini kontrol edin.", e) }
+        } catch (e: Exception) { fail(getString(R.string.camera_start_error), e) }
     }
 
     @androidx.annotation.OptIn(ExperimentalCamera2Interop::class)
@@ -236,7 +242,7 @@ class JourneyService : Service(), LifecycleOwner {
                     }
                 }.also { it.enable() }
                 analysis.setAnalyzer(worker, ::process)
-            } catch (e: Exception) { fail("Arka kamera açılamadı.", e) }
+            } catch (e: Exception) { fail(getString(R.string.camera_open_error), e) }
         }, ContextCompat.getMainExecutor(this))
     }
 
@@ -267,13 +273,16 @@ class JourneyService : Service(), LifecycleOwner {
             } finally { raw.recycle() }
             val ms = clock() - now
             val warning = when {
-                dark -> "Kamera görüntüsü çok karanlık."
-                view.riding -> "Araç hızında hareket algılandı. Çevre uyarıları beklemede."
-                view.axis == null -> "Kamera yürüyüş yönüne bakmıyor."
+                dark -> getString(R.string.camera_dark)
+                view.riding -> getString(R.string.camera_riding)
+                view.axis == null -> getString(R.string.camera_angle)
                 else -> ""
             }
             main.post {
                 if (ending || terminal || version != pauseVersion) return@post
+                if (state.value.cameraLost || state.value.cameraWarning != warning) {
+                    narration?.discard("CAMERA_CHANGED")
+                }
                 val visual = state.value.visual?.takeIf { frame != null && cloud?.rejection(it.base, clock()) == null }
                 state.value = state.value.copy(frame = frame, visual = visual,
                     cameraWarning = warning, cameraLost = false)
@@ -306,19 +315,26 @@ class JourneyService : Service(), LifecycleOwner {
                     persistSummary()
                 }
             }
-        } catch (e: Exception) { fail("Kamera görüntüsü işlenemedi.", e) }
+        } catch (e: Exception) { fail(getString(R.string.camera_process_error), e) }
         finally { image.close() }
     }
 
     private val expireVisual = Runnable { state.value = state.value.copy(visual = null) }
     private val expireFrame = Runnable {
         state.value = state.value.copy(frame = null, visual = null)
+        narration?.check()
     }
 
     private fun update(message: String) {
         state.value = state.value.copy(active = true, ready = arrivedAtFrame && !terminal, paused = paused,
             message = message, audio = narration?.status.orEmpty(), cloud = cloudStatus, audioReady = narration?.ready == true)
-        notifications.notify(ID, notification(message))
+        notifications.notify(ID, notification(statusNotice()))
+    }
+
+    private fun statusNotice(): String {
+        val current = state.value
+        if (current.cameraLost || current.paused) return current.message
+        return current.cameraWarning.ifBlank { current.delayNotice.ifBlank { current.message } }
     }
 
     private fun sampleHealth() {
@@ -339,8 +355,10 @@ class JourneyService : Service(), LifecycleOwner {
 
     private fun outage(message: String, fatal: Boolean) {
         if (ending || terminal) return
+        if (!fatal && (paused || state.value.cameraLost || state.value.cameraWarning.isNotBlank())) return
         if (fatal) {
-            state.value = state.value.copy(frame = null, visual = null)
+            state.value = state.value.copy(frame = null, visual = null, cameraLost = false,
+                cameraWarning = "", delayNotice = "")
             terminal = true
             paused = true
             pauseVersion++
@@ -356,7 +374,7 @@ class JourneyService : Service(), LifecycleOwner {
         val version = ++noticeVersion
         notifications.notify(ID, notification(text))
         main.postDelayed({
-            if (!ending && version == noticeVersion) notifications.notify(ID, notification(state.value.message))
+            if (!ending && version == noticeVersion) notifications.notify(ID, notification(statusNotice()))
         }, 3500)
         getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(140, VibrationEffect.DEFAULT_AMPLITUDE))
     }
@@ -368,14 +386,16 @@ class JourneyService : Service(), LifecycleOwner {
             val age = now - lastGood
             if (!paused) {
                 if (age > 20_000) {
-                    finishJourney("Kameradan görüntü gelmiyor. Çevre algılama durdu.")
+                    finishJourney(getString(R.string.camera_timeout))
                     return
                 }
-                if (age > 3500 && arrivedAtFrame && !state.value.cameraLost) {
+                if (age > 3500 && !state.value.cameraLost) {
                     field?.event("camera", null, now, "reason" to "NO_FRAME", "ageMs" to age)
+                    narration?.discard("CAMERA_LOST")
                     state.value = state.value.copy(cameraLost = true, frame = null, visual = null)
-                    update(getString(R.string.walk_interrupted))
-                    narration?.system(getString(R.string.walk_interrupted))
+                    val warning = getString(if (arrivedAtFrame) R.string.walk_interrupted else R.string.camera_initial_wait)
+                    update(warning)
+                    narration?.system(warning)
                 } else if (age <= 3500) cloud?.checkHealth(now)
             }
             narration?.check()

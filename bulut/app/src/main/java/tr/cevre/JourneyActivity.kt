@@ -102,7 +102,7 @@ class JourneyActivity : ComponentActivity() {
             requestedStart()
         } else {
             starting = false
-            info = "Yolculuk için kamera izni gerekiyor."
+            info = getString(R.string.camera_permission)
             render()
         }
     }
@@ -629,7 +629,7 @@ class JourneyActivity : ComponentActivity() {
             askKey { prepare(free) }; return
         }
         if (!has(Manifest.permission.CAMERA) && askedCamera && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
-            info = "İzinler bölümünden kamerayı açıp yolculuğu başlatın."
+            info = getString(R.string.camera_settings)
             render()
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             return
@@ -663,7 +663,7 @@ class JourneyActivity : ComponentActivity() {
             .putExtra("transit", !freeWalk && transit)
             .putExtra("intervalSeconds", intervalSeconds)) }
         catch (_: RuntimeException) {
-            starting = false; pendingMap = false; info = "Kamera hizmeti başlatılamadı."; render()
+            starting = false; pendingMap = false; info = getString(R.string.camera_start_error); render()
         }
     }
     private fun openMap(navigate: Boolean = true) {

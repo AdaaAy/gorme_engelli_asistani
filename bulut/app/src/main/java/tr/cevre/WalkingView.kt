@@ -17,7 +17,8 @@ internal data class WalkCard(val tone: WalkTone, val text: String, val finding: 
 internal fun JourneyState.card(context: Context, now: Long): WalkCard {
     fun waiting(text: String) = WalkCard(WalkTone.WAITING, text)
     if (paused && ready) return WalkCard(WalkTone.PAUSED, context.getString(R.string.walk_paused))
-    if (cameraLost) return WalkCard(WalkTone.CRITICAL, context.getString(R.string.walk_interrupted))
+    if (cameraLost) return WalkCard(WalkTone.CRITICAL,
+        context.getString(if (ready) R.string.walk_interrupted else R.string.camera_initial_wait))
     if (!ready) return waiting(message.ifBlank { context.getString(R.string.preparing) })
     if (cameraWarning.isNotBlank()) return waiting(cameraWarning)
     if (delayNotice.isNotBlank()) return waiting(delayNotice)

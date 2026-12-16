@@ -363,6 +363,37 @@ class JourneyScreenTest {
         }
     }
 
+    @Test fun errorsReplaceFindingsAndAnnounceCameraLossImmediately() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val context = instrumentation.targetContext
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            val active = JourneyState(active = true, ready = true)
+            try {
+                for (id in listOf(R.string.walk_connection, R.string.walk_quota, R.string.walk_interrupted)) {
+                    val message = context.getString(id)
+                    val lost = id == R.string.walk_interrupted
+                    scenario.onActivity { activity ->
+                        JourneyService.state.value = active.copy(cameraLost = lost,
+                            delayNotice = if (lost) context.getString(R.string.walk_quota) else message)
+                        activity.window.decorView.doOnPreDraw {
+                            activity.findViewById<ViewGroup>(android.R.id.content).descendants
+                                .filterIsInstance<TextView>().firstOrNull { it.isShown && it.text == message }
+                                ?.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height), true) }
+                        }
+                    }
+                    automation.waitForIdle(250, 5000)
+                    val root = requireNotNull(automation.rootInActiveWindow)
+                    val card = root.findAccessibilityNodeInfosByText(message).single { it.text == message }
+                    assertEquals(if (lost) android.view.View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+                        else android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, card.liveRegion)
+                }
+            } finally {
+                JourneyService.state.value = JourneyState()
+            }
+        }
+    }
+
     @Test fun warningRequiresFreshEvidenceAndPausingHidesIt() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val at = 10000L
@@ -453,6 +484,11 @@ class JourneyScreenTest {
                     JourneyService.state.value = JourneyService.state.value.copy(frame = frame,
                         visual = WalkVisual(WalkStamp.read(frame, 0), frame, Scene(true, "", listOf(item))))
                 }
+                for (id in listOf(R.string.walk_connection, R.string.walk_quota, R.string.walk_delay,
+                    R.string.camera_dark, R.string.camera_open_error, R.string.camera_timeout)) verify {
+                    JourneyService.state.value = JourneyState(active = true, ready = true, delayNotice = getString(id))
+                }
+                verify { JourneyService.state.value = JourneyState(active = true, ready = true, cameraLost = true) }
                 verify { JourneyService.state.value = JourneyService.state.value.copy(paused = true) }
             } finally {
                 JourneyService.state.value = JourneyState()
