@@ -2,6 +2,8 @@
     <string name="brand">Çevre Asistanı</string>
     <string name="destination_question">Nereye gitmek istiyorsun?</string>
     <string name="speak_target">Hedefi söyle</string>
+    <string name="action_speak_target">Sesli hedef girişini aç</string>
+    <string name="action_start_trip">Girilen hedefe yolculuğu başlat</string>
     <string name="write_target">Hedefi yaz</string>
     <string name="target_hint">Hastane, durak veya adres</string>
     <string name="speech_unavailable">Sesli giriş kullanılamıyor. Hedefi yazabilirsin.</string>

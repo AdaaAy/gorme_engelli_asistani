@@ -1,6 +1,7 @@
 package tr.cevre
 
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import android.widget.Button
 import android.widget.EditText
@@ -17,6 +18,37 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JourneyScreenTest {
+    @Test fun primaryActionTracksDestinationInAccessibilityTree() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val automation = instrumentation.uiAutomation
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            fun verify(destination: String, title: Int, action: Int) {
+                scenario.onActivity {
+                    it.findViewById<ViewGroup>(android.R.id.content).descendants
+                        .filterIsInstance<EditText>().single().setText(destination)
+                }
+                automation.waitForIdle(200, 5000)
+                val root = requireNotNull(automation.rootInActiveWindow)
+                val name = context.getString(title)
+                val button = root.findAccessibilityNodeInfosByText(name).single { it.text == name }
+                assertEquals(Button::class.java.name, button.className.toString())
+                assertTrue(button.isClickable && button.isEnabled && button.isVisibleToUser)
+                assertEquals(context.getString(action), button.actionList.single {
+                    it.id == AccessibilityNodeInfo.ACTION_CLICK
+                }.label.toString())
+                assertEquals(context.getString(R.string.destination_question), button.traversalAfter.text.toString())
+                val field = button.traversalBefore
+                assertTrue(field.isEditable)
+                val label = root.findAccessibilityNodeInfosByText(context.getString(R.string.write_target)).single()
+                assertEquals(field, label.labelFor)
+            }
+            verify("", R.string.speak_target, R.string.action_speak_target)
+            verify("Ulukent", R.string.start_trip, R.string.action_start_trip)
+            verify("   ", R.string.speak_target, R.string.action_speak_target)
+        }
+    }
+
     @Test fun journeyControlsFollowServiceStateWithoutStartingCamera() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->

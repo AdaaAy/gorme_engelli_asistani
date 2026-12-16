@@ -19,6 +19,7 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.*
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.*
 import kotlinx.coroutines.launch
@@ -88,23 +89,39 @@ class JourneyActivity : ComponentActivity() {
         column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isFocusableInTouchMode = true
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setPadding(dp(20), dp(16), dp(20), dp(16))
         }
         screen.addView(column)
         setContentView(screen)
-        label(getString(R.string.brand), AppStyle.body).setTextColor(AppStyle.accent)
+        label(getString(R.string.brand), AppStyle.body).apply {
+            setTextColor(AppStyle.accent)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
         val root = column
         home = section()
         column = home
-        heading(R.string.destination_question)
+        val question = heading(R.string.destination_question)
+        question.id = View.generateViewId()
         primary = button(R.string.speak_target, true) {
             if (target.text.isNotBlank()) prepare() else dictateTarget()
+        }.apply {
+            id = View.generateViewId()
+            accessibilityTraversalAfter = question.id
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         target = field(getString(R.string.write_target), getString(R.string.target_hint))
-        target.doAfterTextChanged {
-            primary.setText(if (it.isNullOrBlank()) R.string.speak_target else R.string.start_trip)
-        }
+        primary.accessibilityTraversalBefore = target.id
         target.setText(savedInstanceState?.getString("target") ?: lastTarget)
+        var hasTarget = target.text.isNotBlank()
+        updatePrimary(hasTarget)
+        target.doAfterTextChanged {
+            val entered = !it.isNullOrBlank()
+            if (hasTarget != entered) {
+                hasTarget = entered
+                updatePrimary(hasTarget)
+            }
+        }
         origin = savedInstanceState?.getString("origin") ?: if (JourneyService.state.value.active) lastOrigin else ""
         from = label("")
         transit = savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)
@@ -154,6 +171,12 @@ class JourneyActivity : ComponentActivity() {
             }
         } } }
         render()
+    }
+    private fun updatePrimary(hasTarget: Boolean) {
+        primary.setText(if (hasTarget) R.string.start_trip else R.string.speak_target)
+        val action = if (hasTarget) R.string.action_start_trip else R.string.action_speak_target
+        ViewCompat.replaceAccessibilityAction(primary, AccessibilityActionCompat.ACTION_CLICK,
+            getString(action)) { view, _ -> view.performClick() }
     }
     private fun dictateTarget() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -366,8 +389,9 @@ class JourneyActivity : ComponentActivity() {
         if (!busy) {
             from.isVisible = origin.isNotEmpty()
             from.text = getString(R.string.origin, origin)
-            feedback.text = info.ifEmpty { state.message }
-            feedback.isVisible = feedback.text.isNotBlank()
+            val message = info.ifEmpty { state.message }
+            feedback.isVisible = message.isNotBlank()
+            if (feedback.text.toString() != message) feedback.text = message
             return
         }
         val destination = getString(R.string.trip_summary, lastTarget, getString(modeLabel()))

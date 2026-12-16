@@ -59,6 +59,12 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+[Mobil planın 4. adımında](bulut-03-teslim-plani.md) ana ekranın okuma sırası ve
+ana düğmenin erişilebilirlik eylemi düzenlendi. API 37 emülatöründe TalkBack 17 ile
+ilk odak hedef sorusuna geldi. Tab ile “Hedefi söyle” düğmesine ulaşıldı.
+Hedef yazılınca ve silinince düğmenin adı ve eylemi erişilebilirlik ağacında
+doğrulandı. POCO'da kaydırma hareketi ve Türkçe sesli okuma kontrolü bekliyor.
+
 Mobil planın 3. adımında renkler, yazı boyutları ve düğme stilleri `AppStyle.kt` içinde toplandı.
 Ana ekran ve örnek yolculuk durumlarında 48 dp alt sınırı ve metin taşması API 37 emülatöründe
 normal ölçekte ve 320 dp genişlikte %200 yazıyla kontrol edildi. POCO ve TalkBack denemesi bekliyor.
