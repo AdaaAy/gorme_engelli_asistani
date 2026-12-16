@@ -3,7 +3,16 @@
     <string name="destination_question">Nereye gitmek istiyorsun?</string>
     <string name="speak_target">Hedefi söyle</string>
     <string name="action_speak_target">Sesli hedef girişini aç</string>
-    <string name="action_start_trip">Girilen hedefe yolculuğu başlat</string>
+    <string name="action_preview">Hedefi ve ulaşım şeklini gözden geçir</string>
+    <string name="preview">Rotayı önizle</string>
+    <string name="preview_maps">Rotayı Haritalar’da gör</string>
+    <string name="illustration">Temsilî harita</string>
+    <string name="route_illustration">Örnek harita · Gerçek rota Haritalar’da</string>
+    <string name="change_origin">Başlangıç konumunu değiştir</string>
+    <string name="current_location">Konumum</string>
+    <string name="apply_origin">Uygula</string>
+    <string name="edit_destination">Hedefi düzenle</string>
+    <string name="history">Geçmiş</string>
     <string name="write_target">Hedefi yaz</string>
     <string name="target_hint">Hastane, durak veya adres</string>
     <string name="speech_unavailable">Sesli giriş kullanılamıyor. Hedefi yazabilirsin.</string>

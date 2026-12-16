@@ -59,6 +59,13 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+Çevre Asistanı'nın ana ekranı, rota önizlemesi ve aktif yolculuk ekranı
+yeşil ve beyaz tasarıma geçti. Hedef girildiğinde **Rotayı önizle** açılır.
+Başlatmadan önce hedef ve ulaşım türü kontrol edilebilir. Harita çizimi
+temsilîdir. Gerçek güzergâh, süre ve mesafe Google Haritalar'da görülür.
+Ekranlar [kullanım rehberinde](../bulut/README.md) açıklanıyor.
+POCO'da gerçek yolculuk ve dokunarak TalkBack kullanımı bekliyor.
+
 [Mobil planın 4. adımında](bulut-03-teslim-plani.md) ana ekranın okuma sırası ve
 ana düğmenin erişilebilirlik eylemi düzenlendi. API 37 emülatöründe TalkBack 17 ile
 ilk odak hedef sorusuna geldi. Tab ile “Hedefi söyle” düğmesine ulaşıldı.

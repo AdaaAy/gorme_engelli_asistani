@@ -44,7 +44,7 @@ class JourneyScreenTest {
                 assertEquals(field, label.labelFor)
             }
             verify("", R.string.speak_target, R.string.action_speak_target)
-            verify("Ulukent", R.string.start_trip, R.string.action_start_trip)
+            verify("Ulukent", R.string.preview, R.string.action_preview)
             verify("   ", R.string.speak_target, R.string.action_speak_target)
         }
     }
@@ -64,14 +64,14 @@ class JourneyScreenTest {
                     val field = findViewById<ViewGroup>(android.R.id.content)
                         .descendants.filterIsInstance<EditText>().single()
                     field.setText("Ulukent")
-                    assertTrue(visible(R.string.start_trip))
+                    assertTrue(visible(R.string.preview))
                 }
                 checkState(ready.copy(ready = false)) {
                     assertTrue(visible(R.string.finish_trip))
                     assertFalse(visible(R.string.pause_description))
                 }
                 checkState(ready) {
-                    assertFalse(visible(R.string.start_trip))
+                    assertFalse(visible(R.string.preview))
                     assertTrue(visible(R.string.pause_description))
                     assertTrue(visible(R.string.mark))
                 }
@@ -81,7 +81,7 @@ class JourneyScreenTest {
                     assertFalse(visible(R.string.mark))
                 }
                 checkState(JourneyState()) {
-                    assertTrue(visible(R.string.start_trip))
+                    assertTrue(visible(R.string.preview))
                     assertFalse(visible(R.string.finish_trip))
                 }
             } finally {
@@ -125,6 +125,16 @@ class JourneyScreenTest {
                 verify {
                     findViewById<ViewGroup>(android.R.id.content).descendants
                         .filterIsInstance<EditText>().single().setText("Ulukent İstasyonu ".repeat(10))
+                }
+                verify {
+                    findViewById<ViewGroup>(android.R.id.content).descendants.filterIsInstance<Button>()
+                        .single { it.text == getString(R.string.preview) }.performClick()
+                    assertTrue(visible(R.string.start_trip))
+                    assertFalse(JourneyService.state.value.active)
+                }
+                verify {
+                    onBackPressedDispatcher.onBackPressed()
+                    assertTrue(visible(R.string.preview))
                 }
                 verify {
                     JourneyService.state.value = JourneyState(active = true, ready = true,

@@ -17,6 +17,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.WindowCompat
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.*
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -32,7 +34,14 @@ class JourneyActivity : ComponentActivity() {
     private lateinit var from: TextView
     private lateinit var home: LinearLayout
     private lateinit var journey: LinearLayout
-    private lateinit var mode: Button
+    private lateinit var preview: LinearLayout
+    private lateinit var previewName: TextView
+    private lateinit var previewMode: TextView
+    private lateinit var previewInfo: TextView
+    private lateinit var screen: ScrollView
+    private val previewBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { showPreview(false) }
+    }
     private lateinit var summary: TextView
     private lateinit var status: TextView
     private lateinit var feedback: TextView
@@ -80,7 +89,10 @@ class JourneyActivity : ComponentActivity() {
         java.io.File(cacheDir, "depth-5ad16964.onnx").delete()
         pendingMap = savedInstanceState?.getBoolean("pending") == true
         askedCamera = prefs.getBoolean("askedCamera", false)
-        val screen = ScrollView(this).apply { setBackgroundColor(AppStyle.background); isFillViewport = true }
+        onBackPressedDispatcher.addCallback(this, previewBack)
+        screen = ScrollView(this).apply { setBackgroundColor(Color.WHITE) }
+        window.statusBarColor = Color.WHITE
+        window.navigationBarColor = Color.WHITE
         ViewCompat.setOnApplyWindowInsetsListener(screen) { v, insets ->
             val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(edges.left, edges.top, edges.right, edges.bottom)
@@ -90,27 +102,47 @@ class JourneyActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             isFocusableInTouchMode = true
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            setPadding(dp(20), dp(16), dp(20), dp(16))
         }
         screen.addView(column)
         setContentView(screen)
-        label(getString(R.string.brand), AppStyle.body).apply {
-            setTextColor(AppStyle.accent)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        WindowCompat.getInsetsController(window, screen).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
         }
         val root = column
         home = section()
         column = home
+        home.setPadding(dp(18), dp(12), dp(18), dp(12))
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        add(header)
+        header.addView(TextView(this).apply {
+            text = getString(R.string.brand)
+            wrapText(21)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Leaf.ink)
+            leading(Symbol.Logo, 40, Leaf.green)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        val settings = ImageButton(this).apply {
+            id = View.generateViewId()
+            contentDescription = getString(R.string.options)
+            setImageDrawable(icon(Symbol.Settings))
+            background = surface(Leaf.soft, Leaf.soft)
+            setOnClickListener { optionsDialog() }
+        }
+        header.addView(settings, dp(48), dp(48))
         val question = heading(R.string.destination_question)
+        question.textSize = 36f
         question.id = View.generateViewId()
         primary = button(R.string.speak_target, true) {
-            if (target.text.isNotBlank()) prepare() else dictateTarget()
+            if (target.text.isNotBlank()) showPreview(true) else dictateTarget()
         }.apply {
             id = View.generateViewId()
             accessibilityTraversalAfter = question.id
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         target = field(getString(R.string.write_target), getString(R.string.target_hint))
+        root.nextFocusForwardId = primary.id
         primary.accessibilityTraversalBefore = target.id
         target.setText(savedInstanceState?.getString("target") ?: lastTarget)
         var hasTarget = target.text.isNotBlank()
@@ -125,42 +157,51 @@ class JourneyActivity : ComponentActivity() {
         origin = savedInstanceState?.getString("origin") ?: if (JourneyService.state.value.active) lastOrigin else ""
         from = label("")
         transit = savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)
-        val modeTitle = label(getString(R.string.travel_mode))
-        mode = button(modeLabel()) {
-            AlertDialog.Builder(this).setTitle(R.string.travel_mode)
-                .setSingleChoiceItems(ArrayAdapter(this, R.layout.choice, listOf(getString(R.string.walking), getString(R.string.transit))),
-                    if (transit) 1 else 0) { dialog, index ->
-                    transit = index == 1
-                    mode.setText(modeLabel())
-                    dialog.dismiss()
-                }.show()
-        }
-        mode.id = View.generateViewId()
-        modeTitle.labelFor = mode.id
-        label(getString(R.string.disclosure), AppStyle.caption).setTextColor(AppStyle.muted)
+        label(getString(R.string.travel_mode), 21).typeface = Typeface.DEFAULT_BOLD
+        travelChoices()
         feedback = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        button(R.string.options, action = ::optionsDialog)
-
+        cityHeader(152, homeCard = true)
+        val recent = button(R.string.history) { history.show() }
+        recent.leading(Symbol.History)
+        recent.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        recent.tint(Color.WHITE, Leaf.ink, Leaf.soft)
+        recent.setCompoundDrawablesRelative(recent.compoundDrawablesRelative[0], null, recent.icon(Symbol.Next, 22), null)
+        recent.id = View.generateViewId()
+        recent.nextFocusForwardId = settings.id
+        settings.accessibilityTraversalAfter = recent.id
+        column = root
+        preview = section()
+        column = preview
+        cityHeader(mapHeight(420), back = true)
+        column = sheet()
+        previewMode = label("").apply { badge() }
+        previewName = heading(R.string.preview)
+        button(R.string.preview_maps) { openMap(navigate = false) }.leading(Symbol.Map)
+        label(getString(R.string.disclosure), AppStyle.caption).setTextColor(Leaf.green)
+        previewInfo = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        button(R.string.start_trip, true, ::prepare).leading(Symbol.Next, 26, Color.WHITE)
         column = root
         journey = section()
         column = journey
-        heading(R.string.active_trip)
-        summary = label("", 20)
+        cityHeader(mapHeight(310))
+        column = sheet()
+        summary = heading(R.string.active_trip)
         status = label("").apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            background = surface(AppStyle.panel)
-            setPadding(dp(18), dp(18), dp(18), dp(18))
+            badge()
+            leading(Symbol.Wave)
         }
         pause = button(R.string.pause_description, true) { command(JourneyService.TOGGLE) }
-        maps = button(R.string.maps, action = ::openMap)
+        maps = button(R.string.maps) { openMap() }.apply { leading(Symbol.Map) }
         speechSettings = button(R.string.audio_settings) {
             runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                 .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
         marker = button(R.string.mark) { command(JourneyService.MARK) }
         stop = button(R.string.finish_trip) { command(JourneyService.STOP) }.apply {
-            tint(AppStyle.background, Color.rgb(255, 208, 204), Color.rgb(187, 130, 126))
+            leading(Symbol.Stop)
         }
+        previewBack.isEnabled = savedInstanceState?.getBoolean("preview") == true && target.text.isNotBlank()
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { JourneyService.state.collect { value ->
             if (value.active || value.message.isNotEmpty()) starting = false
             if (!value.active && value.message.isNotEmpty() && !starting) pendingMap = false
@@ -173,8 +214,9 @@ class JourneyActivity : ComponentActivity() {
         render()
     }
     private fun updatePrimary(hasTarget: Boolean) {
-        primary.setText(if (hasTarget) R.string.start_trip else R.string.speak_target)
-        val action = if (hasTarget) R.string.action_start_trip else R.string.action_speak_target
+        primary.setText(if (hasTarget) R.string.preview else R.string.speak_target)
+        if (hasTarget) primary.leading(Symbol.Next, 28, Color.WHITE) else primary.leading(Symbol.Voice, 52)
+        val action = if (hasTarget) R.string.action_preview else R.string.action_speak_target
         ViewCompat.replaceAccessibilityAction(primary, AccessibilityActionCompat.ACTION_CLICK,
             getString(action)) { view, _ -> view.performClick() }
     }
@@ -189,6 +231,108 @@ class JourneyActivity : ComponentActivity() {
             target.requestFocus()
         }
     }
+    private fun showPreview(show: Boolean) {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(target.windowToken, 0)
+        target.clearFocus()
+        previewBack.isEnabled = show
+        info = ""
+        render()
+        screen.scrollTo(0, 0)
+    }
+
+    private fun travelChoices() {
+        val stacked = resources.configuration.run { screenWidthDp < 360 || fontScale > 1.15f }
+        val group = RadioGroup(this).apply {
+            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        }
+        fun choice(title: Int, symbol: Symbol): RadioButton {
+            val item = RadioButton(this).apply {
+                id = View.generateViewId()
+                buttonDrawable = null
+                gravity = Gravity.CENTER
+                wrapText()
+                setText(title)
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Leaf.ink)
+                setPadding(dp(6), dp(12), dp(6), dp(12))
+                if (stacked) leading(symbol) else {
+                    setCompoundDrawablesRelative(null, icon(symbol, 36), null, null)
+                    compoundDrawablePadding = dp(6)
+                }
+                minHeight = dp(62)
+                fun style(selected: Boolean) {
+                    background = if (selected) surface(Leaf.mint, Leaf.ink) else surface(Leaf.soft, Leaf.soft)
+                }
+                style(false)
+                setOnCheckedChangeListener { _, selected -> style(selected) }
+            }
+            val params = if (stacked) LinearLayout.LayoutParams(-1, -2) else LinearLayout.LayoutParams(0, -2, 1f)
+            if (group.isNotEmpty()) {
+                if (stacked) params.topMargin = dp(10) else params.marginStart = dp(10)
+            }
+            group.addView(item, params)
+            return item
+        }
+        val walk = choice(R.string.walking, Symbol.Walk)
+        val bus = choice(R.string.transit, Symbol.Bus)
+        group.check(if (transit) bus.id else walk.id)
+        group.setOnCheckedChangeListener { _, id -> transit = id == bus.id }
+        add(group)
+    }
+
+    private fun mapHeight(limit: Int) = resources.configuration.run {
+        if (fontScale > 1.3f || screenHeightDp < 600) 132 else minOf(limit, screenHeightDp * limit / 800)
+    }
+
+    private fun cityHeader(height: Int, homeCard: Boolean = false, back: Boolean = false) {
+        val frame = FrameLayout(this).apply {
+            if (homeCard) {
+                background = surface(Leaf.soft)
+                clipToOutline = true
+            }
+        }
+        val showExample = back && height > 250
+        frame.addView(CityIllustration(this, preview = showExample), FrameLayout.LayoutParams(-1, dp(height)))
+        if (homeCard || back) {
+            val control = ImageButton(this).apply {
+                background = surface(Color.WHITE, Leaf.soft)
+                setImageDrawable(icon(if (back) Symbol.Back else Symbol.Locate))
+                contentDescription = getString(if (back) R.string.edit_destination else R.string.change_origin)
+                setOnClickListener { if (back) showPreview(false) else originDialog() }
+            }
+            frame.addView(control, FrameLayout.LayoutParams(dp(52), dp(52),
+                if (back) Gravity.START or Gravity.TOP else Gravity.END or Gravity.BOTTOM).apply {
+                setMargins(dp(12), dp(12), dp(12), dp(12))
+            })
+        }
+        frame.addView(TextView(this).apply {
+            setText(if (showExample) R.string.route_illustration else R.string.illustration)
+            wrapText(14)
+            setTextColor(Leaf.ink)
+            setPadding(dp(9), dp(6), dp(9), dp(6))
+            background = surface(Color.WHITE, Color.WHITE)
+        }, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.BOTTOM).apply {
+            marginStart = dp(10)
+            bottomMargin = dp(if (homeCard) 12 else 32)
+            marginEnd = dp(if (homeCard) 80 else 10)
+        })
+        column.addView(frame, LinearLayout.LayoutParams(-1, -2).apply {
+            if (homeCard) bottomMargin = dp(12)
+        })
+    }
+
+    private fun sheet() = section().apply {
+        background = surface(Color.WHITE, Color.WHITE).apply { cornerRadius = dp(26).toFloat() }
+        setPadding(dp(18), dp(22), dp(18), dp(14))
+        (layoutParams as LinearLayout.LayoutParams).topMargin = -dp(22)
+    }
+
+    private fun TextView.badge() {
+        background = surface(Leaf.mint, Leaf.mint)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        typeface = Typeface.DEFAULT_BOLD
+    }
+
     private fun modeLabel() = if (transit) R.string.transit else R.string.walking
     private fun section() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; add(this) }
     private fun heading(title: Int) = label(getString(title), AppStyle.heading).apply {
@@ -197,7 +341,7 @@ class JourneyActivity : ComponentActivity() {
     }
     private fun add(v: View) = column.addView(v, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
     private fun label(s: String, size: Int = AppStyle.body) = TextView(this).apply {
-        text = s; wrapText(size); setTextColor(Color.WHITE); add(this)
+        text = s; wrapText(size); setTextColor(Leaf.ink); add(this)
     }
     private fun EditText.addressStyle() {
         isSingleLine = false
@@ -211,18 +355,37 @@ class JourneyActivity : ComponentActivity() {
             id = View.generateViewId(); title.labelFor = id; hint = placeholder
             addressStyle()
             filters = arrayOf(InputFilter.LengthFilter(180))
-            background = surface(AppStyle.tile)
+            background = surface(Color.WHITE, Leaf.line)
+            leading(Symbol.Search)
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); add(this)
+            setTextColor(Leaf.ink); setHintTextColor(Leaf.green); add(this)
         }
     }
     private fun button(title: Int, prominent: Boolean = false, action: () -> Unit) = Button(this).apply {
         setText(title)
         actionStyle(prominent)
+        typeface = Typeface.DEFAULT_BOLD
+        if (prominent) {
+            textSize = 24f
+            tint(Leaf.ink, Color.WHITE, Leaf.ink)
+        } else tint(Color.WHITE, Leaf.ink, Leaf.green)
         setOnClickListener { action() }
         add(this)
     }
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun originDialog() {
+        val input = EditText(this).apply {
+            addressStyle()
+            filters = arrayOf(InputFilter.LengthFilter(180))
+            hint = getString(R.string.current_location)
+            setText(origin)
+        }
+        AlertDialog.Builder(this).setTitle(R.string.change_origin).setView(input)
+            .setPositiveButton(R.string.apply_origin) { _, _ -> origin = input.text.toString().trim(); render() }
+            .setNeutralButton(R.string.current_location) { _, _ -> origin = ""; render() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
 
     private fun optionsDialog() {
         val saved = runCatching { CloudKey(this).read().isNotBlank() }.getOrDefault(false)
@@ -240,16 +403,7 @@ class JourneyActivity : ComponentActivity() {
                         dialog.dismiss()
                     }.show()
                 1 -> history.show()
-                2 -> {
-                    val input = EditText(this).apply {
-                        addressStyle(); filters = arrayOf(InputFilter.LengthFilter(180))
-                        hint = "Mevcut konumum"; setText(origin)
-                    }
-                    AlertDialog.Builder(this).setTitle(options[index]).setView(input)
-                        .setPositiveButton("Uygula") { _, _ -> origin = input.text.toString().trim(); render() }
-                        .setNeutralButton("Mevcut konum") { _, _ -> origin = ""; render() }
-                        .setNegativeButton("Vazgeç", null).show()
-                }
+                2 -> originDialog()
                 3 -> intervalDialog()
                 4 -> {
                     val summary = prefs.getString("summary", "Henüz yolculuk yok.")
@@ -364,14 +518,14 @@ class JourneyActivity : ComponentActivity() {
             starting = false; pendingMap = false; info = "Kamera hizmeti başlatılamadı."; render()
         }
     }
-    private fun openMap() {
+    private fun openMap(navigate: Boolean = true) {
         pendingMap = false
         val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
             .appendQueryParameter("api", "1")
             .appendQueryParameter("destination", target.text.toString().trim())
             .appendQueryParameter("travelmode", if (transit) "transit" else "walking")
         if (origin.isNotEmpty()) builder.appendQueryParameter("origin", origin)
-        else if (!transit) builder.appendQueryParameter("dir_action", "navigate")
+        else if (navigate && !transit) builder.appendQueryParameter("dir_action", "navigate")
         val intent = Intent(Intent.ACTION_VIEW, builder.build())
         try { startActivity(Intent(intent).setPackage("com.google.android.apps.maps")) }
         catch (_: ActivityNotFoundException) {
@@ -384,8 +538,20 @@ class JourneyActivity : ComponentActivity() {
     private fun render() {
         val state = JourneyService.state.value
         val busy = starting || state.active
-        home.isVisible = !busy
+        if (busy) previewBack.isEnabled = false
+        home.isVisible = !busy && !previewBack.isEnabled
+        preview.isVisible = !busy && previewBack.isEnabled
+        if (journey.isVisible != busy) screen.scrollTo(0, 0)
         journey.isVisible = busy
+        if (preview.isVisible) {
+            previewName.text = target.text.toString().trim()
+            previewMode.text = if (origin.isEmpty()) getString(modeLabel())
+                else getString(R.string.trip_summary, getString(modeLabel()), getString(R.string.origin, origin))
+            previewMode.leading(if (transit) Symbol.Bus else Symbol.Walk)
+            previewInfo.isVisible = info.isNotEmpty()
+            previewInfo.text = info
+            return
+        }
         if (!busy) {
             from.isVisible = origin.isNotEmpty()
             from.text = getString(R.string.origin, origin)
@@ -394,7 +560,7 @@ class JourneyActivity : ComponentActivity() {
             if (feedback.text.toString() != message) feedback.text = message
             return
         }
-        val destination = getString(R.string.trip_summary, lastTarget, getString(modeLabel()))
+        val destination = lastTarget.ifBlank { getString(R.string.active_trip) }
         if (summary.text != destination) summary.text = destination
         maps.isVisible = state.ready
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
@@ -403,7 +569,10 @@ class JourneyActivity : ComponentActivity() {
         stop.isVisible = state.active
         pause.isVisible = state.ready
         val action = getString(if (state.paused) R.string.resume_description else R.string.pause_description)
-        if (pause.text != action) pause.text = action
+        if (pause.text != action || pause.compoundDrawablesRelative[0] == null) {
+            pause.text = action
+            pause.leading(if (state.paused) Symbol.Play else Symbol.Pause, 26, Color.WHITE)
+        }
         val lines = buildList {
             if (info.isNotEmpty()) add(info)
             when {
@@ -414,11 +583,16 @@ class JourneyActivity : ComponentActivity() {
             if (state.audio.isNotEmpty()) add(state.audio)
             if (!state.paused && state.cloud.isNotEmpty()) add(state.cloud)
         }.joinToString("\n")
-        status.setTextColor(if (state.paused || !state.ready) AppStyle.warning else Color.WHITE)
-        if (status.text.toString() != lines) status.text = lines
+        status.setTextColor(Leaf.ink)
+        if (status.text.toString() != lines) {
+            val fill = if (state.paused || !state.ready) Leaf.soft else Leaf.mint
+            status.background = status.surface(fill, fill)
+            status.text = lines
+        }
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("preview", previewBack.isEnabled)
         outState.putBoolean("pending", pendingMap)
         outState.putString("target", target.text.toString())
         outState.putString("origin", origin)

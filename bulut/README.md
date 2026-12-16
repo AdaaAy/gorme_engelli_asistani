@@ -2,7 +2,7 @@
 
 [İlk deneme, beklenen davranış ve sonuçları okuma](TEST_PLAN.md) · [Doğrulama durumu](TEST_RESULTS.md)
 
-Hedefi yazın veya söyleyin. Yürüyerek ya da Toplu taşıma seçin, **Ayarlar ve geçmiş → Çevreyi yorumlayan model** bölümünden modeli belirleyip **Yolculuğu başlat** düğmesine basın. Google Haritalar yol tarifini verir. Gerekirse Haritalar'da rotayı seçip navigasyonu başlatın. Kamera ve sesli betimleme aynı telefonda çalışır. Otobüsteyken bildirimden betimlemeyi duraklatıp inerken sürdürebilirsiniz. Yolculuk sonunda bildirimden **Bitir** seçin.
+Hedefi yazın veya söyleyin. **Yürüyerek** veya **Toplu taşıma** seçin. Modeli değiştirmek için sağ üstteki **Ayarlar ve geçmiş → Çevreyi yorumlayan model** seçeneğini kullanın. **Rotayı önizle** ekranında hedefi ve ulaşım şeklini kontrol edin. Harita çizimi temsilîdir. Gerçek güzergâhı görmek için **Rotayı Haritalar’da gör** düğmesine dokunun. Uygulamaya dönüp **Yolculuğu başlat** düğmesine basın. Google Haritalar yol tarifini verir. Gerekirse Haritalar'da rotayı seçip navigasyonu başlatın. Kamera ve sesli betimleme aynı telefonda çalışır. Otobüsteyken bildirimden betimlemeyi duraklatıp inerken sürdürebilirsiniz. Yolculuk sonunda bildirimden **Bitir** seçin.
 
 Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Robotics ER 2 ve Robotics ER 2 Live seçilebilir. Kamera yaklaşık 600 ms arayla örneklenir. Uygulama en güncel iki kareyi tek görüntüde Google'a iletir. En hızlı ayarında önceki istek tamamlanınca yeni görüntü seçilir. Live için iki gönderim arasında en az bir saniye vardır. Yedi saniyelik güncellik süresi dolan analiz iptal edilir. Google kota hatasında uygulama bekleyip yeniden dener. İnternet bağlantısı ve kayıtlı Google AI Studio anahtarı gerekir.
 
