@@ -2,6 +2,13 @@
     <string name="brand">Çevre Asistanı</string>
     <string name="destination_question">Nereye gitmek istiyorsun?</string>
     <string name="speak_target">Hedefi söyle</string>
+    <string name="check_target">Hedef doğru mu?</string>
+    <string name="confirm_target">Hedefi onayla</string>
+    <string name="repeat_target">Tekrar söyle</string>
+    <string name="cancel_target">İptal et</string>
+    <string name="voice_review">Hedef doğru mu? %1$s</string>
+    <string name="voice_empty">Hedef alınamadı. Tekrar söyleyebilir veya yazabilirsin.</string>
+    <string name="voice_long">Hedef çok uzun. Daha kısa söyleyebilir veya yazabilirsin.</string>
     <string name="free_walk">Serbest yürüyüş</string>
     <string name="action_free_walk">Hedef ve konum kullanmadan engel uyarılarını başlat</string>
     <string name="action_speak_target">Sesli hedef girişini aç</string>

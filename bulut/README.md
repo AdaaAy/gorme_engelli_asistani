@@ -2,6 +2,8 @@
 
 [İlk deneme, beklenen davranış ve sonuçları okuma](TEST_PLAN.md) · [Doğrulama durumu](TEST_RESULTS.md)
 
+**Hedefi söyle** ile tanınan adresi kontrol edin. **Hedefi onayla** adresi ana ekrandaki yazı alanına aktarır. **Tekrar söyle** mikrofonu yeniden açar. **İptal et** veya geri tuşu hedefi kaydetmeden ana ekrana döner. Mikrofon kullanılamıyorsa **Hedefi yaz** alanından devam edin.
+
 Hedefsiz yürümek için ana ekranda **Serbest yürüyüş** düğmesine dokunun. Bu mod yalnızca kamera izni ister. Önceden konum izni verilmiş olsa da GPS ve Haritalar adımları kullanılmaz. Görüntülerin Gemini ile yorumlanması için internet bağlantısı ve Google AI Studio anahtarı gerekir. Engel uyarıları gecikebilir veya bazı engelleri atlayabilir.
 
 Hedefi yazın veya söyleyin. **Yürüyerek** veya **Toplu taşıma** seçin. Modeli değiştirmek için sağ üstteki **Ayarlar ve geçmiş → Çevreyi yorumlayan model** seçeneğini kullanın. **Rotayı önizle** ekranında hedefi ve ulaşım şeklini kontrol edin. Harita çizimi temsilîdir. Gerçek güzergâhı görmek için **Rotayı Haritalar’da gör** düğmesine dokunun. Uygulamaya dönüp **Yolculuğu başlat** düğmesine basın. Google Haritalar yol tarifini verir. Gerekirse Haritalar'da rotayı seçip navigasyonu başlatın. Kamera ve sesli betimleme aynı telefonda çalışır. Otobüsteyken bildirimden betimlemeyi duraklatıp inerken sürdürebilirsiniz. Yolculuk sonunda bildirimden **Bitir** seçin.

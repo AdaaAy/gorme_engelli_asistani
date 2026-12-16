@@ -46,6 +46,11 @@ class JourneyActivity : ComponentActivity() {
     private lateinit var from: TextView
     private lateinit var home: LinearLayout
     private lateinit var journey: LinearLayout
+    private lateinit var confirmation: LinearLayout
+    private lateinit var candidate: TextView
+    private val confirmationBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { finishVoiceInput() }
+    }
     private lateinit var preview: LinearLayout
     private lateinit var previewName: TextView
     private lateinit var previewMode: TextView
@@ -89,12 +94,14 @@ class JourneyActivity : ComponentActivity() {
         }
     }
     private val dictate = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { reply ->
-        if (reply.resultCode == Activity.RESULT_OK) {
-            reply.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
-                target.setText(it)
-                target.setSelection(target.length())
-                primary.requestFocus()
-            }
+        val heard = if (reply.resultCode == Activity.RESULT_OK) {
+            reply.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull { it.isNotBlank() }?.trim()
+        } else null
+        when {
+            heard.isNullOrEmpty() -> finishVoiceInput(getString(R.string.voice_empty))
+            heard.length > TARGET_LIMIT -> finishVoiceInput(getString(R.string.voice_long))
+            else -> reviewVoiceInput(heard)
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -107,6 +114,7 @@ class JourneyActivity : ComponentActivity() {
         freeWalk = savedInstanceState?.getBoolean("freeWalk") == true
         askedCamera = prefs.getBoolean("askedCamera", false)
         onBackPressedDispatcher.addCallback(this, previewBack)
+        onBackPressedDispatcher.addCallback(this, confirmationBack)
         screen = ScrollView(this).apply { setBackgroundColor(Color.WHITE) }
         window.statusBarColor = Color.WHITE
         window.navigationBarColor = Color.WHITE
@@ -195,6 +203,24 @@ class JourneyActivity : ComponentActivity() {
         recent.nextFocusForwardId = settings.id
         settings.accessibilityTraversalAfter = recent.id
         column = root
+        confirmation = section().apply {
+            setPadding(dp(18), dp(24), dp(18), dp(12))
+            isVisible = false
+        }
+        column = confirmation
+        heading(R.string.check_target)
+        candidate = label("", 24).apply { badge() }
+        button(R.string.confirm_target, true) {
+            target.setText(candidate.text)
+            target.setSelection(target.length())
+            finishVoiceInput()
+        }.leading(Symbol.Next, 28, Color.WHITE)
+        button(R.string.repeat_target, true, ::dictateTarget).apply {
+            tint(Leaf.mint, Leaf.ink, Leaf.green)
+            leading(Symbol.Voice, 32, Leaf.ink)
+        }
+        button(R.string.cancel_target) { finishVoiceInput() }
+        column = root
         preview = section()
         column = preview
         cityHeader(mapHeight(420), back = true)
@@ -210,6 +236,7 @@ class JourneyActivity : ComponentActivity() {
         column = journey
         buildWalkingScreen()
         previewBack.isEnabled = savedInstanceState?.getBoolean("preview") == true && target.text.isNotBlank()
+        savedInstanceState?.getString("candidate")?.let(::reviewVoiceInput)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { JourneyService.state.collect { value ->
             if (value.active || value.message.isNotEmpty()) starting = false
             if (!value.active && value.message.isNotEmpty() && !starting) pendingMap = false
@@ -314,15 +341,33 @@ class JourneyActivity : ComponentActivity() {
         ViewCompat.replaceAccessibilityAction(primary, AccessibilityActionCompat.ACTION_CLICK,
             getString(action)) { view, _ -> view.performClick() }
     }
+    private fun reviewVoiceInput(heard: String) {
+        if (starting || JourneyService.state.value.active) return
+        candidate.text = heard
+        ViewCompat.setAccessibilityPaneTitle(confirmation, getString(R.string.voice_review, heard))
+        confirmationBack.isEnabled = true
+        render()
+        screen.scrollTo(0, 0)
+    }
+
+    private fun finishVoiceInput(message: String = "") {
+        confirmationBack.isEnabled = false
+        candidate.text = ""
+        info = message
+        render()
+        screen.scrollTo(0, 0)
+        if (message.isNotEmpty()) target.requestFocus() else primary.requestFocus()
+    }
+
     private fun dictateTarget() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
             .putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.destination_question))
         try { dictate.launch(intent) } catch (_: ActivityNotFoundException) {
-            info = getString(R.string.speech_unavailable)
-            render()
-            target.requestFocus()
+            finishVoiceInput(getString(R.string.speech_unavailable))
+        } catch (_: SecurityException) {
+            finishVoiceInput(getString(R.string.speech_unavailable))
         }
     }
     private fun showPreview(show: Boolean) {
@@ -448,7 +493,7 @@ class JourneyActivity : ComponentActivity() {
         return EditText(this).apply {
             id = View.generateViewId(); title.labelFor = id; hint = placeholder
             addressStyle()
-            filters = arrayOf(InputFilter.LengthFilter(180))
+            filters = arrayOf(InputFilter.LengthFilter(TARGET_LIMIT))
             background = surface(Color.WHITE, Leaf.line)
             leading(Symbol.Search)
             setPadding(dp(16), dp(12), dp(16), dp(12))
@@ -629,8 +674,12 @@ class JourneyActivity : ComponentActivity() {
     private fun render() {
         val state = JourneyService.state.value
         val busy = starting || state.active
-        if (busy) previewBack.isEnabled = false
-        home.isVisible = !busy && !previewBack.isEnabled
+        if (busy) {
+            previewBack.isEnabled = false
+            confirmationBack.isEnabled = false
+        }
+        confirmation.isVisible = confirmationBack.isEnabled
+        home.isVisible = !busy && !previewBack.isEnabled && !confirmation.isVisible
         preview.isVisible = !busy && previewBack.isEnabled
         if (!busy) camera.clear()
         if (journey.isVisible != busy) screen.scrollTo(0, 0)
@@ -693,6 +742,7 @@ class JourneyActivity : ComponentActivity() {
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        if (confirmationBack.isEnabled) outState.putString("candidate", candidate.text.toString())
         outState.putBoolean("preview", previewBack.isEnabled)
         outState.putBoolean("freeWalk", freeWalk)
         outState.putBoolean("pending", pendingMap)
@@ -701,6 +751,7 @@ class JourneyActivity : ComponentActivity() {
         outState.putBoolean("transit", transit)
     }
     private companion object {
+        const val TARGET_LIMIT = 180
         var lastTarget = ""
         var lastOrigin = ""
     }

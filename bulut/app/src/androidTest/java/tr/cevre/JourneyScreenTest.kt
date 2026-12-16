@@ -1,5 +1,10 @@
 package tr.cevre
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.content.IntentFilter
+import android.speech.RecognizerIntent
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
@@ -90,6 +95,79 @@ class JourneyScreenTest {
             verify("", R.string.speak_target, R.string.action_speak_target)
             verify("Ulukent", R.string.preview, R.string.action_preview)
             verify("   ", R.string.speak_target, R.string.action_speak_target)
+        }
+    }
+
+    private fun JourneyActivity.click(title: Int) {
+        findViewById<ViewGroup>(android.R.id.content).descendants.filterIsInstance<Button>()
+            .single { it.isShown && it.text == getString(title) }.performClick()
+    }
+
+    private fun recognize(scenario: ActivityScenario<JourneyActivity>, action: Int, result: String?) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val reply = if (result == null) Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+            else Instrumentation.ActivityResult(Activity.RESULT_OK,
+                Intent().putStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS, arrayListOf(result)))
+        val monitor = instrumentation.addMonitor(IntentFilter(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), reply, true)
+        try {
+            scenario.onActivity { it.click(action) }
+            instrumentation.waitForIdleSync()
+            assertEquals(1, monitor.hits)
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    @Test fun voiceReviewSupportsRetryCancelAndTyping() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val context = instrumentation.targetContext
+        fun JourneyActivity.field() = findViewById<ViewGroup>(android.R.id.content).descendants
+            .filterIsInstance<EditText>().single()
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            scenario.onActivity { it.field().setText("") }
+            recognize(scenario, R.string.speak_target, "Konak")
+            scenario.onActivity {
+                assertTrue(it.field().text.isEmpty())
+                assertTrue(it.visible(R.string.confirm_target))
+                assertTrue(it.visible(R.string.repeat_target))
+                assertTrue(it.visible(R.string.cancel_target))
+            }
+            recognize(scenario, R.string.repeat_target, "  Alsancak Garı  ")
+            scenario.recreate()
+            automation.waitForIdle(200, 5000)
+            val root = requireNotNull(automation.rootInActiveWindow)
+            val name = context.getString(R.string.voice_review, "Alsancak Garı")
+            assertTrue(root.findAccessibilityNodeInfosByText("Alsancak Garı").any {
+                it.text == "Alsancak Garı" && it.parent.paneTitle == name
+            })
+            scenario.onActivity {
+                it.click(R.string.confirm_target)
+                assertEquals("Alsancak Garı", it.field().text.toString())
+                assertTrue(it.visible(R.string.preview))
+                assertFalse(it.visible(R.string.start_trip))
+                it.field().setText("")
+            }
+            for (back in listOf(false, true)) {
+                recognize(scenario, R.string.speak_target, "Konak")
+                scenario.onActivity {
+                    if (back) it.onBackPressedDispatcher.onBackPressed() else it.click(R.string.cancel_target)
+                    assertTrue(it.visible(R.string.speak_target))
+                    assertTrue(it.field().text.isEmpty())
+                }
+            }
+            for (failure in listOf("  ", "a".repeat(181), null)) {
+                recognize(scenario, R.string.speak_target, failure)
+                scenario.onActivity {
+                    assertTrue(it.visible(R.string.speak_target))
+                    assertTrue(it.field().isShown && it.field().text.isEmpty())
+                }
+            }
+            scenario.onActivity {
+                it.field().setText("Üçyol")
+                assertTrue(it.visible(R.string.preview))
+                assertFalse(JourneyService.state.value.active)
+            }
         }
     }
 
@@ -234,6 +312,9 @@ class JourneyScreenTest {
             }
             try {
                 verify { }
+                recognize(scenario, R.string.speak_target, "Ulukent İstasyonu ".repeat(10))
+                verify { assertTrue(visible(R.string.confirm_target)) }
+                verify { click(R.string.cancel_target) }
                 verify {
                     findViewById<ViewGroup>(android.R.id.content).descendants
                         .filterIsInstance<EditText>().single().setText("Ulukent İstasyonu ".repeat(10))
