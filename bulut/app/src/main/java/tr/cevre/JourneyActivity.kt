@@ -42,6 +42,9 @@ class JourneyActivity : ComponentActivity() {
     private val previewBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { showPreview(false) }
     }
+    private lateinit var camera: WalkingView
+    private lateinit var frameLabel: TextView
+    private lateinit var walkInfo: TextView
     private lateinit var summary: TextView
     private lateinit var status: TextView
     private lateinit var feedback: TextView
@@ -183,24 +186,7 @@ class JourneyActivity : ComponentActivity() {
         column = root
         journey = section()
         column = journey
-        cityHeader(mapHeight(310))
-        column = sheet()
-        summary = heading(R.string.active_trip)
-        status = label("").apply {
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            badge()
-            leading(Symbol.Wave)
-        }
-        pause = button(R.string.pause_description, true) { command(JourneyService.TOGGLE) }
-        maps = button(R.string.maps) { openMap() }.apply { leading(Symbol.Map) }
-        speechSettings = button(R.string.audio_settings) {
-            runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
-                .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
-        }
-        marker = button(R.string.mark) { command(JourneyService.MARK) }
-        stop = button(R.string.finish_trip) { command(JourneyService.STOP) }.apply {
-            leading(Symbol.Stop)
-        }
+        buildWalkingScreen()
         previewBack.isEnabled = savedInstanceState?.getBoolean("preview") == true && target.text.isNotBlank()
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { JourneyService.state.collect { value ->
             if (value.active || value.message.isNotEmpty()) starting = false
@@ -213,6 +199,92 @@ class JourneyActivity : ComponentActivity() {
         } } }
         render()
     }
+    private fun buildWalkingScreen() {
+        val header = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        fun tool(symbol: Symbol, label: Int, action: () -> Unit) {
+            header.addView(ImageButton(this).apply {
+                background = surface(Leaf.soft, Leaf.soft)
+                setImageDrawable(icon(symbol))
+                contentDescription = getString(label)
+                setOnClickListener { action() }
+            }, dp(48), dp(48))
+        }
+        tool(Symbol.Back, R.string.walk_background) { moveTaskToBack(true) }
+        header.addView(TextView(this).apply {
+            setText(R.string.active_trip)
+            wrapText(23)
+            gravity = Gravity.CENTER
+            setTextColor(Leaf.ink)
+            typeface = Typeface.DEFAULT_BOLD
+            ViewCompat.setAccessibilityHeading(this, true)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        tool(Symbol.Settings, R.string.walk_settings) {
+            val state = JourneyService.state.value
+            AlertDialog.Builder(this).setTitle(R.string.walk_settings)
+                .setMessage(listOf(getString(modeLabel()), state.audio, state.cloud).filter { it.isNotBlank() }.joinToString("\n"))
+                .setPositiveButton(android.R.string.ok, null).show()
+        }
+        column.addView(header, LinearLayout.LayoutParams(-1, -2))
+        summary = label("", 21).apply {
+            badge()
+            leading(if (transit) Symbol.Bus else Symbol.Walk)
+            (layoutParams as LinearLayout.LayoutParams).apply { marginStart = dp(14); marginEnd = dp(14) }
+        }
+        camera = WalkingView(this)
+        val picture = FrameLayout(this).apply {
+            addView(camera, FrameLayout.LayoutParams(-1, -1))
+        }
+        frameLabel = TextView(this).apply {
+            setText(R.string.walk_frame)
+            wrapText(14)
+            setTextColor(Color.WHITE)
+            background = surface(Leaf.ink, Color.WHITE)
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+        }
+        picture.addView(frameLabel, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.TOP).apply {
+            topMargin = dp(8)
+            marginStart = dp(8)
+        })
+        column.addView(picture, LinearLayout.LayoutParams(-1, dp(mapHeight(315))))
+        column = sheet()
+        status = label("", 22).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = dp(96)
+            badge()
+        }
+        pause = button(R.string.walk_pause, true) { command(JourneyService.TOGGLE) }
+        maps = button(R.string.walk_map) { openMap() }.apply {
+            contentDescription = getString(R.string.maps)
+            leading(Symbol.Map)
+        }
+        stop = button(R.string.walk_finish) { command(JourneyService.STOP) }.apply {
+            contentDescription = getString(R.string.finish_trip)
+            leading(Symbol.Stop)
+        }
+        if (resources.configuration.run { screenWidthDp >= 360 && fontScale <= 1.15f }) {
+            val row = LinearLayout(this)
+            column.removeView(maps)
+            column.removeView(stop)
+            row.addView(maps, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10) })
+            row.addView(stop, LinearLayout.LayoutParams(0, -2, 1f))
+            add(row)
+        }
+        walkInfo = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        speechSettings = button(R.string.audio_settings) {
+            runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+        }
+        marker = button(R.string.mark) { command(JourneyService.MARK) }
+    }
+
+    override fun onStop() {
+        camera.clear()
+        super.onStop()
+    }
+
     private fun updatePrimary(hasTarget: Boolean) {
         primary.setText(if (hasTarget) R.string.preview else R.string.speak_target)
         if (hasTarget) primary.leading(Symbol.Next, 28, Color.WHITE) else primary.leading(Symbol.Voice, 52)
@@ -541,6 +613,7 @@ class JourneyActivity : ComponentActivity() {
         if (busy) previewBack.isEnabled = false
         home.isVisible = !busy && !previewBack.isEnabled
         preview.isVisible = !busy && previewBack.isEnabled
+        if (!busy) camera.clear()
         if (journey.isVisible != busy) screen.scrollTo(0, 0)
         journey.isVisible = busy
         if (preview.isVisible) {
@@ -560,35 +633,41 @@ class JourneyActivity : ComponentActivity() {
             if (feedback.text.toString() != message) feedback.text = message
             return
         }
-        val destination = lastTarget.ifBlank { getString(R.string.active_trip) }
-        if (summary.text != destination) summary.text = destination
+        val destination = lastTarget.ifBlank { target.text.toString().ifBlank { getString(modeLabel()) } }
+        if (summary.text != destination || summary.tag != transit) {
+            summary.tag = transit
+            summary.text = destination
+            summary.leading(if (transit) Symbol.Bus else Symbol.Walk)
+        }
         maps.isVisible = state.ready
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
             !state.audio.contains("hazırlanıyor")
         marker.isVisible = state.ready && !state.paused
         stop.isVisible = state.active
         pause.isVisible = state.ready
-        val action = getString(if (state.paused) R.string.resume_description else R.string.pause_description)
+        val action = getString(if (state.paused) R.string.walk_resume else R.string.walk_pause)
         if (pause.text != action || pause.compoundDrawablesRelative[0] == null) {
             pause.text = action
+            pause.contentDescription = getString(if (state.paused) R.string.resume_description else R.string.pause_description)
             pause.leading(if (state.paused) Symbol.Play else Symbol.Pause, 26, Color.WHITE)
         }
-        val lines = buildList {
-            if (info.isNotEmpty()) add(info)
-            when {
-                starting -> add(getString(R.string.preparing))
-                state.paused && state.ready -> add(getString(R.string.paused_description))
-                state.message.isNotEmpty() -> add(state.message)
-            }
-            if (state.audio.isNotEmpty()) add(state.audio)
-            if (!state.paused && state.cloud.isNotEmpty()) add(state.cloud)
-        }.joinToString("\n")
-        status.setTextColor(Leaf.ink)
-        if (status.text.toString() != lines) {
-            val fill = if (state.paused || !state.ready) Leaf.soft else Leaf.mint
-            status.background = status.surface(fill, fill)
-            status.text = lines
+        val value = state.card(this, clock())
+        camera.show(state, value)
+        frameLabel.isVisible = value.finding?.box != null
+        if (status.text.toString() != value.text || status.tag != value.tone) {
+            val tone = value.tone
+            status.tag = tone
+            status.accessibilityLiveRegion = if (tone == WalkTone.CRITICAL)
+                View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE else View.ACCESSIBILITY_LIVE_REGION_POLITE
+            status.background = status.surface(tone.fill, tone.fill)
+            status.setTextColor(tone.ink)
+            status.leading(tone.icon, 36, tone.ink)
+            status.text = value.text
         }
+        val detail = listOf(info, state.audio.takeIf { !state.audioReady }.orEmpty())
+            .filter { it.isNotBlank() }.joinToString("\n")
+        walkInfo.isVisible = detail.isNotBlank()
+        if (walkInfo.text.toString() != detail) walkInfo.text = detail
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

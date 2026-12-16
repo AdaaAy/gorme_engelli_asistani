@@ -104,6 +104,8 @@ internal class JourneyCloud(
     private val changed: (String) -> Unit,
     private val speak: (WalkSpeech) -> Unit,
     private val outage: (String, Boolean) -> Unit,
+    private val visual: ((WalkVisual?) -> Unit)? = null,
+    private val onDelay: (String) -> Unit = {},
     private val route: () -> String? = { null }
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -165,11 +167,11 @@ internal class JourneyCloud(
         lastInput = null
     }
 
-    @Synchronized fun offer(raw: Bitmap, angle: Int, view: TravelView, at: Long, dark: Boolean) {
-        if (!available || !enabled.value) return
+    @Synchronized fun offer(raw: Bitmap, angle: Int, view: TravelView, at: Long, dark: Boolean): WalkFrame? {
+        if (!available || !enabled.value) return null
         if (dark || view.riding || view.axis == null) {
             resetInput()
-            return
+            return if (visual != null) WalkFrame(at, walkImage(raw, angle), null) else null
         }
         val frame = WalkFrame(at, walkImage(raw, angle), view.axis.takeIf { view.courseKnown })
         val previous = stamp.value
@@ -181,6 +183,7 @@ internal class JourneyCloud(
         }
         frames.add(frame)
         stamp.value = currentStamp
+        return frame
     }
 
     fun rejection(base: WalkStamp, now: Long, maxAge: Long = WALK_MAX_AGE_MS) =
@@ -209,6 +212,7 @@ internal class JourneyCloud(
     }
 
     private fun signalDelay(text: String) {
+        onDelay(text)
         if (delayed) return
         delayed = true
         field.event("cloud_delayed", activeRequest, clock(), "reason" to text)
@@ -221,7 +225,7 @@ internal class JourneyCloud(
     }
 
     private fun createProvider(key: String): VisionProvider {
-        val settings = SpatialOptions(output = 1536, journey = true)
+        val settings = SpatialOptions(geometry = visual != null, output = 1536, journey = true)
         return if (model == Model.LIVE) RoboticsLive(key).also {
             it.continuous = settings
             it.videoInput = videoInput
@@ -285,6 +289,7 @@ internal class JourneyCloud(
                     val now = clock()
                     val age = now - base.at
                     if (reply == null) {
+                        visual?.invoke(null)
                         val reason = if (stamp.value?.continuousSince != base.continuousSince) "INTERRUPTED" else "EXPIRED"
                         stale++
                         field.event("dropped", request, now, "reason" to reason, "ageMs" to age)
@@ -323,10 +328,12 @@ internal class JourneyCloud(
                         "text" to reply.scene.text, "findings" to findings)
                     activeRequest = null
                     if (reason != null) {
+                        visual?.invoke(null)
                         stale++
                         update("Kadraj değişti veya yanıt gecikti · $stale elendi")
                         continue
                     }
+                    visual?.invoke(WalkVisual(base, pair.second, reply.scene))
                     val firstFresh = lastFresh == null
                     lastFresh = now
                     if (delayed) {
@@ -349,6 +356,7 @@ internal class JourneyCloud(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    visual?.invoke(null)
                     val fault = (e as? Issue)?.fault ?: Fault.NETWORK
                     client?.close()
                     client = null

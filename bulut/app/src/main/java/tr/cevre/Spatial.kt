@@ -19,7 +19,9 @@ object SpatialPrompt {
             Engelin görünür geçişi ne kadar örttüğünü impact alanında belirt. Görünen genişliğin
             tamamını örtüyorsa full, bir kısmını örtüyorsa partial, belirsiz veya ilgisizse unknown.
             Yalnız görsel ilişkiyi anlat. Fiziksel geçilebilirlik veya uzaklık çıkarımı yapma.
-        """.trimIndent()
+        """.trimIndent() + if (options.geometry)
+            "\nKutu koordinatlarını yalnız sağ panelin kendi genişlik ve yüksekliğine göre ver. " +
+                "Birleşik görseli ölçek olarak kullanma. Kutu belirsizse [] döndür." else ""
     } else ""
     val system = """
         Kontrollü deney. Son görüntünün tamamını incele: yan sınırlar, üstte sarkan ince nesneler,

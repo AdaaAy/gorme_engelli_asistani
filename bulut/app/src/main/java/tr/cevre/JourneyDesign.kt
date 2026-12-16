@@ -17,6 +17,8 @@ internal object Leaf {
 }
 
 internal enum class Symbol(val data: String) {
+    Warning("M12 3L22 21H2Z M12 9v5 M12 17v.2"),
+    Octagon("M8 2h8l6 6v8l-6 6H8l-6-6V8z M12 7v6 M12 16v.2"),
     Voice("M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3"),
     Search("M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M15 15l6 6"),
     Walk("M14 4a1.6 1.6 0 1 0 .01 0 M5 13l2-4 5-2 4 5 4 1 M12 7l-2 7 5 3 1 5 M10 14l-2 5-4 3"),

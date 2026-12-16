@@ -27,9 +27,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.Executors
 import kotlin.math.atan
 
+internal data class WalkVisual(val base: WalkStamp, val frame: WalkFrame, val scene: Scene)
+
 internal data class JourneyState(val active: Boolean = false, val ready: Boolean = false,
     val paused: Boolean = false, val message: String = "", val audio: String = "",
-    val cloud: String = "", val review: String = "", val audioReady: Boolean = false)
+    val cloud: String = "", val review: String = "", val audioReady: Boolean = false,
+    val frame: WalkFrame? = null, val visual: WalkVisual? = null,
+    val cameraLost: Boolean = false, val cameraWarning: String = "", val delayNotice: String = "")
 
 class JourneyService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
@@ -92,6 +96,8 @@ class JourneyService : Service(), LifecycleOwner {
             TOGGLE -> if (isStarted && !ending && !terminal) {
                 paused = !paused
                 pauseVersion++
+                state.value = state.value.copy(paused = paused, frame = null, visual = null, cameraLost = false,
+                    cameraWarning = "", delayNotice = "")
                 field?.event(if (paused) "paused" else "resumed")
                 MapContext.reset()
                 lastCameraState = ""
@@ -147,7 +153,18 @@ class JourneyService : Service(), LifecycleOwner {
                     cloudStatus = text
                     state.value = state.value.copy(cloud = text)
                 }
-            }, speaker::submit, ::outage) { MapContext.snapshot(this) }
+            }, speaker::submit, ::outage, visual = { result ->
+                if (!ending && !paused && !terminal) {
+                    val fresh = result?.takeIf { cloud?.rejection(it.base, clock()) == null }
+                    main.removeCallbacks(expireVisual)
+                    if (fresh != null) main.postDelayed(expireVisual,
+                        (fresh.base.at + WALK_MAX_AGE_MS + 1 - clock()).coerceAtLeast(0L))
+                    state.value = state.value.copy(visual = fresh,
+                        delayNotice = if (fresh != null) "" else state.value.delayNotice)
+                }
+            }, onDelay = { text ->
+                if (!ending && !paused) state.value = state.value.copy(visual = null, delayNotice = text)
+            }) { MapContext.snapshot(this) }
             cloud?.start()
             heading.start(fine)
             lastGood = clock()
@@ -220,8 +237,9 @@ class JourneyService : Service(), LifecycleOwner {
             }
             val dark = sum / 36 < 20
             val raw = image.toBitmap()
-            try {
-                if (version == pauseVersion && !ending) cloud?.offer(raw, angle, view, at, dark)
+            val frame = try {
+                if (version != pauseVersion || ending) return
+                cloud?.offer(raw, angle, view, at, dark)
             } finally { raw.recycle() }
             val ms = clock() - now
             val warning = when {
@@ -232,6 +250,11 @@ class JourneyService : Service(), LifecycleOwner {
             }
             main.post {
                 if (ending || terminal || version != pauseVersion) return@post
+                val visual = state.value.visual?.takeIf { frame != null && cloud?.rejection(it.base, clock()) == null }
+                state.value = state.value.copy(frame = frame, visual = visual,
+                    cameraWarning = warning, cameraLost = false)
+                main.removeCallbacks(expireFrame)
+                main.postDelayed(expireFrame, (at + 1401 - clock()).coerceAtLeast(0L))
                 lastGood = at
                 frames++
                 totalMs += ms
@@ -263,9 +286,14 @@ class JourneyService : Service(), LifecycleOwner {
         finally { image.close() }
     }
 
+    private val expireVisual = Runnable { state.value = state.value.copy(visual = null) }
+    private val expireFrame = Runnable {
+        state.value = state.value.copy(frame = null, visual = null)
+    }
+
     private fun update(message: String) {
-        state.value = JourneyState(true, arrivedAtFrame && !terminal, paused, message, narration?.status.orEmpty(),
-            cloudStatus, audioReady = narration?.ready == true)
+        state.value = state.value.copy(active = true, ready = arrivedAtFrame && !terminal, paused = paused,
+            message = message, audio = narration?.status.orEmpty(), cloud = cloudStatus, audioReady = narration?.ready == true)
         notifications.notify(ID, notification(message))
     }
 
@@ -288,6 +316,7 @@ class JourneyService : Service(), LifecycleOwner {
     private fun outage(message: String, fatal: Boolean) {
         if (ending || terminal) return
         if (fatal) {
+            state.value = state.value.copy(frame = null, visual = null)
             terminal = true
             paused = true
             pauseVersion++
@@ -318,10 +347,11 @@ class JourneyService : Service(), LifecycleOwner {
                     finishJourney("Kameradan görüntü gelmiyor. Çevre algılama durdu.")
                     return
                 }
-                if (age > 3500 && arrivedAtFrame && state.value.message != "Kamera görüntüsü kesildi.") {
+                if (age > 3500 && arrivedAtFrame && !state.value.cameraLost) {
                     field?.event("camera", null, now, "reason" to "NO_FRAME", "ageMs" to age)
-                    update("Kamera görüntüsü kesildi.")
-                    narration?.system("Kamera görüntüsü kesildi.")
+                    state.value = state.value.copy(cameraLost = true, frame = null, visual = null)
+                    update(getString(R.string.walk_interrupted))
+                    narration?.system(getString(R.string.walk_interrupted))
                 } else if (age <= 3500) cloud?.checkHealth(now)
             }
             narration?.check()
@@ -348,6 +378,8 @@ class JourneyService : Service(), LifecycleOwner {
 
     private fun endSession(message: String) {
         ending = true
+        main.removeCallbacks(expireFrame)
+        main.removeCallbacks(expireVisual)
         MapContext.reset()
         cloud?.close()
         narration?.close()

@@ -14,6 +14,25 @@ Kamera doğrultusu ile yürüyüş yönü ancak sensör verisi yeterliyse karş�
 
 **Ayarlar ve geçmiş** bölümünden başlangıç konumunu ve analiz aralığını değiştirebilir, son yolculuğun ölçümlerini ve uygulama belleğindeki son sekiz yorumu inceleyebilirsiniz. Manuel betimlemeye ve anahtar ayarlarına da buradan erişilir.
 
+## Yürüyüş ekranı
+
+Haritalar açıldıktan sonra Çevre Asistanı bildirimine dokunarak aktif yolculuğa dönün.
+Üstte hedef ve kameradan örneklenen görüntü, altta durum ve yolculuk düğmeleri vardır.
+**Duraklat** yeni analizi durdurur. **Sürdür** yeni görüntüyle devam eder.
+**Harita** rotayı açar. **Bitir** betimlemeyi kapatır. Haritalar ayrıca kapatılır.
+
+- Yeşil kart analiz sürecini gösterir. Yolun açık olduğunu garanti etmez.
+- Sarı kart olası doğrudan engeli bildirir. Görünen geçişin tamamını kapladığı
+  bildirilen belirsiz olmayan bir engelde kırmızı kart gösterilir. Bu, uzaklık
+  veya çarpışma tahmini değildir.
+- İlk görüntü alındıktan sonra kameradan 3,5 saniyeyi aşan kesinti algılandığında
+  kırmızı DUR uyarısı gösterilir. Duraklatılmış ekranda gri kart ve duraklatma simgesi vardır.
+
+Kutu varsa **Analiz karesi** etiketiyle modelin değerlendirdiği kare gösterilir.
+Kutu yeni görüntüye taşınmaz. Model iki panelli görselin sağ paneline göre koordinat
+üretir. Hatalı ama geçerli aralıktaki koordinatlar yanlış bir bölgeyi işaretleyebilir.
+Gerçek model ve cihaz doğrulaması bekliyor.
+
 ## Manuel çevre betimleme ve bulut araçları
 
 [0.2 denetimi](AUDIT_0.2.md) · [Telefona kurulum](MANUAL_ACTIONS.md) · [Ücretsiz API kurulumu](API_SETUP.md)

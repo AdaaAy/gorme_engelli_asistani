@@ -18,6 +18,50 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JourneyScreenTest {
+    @Test fun walkingControlsAndAlertsAreExposedToScreenReaders() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val context = instrumentation.targetContext
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            val bitmap = android.graphics.Bitmap.createBitmap(240, 320, android.graphics.Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(android.graphics.Color.DKGRAY)
+            fun verify(impact: String?, paused: Boolean, expected: String) {
+                scenario.onActivity {
+                    it.findViewById<ViewGroup>(android.R.id.content).descendants
+                        .filterIsInstance<EditText>().single().setText("Ulukent İstasyonu")
+                    val frame = WalkFrame(clock(), bitmap, null)
+                    val visual = impact?.let {
+                        val obstacle = Finding("Direk", Relation.path, false, Box(250, 420, 880, 580),
+                            spatial = SpatialRole(Priority.P1, "orta", "Önünde bir direk var.", 1, impact = it))
+                        WalkVisual(WalkStamp.read(frame, 0), frame, Scene(true, "", listOf(obstacle)))
+                    }
+                    JourneyService.state.value = JourneyState(active = true, ready = true, paused = paused,
+                        frame = if (paused) null else frame, visual = visual)
+                }
+                automation.waitForIdle(250, 5000)
+                val root = requireNotNull(automation.rootInActiveWindow)
+                val card = root.findAccessibilityNodeInfosByText(expected).single { it.text.toString() == expected }
+                assertEquals(if (impact == "full") android.view.View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+                    else android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, card.liveRegion)
+                val action = if (paused) R.string.resume_description else R.string.pause_description
+                for (id in listOf(action, R.string.maps, R.string.finish_trip)) {
+                    val name = context.getString(id)
+                    assertTrue(name, root.findAccessibilityNodeInfosByText(name).any {
+                        it.isClickable && it.contentDescription == name
+                    })
+                }
+            }
+            try {
+                verify(null, false, context.getString(R.string.walk_active))
+                verify("partial", false, "Önünde bir direk var.")
+                verify("full", false, context.getString(R.string.walk_blocked, "Direk"))
+                verify(null, true, context.getString(R.string.walk_paused))
+            } finally {
+                JourneyService.state.value = JourneyState()
+            }
+        }
+    }
+
     @Test fun primaryActionTracksDestinationInAccessibilityTree() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -67,27 +111,54 @@ class JourneyScreenTest {
                     assertTrue(visible(R.string.preview))
                 }
                 checkState(ready.copy(ready = false)) {
-                    assertTrue(visible(R.string.finish_trip))
-                    assertFalse(visible(R.string.pause_description))
+                    assertTrue(visible(R.string.walk_finish))
+                    assertFalse(visible(R.string.walk_pause))
                 }
                 checkState(ready) {
                     assertFalse(visible(R.string.preview))
-                    assertTrue(visible(R.string.pause_description))
+                    assertTrue(visible(R.string.walk_pause))
                     assertTrue(visible(R.string.mark))
                 }
                 checkState(ready.copy(paused = true)) {
-                    assertTrue(visible(R.string.resume_description))
-                    assertTrue(visible(R.string.finish_trip))
+                    assertTrue(visible(R.string.walk_resume))
+                    assertTrue(visible(R.string.walk_finish))
                     assertFalse(visible(R.string.mark))
                 }
                 checkState(JourneyState()) {
                     assertTrue(visible(R.string.preview))
-                    assertFalse(visible(R.string.finish_trip))
+                    assertFalse(visible(R.string.walk_finish))
                 }
             } finally {
                 JourneyService.state.value = JourneyState()
             }
         }
+    }
+
+    @Test fun warningRequiresFreshEvidenceAndPausingHidesIt() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val at = 10000L
+        val bitmap = android.graphics.Bitmap.createBitmap(32, 32, android.graphics.Bitmap.Config.ARGB_8888)
+        val frame = WalkFrame(at, bitmap, null)
+        val base = WalkStamp.read(frame, 0)
+        val state = JourneyState(active = true, ready = true, frame = frame)
+        val box = Box(130, 200, 900, 650)
+        fun obstacle(impact: String, uncertain: Boolean = false): JourneyState {
+            val role = SpatialRole(Priority.P1, "orta", "Ortada bir direk var.", 1, impact = impact)
+            val item = Finding("Direk", Relation.path, uncertain, box, spatial = role)
+            return state.copy(visual = WalkVisual(base, frame, Scene(true, "", listOf(item))))
+        }
+        assertEquals(WalkTone.ACTIVE, state.card(context, at).tone)
+        assertEquals(WalkTone.WARNING, obstacle("partial").card(context, at).tone)
+        assertEquals(WalkTone.WARNING, obstacle("full", true).card(context, at).tone)
+        val blocked = obstacle("full")
+        assertEquals(WalkTone.CRITICAL, blocked.card(context, at).tone)
+        assertEquals(box, blocked.card(context, at).finding?.box)
+        assertNull(blocked.card(context, at + 1401).finding)
+        assertNull(blocked.copy(frame = frame.copy(at = at + 8000)).card(context, at + 8000).finding)
+        assertEquals(WalkTone.PAUSED, blocked.copy(paused = true).card(context, at).tone)
+        assertNull(blocked.copy(cameraLost = true).card(context, at).finding)
+        assertNull(blocked.copy(cameraWarning = "Karanlık").card(context, at).finding)
+        assertNull(blocked.copy(delayNotice = "Gecikme").card(context, at).finding)
     }
 
     @Test fun textAndTouchTargetsFitAtCurrentDisplayScale() {
@@ -139,6 +210,14 @@ class JourneyScreenTest {
                 verify {
                     JourneyService.state.value = JourneyState(active = true, ready = true,
                         message = "Kamera açık.", audio = "Türkçe ses ayarlarını kontrol edin.")
+                }
+                for (impact in listOf("partial", "full")) verify {
+                    val frame = WalkFrame(clock(), android.graphics.Bitmap.createBitmap(64, 96,
+                        android.graphics.Bitmap.Config.ARGB_8888), null)
+                    val item = Finding("Direk", Relation.path, false, Box(100, 220, 860, 700),
+                        spatial = SpatialRole(Priority.P1, "orta", "Önünde bir direk var.", 1, impact = impact))
+                    JourneyService.state.value = JourneyService.state.value.copy(frame = frame,
+                        visual = WalkVisual(WalkStamp.read(frame, 0), frame, Scene(true, "", listOf(item))))
                 }
                 verify { JourneyService.state.value = JourneyService.state.value.copy(paused = true) }
             } finally {

@@ -59,7 +59,13 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
-Çevre Asistanı'nın ana ekranı, rota önizlemesi ve aktif yolculuk ekranı
+Aktif yolculuk ekranı artık [kamera karelerini ve uyarı kartlarını](../bulut/README.md#yürüyüş-ekranı)
+gösteriyor. API 37 emülatöründe örnek verilerle normal ölçekte ve 320 dp genişlikte
+%200 yazıyla altı Android testi geçti. TalkBack açıkken kart ve eylem etiketleri
+erişilebilirlik ağacında denetlendi. 59 JVM testi geçti. POCO'da gerçek kamera,
+ses ve TalkBack hareketleri, modelin kutu doğruluğu, P95 ve false-safe rate ölçümü bekliyor.
+
+Çevre Asistanı'nın ana ekranı ve rota önizlemesi
 yeşil ve beyaz tasarıma geçti. Hedef girildiğinde **Rotayı önizle** açılır.
 Başlatmadan önce hedef ve ulaşım türü kontrol edilebilir. Harita çizimi
 temsilîdir. Gerçek güzergâh, süre ve mesafe Google Haritalar'da görülür.
