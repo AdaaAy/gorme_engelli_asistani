@@ -53,4 +53,4 @@ Her gün tamamladığın işi `- [x]` ile işaretle. Açık işi `- [ ]` olarak 
 | Tarih | Tamamlanan iş | Cihazda gözlem veya açık sorun |
 | --- | --- | --- |
 | 16 Aralık | [x] Başlangıç akışı ve açık maddeler kaydedildi; debug APK derlendi, 59 JVM testi geçti; lint 0 hata / 79 uyarı. [Başlangıç raporu](../benchmark/results/bulut-03-baslangic-2026-12-16.md) | [ ] POCO'da açılış ve akış kontrolü: ADB'de yalnız Samsung tablet bağlı; ilk adım henüz tamamlanmadı. |
-| 17 Aralık (16 Aralık'ta hazırlandı) | [x] [Ana ekran ve aktif yolculuk taslağı](bulut-03-ekran-taslagi.md): tek vurgulu eylem, tipografi önerisi ve açık durum etiketleri; dört örnek ekranlı etkileşimli HTML. | [ ] Taslağın tarayıcıda görsel incelemesi ve Android/TalkBack uygulama doğrulaması bekliyor. |
+| 17 Aralık (16 Aralık'ta hazırlandı) | [x] [Ana ekran ve aktif yolculuk taslağı](bulut-03-ekran-taslagi.md): tek vurgulu eylem, tipografi önerisi ve açık durum etiketleri; dört örnek ekranlı etkileşimli HTML. | [x] Android ekranları uygulandı. 59 JVM testi geçti. API 37 emülatöründe iki Android testi 1,0 ve 2,0 yazı ölçeğinde geçti. [ ] POCO ve TalkBack kontrolü bekliyor. |

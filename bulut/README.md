@@ -2,7 +2,7 @@
 
 [İlk deneme, beklenen davranış ve sonuçları okuma](TEST_PLAN.md) · [Doğrulama durumu](TEST_RESULTS.md)
 
-Hedefi yazın veya söyleyin. Yürüyerek ya da Toplu taşıma seçin, bulut modelinizi belirleyip **Yolculuğu başlat** düğmesine basın. Google Haritalar yol tarifini verir. Gerekirse Haritalar'da rotayı seçip navigasyonu başlatın. Kamera ve sesli betimleme aynı telefonda çalışır. Otobüsteyken bildirimden betimlemeyi duraklatıp inerken sürdürebilirsiniz. Yolculuk sonunda bildirimden **Bitir** seçin.
+Hedefi yazın veya söyleyin. Yürüyerek ya da Toplu taşıma seçin, **Ayarlar ve geçmiş → Çevreyi yorumlayan model** bölümünden modeli belirleyip **Yolculuğu başlat** düğmesine basın. Google Haritalar yol tarifini verir. Gerekirse Haritalar'da rotayı seçip navigasyonu başlatın. Kamera ve sesli betimleme aynı telefonda çalışır. Otobüsteyken bildirimden betimlemeyi duraklatıp inerken sürdürebilirsiniz. Yolculuk sonunda bildirimden **Bitir** seçin.
 
 Gemini 3.5 Flash-Lite, Gemini 3.8 Flash, Robotics ER 2 ve Robotics ER 2 Live seçilebilir. Kamera yaklaşık 600 ms arayla örneklenir. Uygulama en güncel iki kareyi tek görüntüde Google'a iletir. En hızlı ayarında önceki istek tamamlanınca yeni görüntü seçilir. Live için iki gönderim arasında en az bir saniye vardır. Yedi saniyelik güncellik süresi dolan analiz iptal edilir. Google kota hatasında uygulama bekleyip yeniden dener. İnternet bağlantısı ve kayıtlı Google AI Studio anahtarı gerekir.
 
@@ -10,7 +10,7 @@ Kamera doğrultusu ile yürüyüş yönü ancak sensör verisi yeterliyse karş�
 
 **Ayarlar ve geçmiş → Haritalar adımları** isteğe bağlıdır. Android bildirim erişimi verilirse uygulama etkin yolculuk sırasında güncel Haritalar bildiriminden bir adım türü çıkarabilir. Örneğin sağa dönüş bilgisi modelin o bölgeyi değerlendirmesine yardımcı olur. Ham bildirim, koordinatlar, hedef ve rota çizgisi model isteğine eklenmez. Görsel analiz planlanan rota üzerindeki engelleri kesin olarak ayıramaz.
 
-**Deneme kayıtları** son 20 oturumun yorumlarını, zamanlarını, teknik olaylarını ve değerlendirmelerini saklar. İşaretlere görüntü ekleme başlangıçta kapalıdır. Açarsanız yolculukta işaretlenen anlar için yerel JPEG dosyaları da tutulur. JSON raporuna görüntü eklenmez. Görüntüleri içeren ZIP ayrıca seçilebilir. Kaydın silinmesi ilişkili görüntüleri de kaldırır.
+**Ayarlar ve geçmiş → Deneme kayıtları** son 20 oturumun yorumlarını, zamanlarını, teknik olaylarını ve değerlendirmelerini saklar. İşaretlere görüntü ekleme başlangıçta kapalıdır. Açarsanız yolculukta işaretlenen anlar için yerel JPEG dosyaları da tutulur. JSON raporuna görüntü eklenmez. Görüntüleri içeren ZIP ayrıca seçilebilir. Kaydın silinmesi ilişkili görüntüleri de kaldırır.
 
 **Ayarlar ve geçmiş** bölümünden başlangıç konumunu ve analiz aralığını değiştirebilir, son yolculuğun ölçümlerini ve uygulama belleğindeki son sekiz yorumu inceleyebilirsiniz. Manuel betimlemeye ve anahtar ayarlarına da buradan erişilir.
 

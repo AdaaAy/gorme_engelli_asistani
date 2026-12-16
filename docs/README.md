@@ -60,9 +60,9 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 ## Bulut
 
 Mobil planın 2. adımı için [ana ekran ve aktif yolculuk taslağı](bulut-03-ekran-taslagi.md)
-hazırlandı. Etkileşimli HTML, tek ana eylemi ve etkin/duraklatılmış/bağlantı
-bekleyen durumları örnekler. Android arayüzüne aktarım ve POCO/TalkBack
-doğrulaması bekliyor.
+Android uygulamasına aktarıldı. Model ve Deneme kayıtları Ayarlar ve geçmiş altında.
+API 37 emülatöründe örnek hizmet durumlarıyla ekran geçişleri sınandı.
+Gerçek kamera, ses, Haritalar, POCO ve TalkBack doğrulaması bekliyor.
 
 [15 günlük mobil teslim planı](bulut-03-teslim-plani.md) kapsamında
 16 Aralık başlangıç akışı ve açık maddeler [raporlandı](../benchmark/results/bulut-03-baslangic-2026-12-16.md).

@@ -21,6 +21,7 @@ import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.*
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.*
 import kotlinx.coroutines.launch
 
@@ -30,33 +31,31 @@ class JourneyActivity : ComponentActivity() {
     private lateinit var target: EditText
     private var origin = ""
     private lateinit var from: TextView
-    private lateinit var modes: RadioGroup
-    private lateinit var walk: RadioButton
-    private lateinit var transit: RadioButton
+    private lateinit var home: LinearLayout
+    private lateinit var journey: LinearLayout
+    private lateinit var mode: Button
+    private lateinit var summary: TextView
     private lateinit var status: TextView
-    private lateinit var start: Button
+    private lateinit var feedback: TextView
+    private lateinit var primary: Button
     private lateinit var stop: Button
     private lateinit var pause: Button
     private lateinit var maps: Button
-    private lateinit var speak: Button
-    private lateinit var cloudOptions: Button
     private lateinit var history: FieldHistory
     private lateinit var replay: FieldReplay
-    private lateinit var reports: Button
     private lateinit var marker: Button
     private lateinit var speechSettings: Button
-    private lateinit var models: Spinner
-    private lateinit var disclosure: TextView
+    private var transit = false
     private val modelChoices = Model.entries
     private val modelLabels = listOf("Gemini 3.5 Flash-Lite", "Gemini 3.8 Flash", "Robotics ER 2", "Robotics ER 2 Live")
-    private val selectedModel get() = modelChoices[models.selectedItemPosition.coerceAtLeast(0)]
+    private val selectedModel get() = modelChoices.firstOrNull { it.id == prefs.getString("model", null) } ?: Model.LITE
     private var pendingMap = false
     private var starting = false
     private var askedCamera = false
     private var info = ""
     private val bg = Color.rgb(11, 21, 35)
-    private val accent = Color.rgb(126, 242, 208)
-    private val prefsColor = Color.rgb(35, 56, 79)
+    private val accent = Color.rgb(163, 241, 218)
+    private val prefsColor = Color.rgb(24, 40, 59)
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -73,7 +72,7 @@ class JourneyActivity : ComponentActivity() {
             reply.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let {
                 target.setText(it)
                 target.setSelection(target.length())
-                start.requestFocus()
+                primary.requestFocus()
             }
         }
     }
@@ -98,55 +97,58 @@ class JourneyActivity : ComponentActivity() {
         }
         screen.addView(column)
         setContentView(screen)
-        label("Yolculuk", 32).apply { setTextColor(accent); typeface = Typeface.DEFAULT_BOLD; ViewCompat.setAccessibilityHeading(this, true) }
-        target = field("Nereye gitmek istiyorsunuz?", "Hastane, durak veya adres")
-        target.setText(savedInstanceState?.getString("target") ?: lastTarget)
-        speak = button("Hedefi söyle") {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
-                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Nereye gitmek istiyorsunuz?")
-            try { dictate.launch(intent) } catch (_: ActivityNotFoundException) {
-                info = "Sesli giriş kullanılamıyor. Hedefi yazabilirsiniz."
-                render()
-                target.requestFocus()
-            }
+        label(getString(R.string.brand), 17).setTextColor(accent)
+        val root = column
+        home = section()
+        column = home
+        heading(R.string.destination_question)
+        primary = button(R.string.speak_target, true) {
+            if (target.text.isNotBlank()) prepare() else dictateTarget()
         }
+        target = field(getString(R.string.write_target), getString(R.string.target_hint))
+        target.doAfterTextChanged {
+            primary.setText(if (it.isNullOrBlank()) R.string.speak_target else R.string.start_trip)
+        }
+        target.setText(savedInstanceState?.getString("target") ?: lastTarget)
         origin = savedInstanceState?.getString("origin") ?: if (JourneyService.state.value.active) lastOrigin else ""
         from = label("", 18)
-        label("Ulaşım şekli", 19)
-        modes = RadioGroup(this)
-        fun mode(name: String) = RadioButton(this).apply {
-            id = View.generateViewId(); text = name; textSize = 20f; minHeight = dp(50)
-            setTextColor(Color.WHITE); modes.addView(this)
+        transit = savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)
+        val modeTitle = label(getString(R.string.travel_mode), 18)
+        mode = button(modeLabel()) {
+            AlertDialog.Builder(this).setTitle(R.string.travel_mode)
+                .setSingleChoiceItems(arrayOf(getString(R.string.walking), getString(R.string.transit)),
+                    if (transit) 1 else 0) { dialog, index ->
+                    transit = index == 1
+                    mode.setText(modeLabel())
+                    dialog.dismiss()
+                }.show()
         }
-        walk = mode("Yürüyerek")
-        transit = mode("Toplu taşıma")
-        add(modes)
-        modes.check(if (savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)) transit.id else walk.id)
-        val modelTitle = label("Çevreyi yorumlayan model", 20)
-        models = picker(modelTitle, modelLabels, modelChoices.indexOfFirst {
-            it.id == prefs.getString("model", Model.LITE.id)
-        }.coerceAtLeast(0))
-        disclosure = label("Yol tarifini Haritalar verir. Kamera kareleri Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.", 16)
-        start = button("Yolculuğu başlat", true, ::prepare)
-        status = label("", 17).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        maps = button("Rotayı Haritalar’da aç", action = ::openMap)
-        speechSettings = button("Türkçe ses ayarlarını aç") {
+        mode.id = View.generateViewId()
+        modeTitle.labelFor = mode.id
+        label(getString(R.string.disclosure), 16).setTextColor(Color.rgb(189, 203, 220))
+        feedback = label("", 18).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        button(R.string.options, action = ::optionsDialog)
+
+        column = root
+        journey = section()
+        column = journey
+        heading(R.string.active_trip)
+        summary = label("", 20)
+        status = label("", 18).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            background = surface(Color.rgb(19, 34, 55))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        pause = button(R.string.pause_description, true) { command(JourneyService.TOGGLE) }
+        maps = button(R.string.maps, action = ::openMap)
+        speechSettings = button(R.string.audio_settings) {
             runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
                 .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
         }
-        marker = button("Bu anı işaretle") { command(JourneyService.MARK) }
-        pause = button("Çevre uyarılarını duraklat") { command(JourneyService.TOGGLE) }
-        stop = button("Yolculuğu bitir") { command(JourneyService.STOP) }
-        cloudOptions = button("Ayarlar ve geçmiş", action = ::optionsDialog)
-        reports = button("Deneme kayıtları") { history.show() }
-        models.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                prefs.edit().putString("model", modelChoices[pos].id).apply()
-                render()
-            }
+        marker = button(R.string.mark) { command(JourneyService.MARK) }
+        stop = button(R.string.finish_trip) { command(JourneyService.STOP) }.apply {
+            setTextColor(Color.rgb(255, 208, 204))
+            background = surface(bg, Color.rgb(187, 130, 126))
         }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { JourneyService.state.collect { value ->
             if (value.active || value.message.isNotEmpty()) starting = false
@@ -159,7 +161,29 @@ class JourneyActivity : ComponentActivity() {
         } } }
         render()
     }
-    private fun add(v: View) = column.addView(v, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+    private fun dictateTarget() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, getString(R.string.destination_question))
+        try { dictate.launch(intent) } catch (_: ActivityNotFoundException) {
+            info = getString(R.string.speech_unavailable)
+            render()
+            target.requestFocus()
+        }
+    }
+    private fun modeLabel() = if (transit) R.string.transit else R.string.walking
+    private fun section() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; add(this) }
+    private fun heading(title: Int) = label(getString(title), 32).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        ViewCompat.setAccessibilityHeading(this, true)
+    }
+    private fun surface(fill: Int, border: Int = Color.rgb(118, 137, 159)) = GradientDrawable().apply {
+        setColor(fill)
+        setStroke(dp(1), border)
+        cornerRadius = dp(14).toFloat()
+    }
+    private fun add(v: View) = column.addView(v, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
     private fun label(s: String, size: Int) = TextView(this).apply {
         text = s; textSize = size.toFloat(); setTextColor(Color.WHITE); add(this)
     }
@@ -168,35 +192,46 @@ class JourneyActivity : ComponentActivity() {
         return EditText(this).apply {
             id = View.generateViewId(); title.labelFor = id; hint = placeholder; textSize = 19f
             setSingleLine(); imeOptions = EditorInfo.IME_ACTION_DONE
-            filters = arrayOf(InputFilter.LengthFilter(180)); minHeight = dp(54)
+            filters = arrayOf(InputFilter.LengthFilter(180)); minHeight = dp(56)
+            background = surface(prefsColor)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); add(this)
         }
     }
-    private fun button(s: String, prominent: Boolean = false, action: () -> Unit) = Button(this).apply {
-        text = s; textSize = 18f; isAllCaps = false; minHeight = dp(56)
+    private fun button(title: Int, prominent: Boolean = false, action: () -> Unit) = Button(this).apply {
+        setText(title)
+        textSize = if (prominent) 22f else 18f
+        isAllCaps = false
+        isSingleLine = false
+        minHeight = dp(if (prominent) 72 else 56)
+        if (prominent) typeface = Typeface.DEFAULT_BOLD
         setTextColor(if (prominent) bg else Color.WHITE)
         backgroundTintList = null
-        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x44777777),
-            GradientDrawable().apply { setColor(if (prominent) accent else prefsColor); cornerRadius = dp(12).toFloat() }, null)
-        setOnClickListener { action() }; add(this)
+        val shape = if (prominent) surface(accent, accent) else surface(prefsColor)
+        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x44777777), shape, null)
+        setPadding(dp(14), dp(12), dp(14), dp(12))
+        setOnClickListener { action() }
+        add(this)
     }
     private fun has(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun picker(title: TextView, items: List<String>, index: Int): Spinner = Spinner(this).apply {
-        id = View.generateViewId(); title.labelFor = id; contentDescription = title.text
-        adapter = ArrayAdapter(this@JourneyActivity, android.R.layout.simple_spinner_dropdown_item, items)
-        minimumHeight = dp(52); setSelection(index); add(this)
-    }
     private fun optionsDialog() {
         val saved = runCatching { CloudKey(this).read().isNotBlank() }.getOrDefault(false)
         val pictures = prefs.getBoolean(MARK_PICTURES, false)
-        val options = arrayOf("Başlangıç konumu", "Analiz aralığı · ${intervalLabel(intervalSeconds)}", "Son yolculuk",
+        val options = arrayOf(getString(R.string.model) + " · " + modelLabels[modelChoices.indexOf(selectedModel)],
+            getString(R.string.reports), "Başlangıç konumu", "Analiz aralığı · ${intervalLabel(intervalSeconds)}", "Son yolculuk",
             if (saved) "Manuel betimleme · Anahtar kayıtlı" else "Manuel betimleme ve API anahtarı",
             "Haritalar adımları · ${MapContext.status(this)}", "Videoyla dene",
             "İşaretlere görüntü ekle · " + (if (pictures) "Açık" else "Kapalı"), "Deneme rehberi")
         AlertDialog.Builder(this).setItems(options) { _, index ->
             when (index) {
-                0 -> {
+                0 -> AlertDialog.Builder(this).setTitle(R.string.model)
+                    .setSingleChoiceItems(modelLabels.toTypedArray(), modelChoices.indexOf(selectedModel)) { dialog, pos ->
+                        prefs.edit().putString("model", modelChoices[pos].id).apply()
+                        dialog.dismiss()
+                    }.show()
+                1 -> history.show()
+                2 -> {
                     val input = EditText(this).apply {
                         setSingleLine(); filters = arrayOf(InputFilter.LengthFilter(180))
                         hint = "Mevcut konumum"; setText(origin)
@@ -206,25 +241,25 @@ class JourneyActivity : ComponentActivity() {
                         .setNeutralButton("Mevcut konum") { _, _ -> origin = ""; render() }
                         .setNegativeButton("Vazgeç", null).show()
                 }
-                1 -> intervalDialog()
-                2 -> {
+                3 -> intervalDialog()
+                4 -> {
                     val summary = prefs.getString("summary", "Henüz yolculuk yok.")
                     val review = JourneyService.state.value.review
                     AlertDialog.Builder(this).setTitle(options[index]).setMessage("$summary\n$review".trim())
                         .setPositiveButton("Kapat", null).show()
                 }
-                3 -> startActivity(Intent(this, MainActivity::class.java))
-                4 -> MapContext.settings(this)
-                5 -> if (saved) replay.show(selectedModel, intervalSeconds * 1000L)
+                5 -> startActivity(Intent(this, MainActivity::class.java))
+                6 -> MapContext.settings(this)
+                7 -> if (saved) replay.show(selectedModel, intervalSeconds * 1000L)
                     else askKey { replay.show(selectedModel, intervalSeconds * 1000L) }
-                6 -> AlertDialog.Builder(this).setTitle("İşaretlere görüntü ekle")
+                8 -> AlertDialog.Builder(this).setTitle("İşaretlere görüntü ekle")
                     .setMessage("Açarsanız yürüyüşte İşaretle’ye bastığınızda son iki kare ve varsa son model girdisi telefona kaydedilir. Bir denemede en fazla 12 görüntülü işaret tutulur. Görüntüler yalnızca görüntülü ZIP dosyasına eklenir. Kadrajda kişiler ve özel bilgiler görünebilir.")
                     .setPositiveButton(if (pictures) "Kapat" else "Aç") { _, _ ->
                         prefs.edit().putBoolean(MARK_PICTURES, !pictures).apply()
                     }.setNegativeButton("Vazgeç", null).show()
-                7 -> AlertDialog.Builder(this).setTitle("İlk deneme")
+                9 -> AlertDialog.Builder(this).setTitle("İlk deneme")
                     .setMessage("""
-                        1. Ana ekranda modeli seçin. Ayarlar ve geçmiş içinden Videoyla dene ve Örneği oynat seçeneklerini açın. 24 saniyelik videoyu ekranda tutun.
+                        1. Ayarlar ve geçmiş içinden modeli seçin. Ayarlar ve geçmiş içinden Videoyla dene ve Örneği oynat seçeneklerini açın. 24 saniyelik videoyu ekranda tutun.
 
                         2. Minder 4. saniyede, terlikler 11. saniyede belirir. Deneme kayıtları’nda bu sözcükleri içeren seslerin ne zaman başladığı ve tamamlanıp tamamlanmadığı görünür.
 
@@ -304,7 +339,7 @@ class JourneyActivity : ComponentActivity() {
         if (JourneyService.state.value.active || starting) return
         lastTarget = target.text.toString().trim()
         lastOrigin = origin
-        prefs.edit().putBoolean("transit", transit.isChecked).apply()
+        prefs.edit().putBoolean("transit", transit).apply()
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(target.windowToken, 0)
         info = ""
         JourneyService.state.value = JourneyState()
@@ -313,7 +348,7 @@ class JourneyActivity : ComponentActivity() {
         render()
         try { startForegroundService(Intent(this, JourneyService::class.java).setAction(JourneyService.START)
             .putExtra("model",selectedModel.id)
-            .putExtra("transit", transit.isChecked)
+            .putExtra("transit", transit)
             .putExtra("intervalSeconds", intervalSeconds)) }
         catch (_: RuntimeException) {
             starting = false; pendingMap = false; info = "Kamera hizmeti başlatılamadı."; render()
@@ -324,9 +359,9 @@ class JourneyActivity : ComponentActivity() {
         val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
             .appendQueryParameter("api", "1")
             .appendQueryParameter("destination", target.text.toString().trim())
-            .appendQueryParameter("travelmode", if (transit.isChecked) "transit" else "walking")
+            .appendQueryParameter("travelmode", if (transit) "transit" else "walking")
         if (origin.isNotEmpty()) builder.appendQueryParameter("origin", origin)
-        else if (walk.isChecked) builder.appendQueryParameter("dir_action", "navigate")
+        else if (!transit) builder.appendQueryParameter("dir_action", "navigate")
         val intent = Intent(Intent.ACTION_VIEW, builder.build())
         try { startActivity(Intent(intent).setPackage("com.google.android.apps.maps")) }
         catch (_: ActivityNotFoundException) {
@@ -339,32 +374,36 @@ class JourneyActivity : ComponentActivity() {
     private fun render() {
         val state = JourneyService.state.value
         val busy = starting || state.active
-        target.isEnabled = !busy
-        speak.isVisible = !busy
-        from.text = "Başlangıç · $origin"
-        from.isVisible = origin.isNotEmpty()
-        walk.isEnabled = !busy
-        transit.isEnabled = !busy
-        models.isEnabled = !busy
-        start.isVisible = !busy
-        disclosure.isVisible = !busy
+        home.isVisible = !busy
+        journey.isVisible = busy
+        if (!busy) {
+            from.isVisible = origin.isNotEmpty()
+            from.text = getString(R.string.origin, origin)
+            feedback.text = info.ifEmpty { state.message }
+            feedback.isVisible = feedback.text.isNotBlank()
+            return
+        }
+        val destination = getString(R.string.trip_summary, lastTarget, getString(modeLabel()))
+        if (summary.text != destination) summary.text = destination
         maps.isVisible = state.ready
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
             !state.audio.contains("hazırlanıyor")
         marker.isVisible = state.ready && !state.paused
-        reports.isVisible = !busy
         stop.isVisible = state.active
         pause.isVisible = state.ready
-        cloudOptions.isVisible = !busy
-        pause.text = if (state.paused) "Çevre uyarılarını sürdür" else "Çevre uyarılarını duraklat"
+        val action = getString(if (state.paused) R.string.resume_description else R.string.pause_description)
+        if (pause.text != action) pause.text = action
         val lines = buildList {
             if (info.isNotEmpty()) add(info)
-            if (starting) add("Kamera hazırlanıyor.")
-            else if (state.message.isNotEmpty()) add(state.message)
-            if (state.active && state.audio.isNotEmpty()) add(state.audio)
-            if (state.active && state.cloud.isNotEmpty()) add(state.cloud)
+            when {
+                starting -> add(getString(R.string.preparing))
+                state.paused && state.ready -> add(getString(R.string.paused_description))
+                state.message.isNotEmpty() -> add(state.message)
+            }
+            if (state.audio.isNotEmpty()) add(state.audio)
+            if (!state.paused && state.cloud.isNotEmpty()) add(state.cloud)
         }.joinToString("\n")
-        status.isVisible = lines.isNotBlank()
+        status.setTextColor(if (state.paused || !state.ready) Color.rgb(255, 213, 125) else Color.WHITE)
         if (status.text.toString() != lines) status.text = lines
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -372,7 +411,7 @@ class JourneyActivity : ComponentActivity() {
         outState.putBoolean("pending", pendingMap)
         outState.putString("target", target.text.toString())
         outState.putString("origin", origin)
-        outState.putBoolean("transit", transit.isChecked)
+        outState.putBoolean("transit", transit)
     }
     private companion object {
         var lastTarget = ""

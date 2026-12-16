@@ -1,0 +1,27 @@
+<resources>
+    <string name="brand">Çevre Asistanı</string>
+    <string name="destination_question">Nereye gitmek istiyorsun?</string>
+    <string name="speak_target">Hedefi söyle</string>
+    <string name="write_target">Hedefi yaz</string>
+    <string name="target_hint">Hastane, durak veya adres</string>
+    <string name="speech_unavailable">Sesli giriş kullanılamıyor. Hedefi yazabilirsin.</string>
+    <string name="origin">Başlangıç · %1$s</string>
+    <string name="travel_mode">Ulaşım şekli</string>
+    <string name="walking">Yürüyerek</string>
+    <string name="transit">Toplu taşıma</string>
+    <string name="disclosure">Yol tarifini Google Haritalar verir. Kamera görüntüleri Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.</string>
+    <string name="start_trip">Yolculuğu başlat</string>
+    <string name="active_trip">Aktif yolculuk</string>
+    <string name="trip_summary">%1$s · %2$s</string>
+    <string name="preparing">Kamera hazırlanıyor.</string>
+    <string name="pause_description">Betimlemeyi duraklat</string>
+    <string name="resume_description">Betimlemeyi sürdür</string>
+    <string name="paused_description">Betimleme duraklatıldı</string>
+    <string name="maps">Google Haritalar’a dön</string>
+    <string name="audio_settings">Türkçe ses ayarlarını aç</string>
+    <string name="mark">Bu anı işaretle</string>
+    <string name="finish_trip">Yolculuğu bitir</string>
+    <string name="options">Ayarlar ve geçmiş</string>
+    <string name="reports">Deneme kayıtları</string>
+    <string name="model">Çevreyi yorumlayan model</string>
+</resources>
