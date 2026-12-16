@@ -19,6 +19,54 @@ internal fun WalkSpeech.invalidAt(
 internal fun shouldYieldToMedia(urgent: Boolean, waitedMs: Long) =
     waitedMs < if (urgent) 900L else 2200L
 
+/** Keep the request during transient loss so another prompt cannot reclaim focus mid-instruction. */
+internal class JourneyFocus(
+    private val manager: AudioManager,
+    private val interrupted: () -> Unit,
+    private val returned: () -> Unit
+) {
+    private var request: AudioFocusRequest? = null
+    var waiting = false
+        private set
+
+    fun acquire(): Boolean {
+        if (request != null) return !waiting
+        lateinit var next: AudioFocusRequest
+        next = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setAudioAttributes(AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setWillPauseWhenDucked(true)
+            .setOnAudioFocusChangeListener({ change ->
+                if (request === next) when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                        waiting = true
+                        interrupted()
+                    }
+                    AudioManager.AUDIOFOCUS_LOSS -> {
+                        release()
+                        interrupted()
+                    }
+                    AudioManager.AUDIOFOCUS_GAIN -> {
+                        waiting = false
+                        returned()
+                    }
+                }
+            }, Handler(Looper.getMainLooper())).build()
+        if (manager.requestAudioFocus(next) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        request = next
+        return true
+    }
+
+    fun release() {
+        val old = request ?: return
+        request = null
+        waiting = false
+        manager.abandonAudioFocusRequest(old)
+    }
+}
+
 /** All speech state and proposal ownership changes run on the main thread. */
 internal class JourneyAudio(
     context: Context,
@@ -28,13 +76,7 @@ internal class JourneyAudio(
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val manager = context.getSystemService(AudioManager::class.java)
-    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-        .setAudioAttributes(AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-        .setOnAudioFocusChangeListener({ change ->
-            if (change < 0 && running != null) stopRunning("AUDIO_FOCUS_LOST")
-        }, main).build()
+    private val focus = JourneyFocus(manager, ::interruptSpeech, ::resumeQueue)
     private val voice = Voice(context, ::finished, ::started).apply { navigationAudio = true }
     private data class Utterance(
         val id: Int, val text: String, val enqueued: Long, val walk: WalkSpeech? = null,
@@ -53,6 +95,15 @@ internal class JourneyAudio(
         private set
     var completedCount = 0
         private set
+
+    private fun interruptSpeech() {
+        if (running != null) stopRunning("AUDIO_FOCUS_LOST")
+    }
+
+    private fun resumeQueue() {
+        check()
+        if (running == null) focus.release()
+    }
 
     fun submit(item: WalkSpeech) {
         val now = clock()
@@ -104,8 +155,9 @@ internal class JourneyAudio(
         val reason = when {
             running != null -> "SPEECH_BUSY"
             !ready -> "TTS_NOT_READY"
+            focus.waiting -> "FOCUS_TRANSIENT_LOSS"
             field.walking && manager.isMusicActive && shouldYieldToMedia(entry.walk?.proposal?.urgent == true, waited) -> "MEDIA_BUSY"
-            manager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED -> "FOCUS_DENIED"
+            !focus.acquire() -> "FOCUS_DENIED"
             else -> null
         }
         if (reason != null) {
@@ -143,7 +195,7 @@ internal class JourneyAudio(
     private fun finished(notice: Notice, end: AudioEnd, at: Long) {
         val entry = running?.takeIf { it.id == notice.id } ?: return
         running = null
-        manager.abandonAudioFocusRequest(focus)
+        if (!focus.waiting) focus.release()
         val item = entry.walk
         val result = stopReason ?: if (!entry.started && end == AudioEnd.DONE) "NO_START" else end.name
         if (item == null) {
@@ -177,6 +229,7 @@ internal class JourneyAudio(
         queued?.let { drop(it, reason) }
         queued = null
         stopRunning(reason)
+        focus.release()
     }
 
     fun close() {

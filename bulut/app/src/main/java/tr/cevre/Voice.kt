@@ -85,7 +85,7 @@ class Voice(context: Context, private val finished:(Notice,AudioEnd,Long)->Unit,
         current = null
         speaking = false
     }
-    private fun interrupt(reason:AudioEnd) { serial++; finish(reason); engine?.stop() }
+    private fun interrupt(reason:AudioEnd) { serial++; engine?.stop(); finish(reason) }
     fun stop() = interrupt(AudioEnd.STOP)
     fun close() { stop(); engine?.shutdown(); engine = null; handler.removeCallbacksAndMessages(null) }
 }

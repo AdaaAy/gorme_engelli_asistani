@@ -16,6 +16,12 @@
 3. Bildirimde **İşaretle** ile önemli anları kaydedin. Özellikle kaçırılan nesne, yanlış yön, gecikme, ses kesilmesi ve gereksiz tekrarları işaretleyin. Güvenli bir yerde durup kamerayı birkaç saniye kapatın ve tekrar açın. Eski yorumun dönmemesini kontrol edin.
 4. **Duraklat** ile kamera analizine ara verin, ardından sürdürün. Yolculuk sonunda **Bitir** seçin. Haritalar ayrı çalıştığından kendi navigasyonunu da kapatın.
 
+### Haritalar ve ses odağı
+
+- Sabit konumda, TalkBack açıkken ve %200 yazıyla yürüyüş rotası açın. Bildirimden dönüp **Harita** düğmesini seçin. Hedefin tekrar gönderilmediğini ve navigasyonun korunduğunu kontrol edin. Toplu taşıma rotasıyla tekrarlayın.
+- Haritalar sesli yönlendirirken ve çevre betimlemesi sürerken iki sırayı da deneyin. Çakışma, kaçan uyarı ve bekleme sürelerini not edin. Odak kaybında `AUDIO_FOCUS_LOST`, beklemede `FOCUS_TRANSIENT_LOSS` kayıtlarını inceleyin. Eski uyarının yeniden başlamadığını kontrol edin.
+- Haritalar konuşurken duraklatın ve bitirin. Ses odağı geri geldiğinde eski betimlemenin başlamadığını doğrulayın. Serbest yürüyüşte Haritalar açılmamalı.
+
 ### İsteğe bağlı iki ayar
 
 - **Haritalar adımları** açılırsa Android bildirim erişimi gerekir. Desteklenen bir yönlendirme bildiriminden genel adım çıkarılabilirse modele iletilir. Bu özelliği önce kapalı, sonra açık deneyerek kayıt içindeki rota olaylarını karşılaştırabilirsiniz.

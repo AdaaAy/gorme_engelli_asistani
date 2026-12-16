@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.speech.RecognizerIntent
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
@@ -23,6 +25,86 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JourneyScreenTest {
+    @Test fun directionsRespectPreviewModeAndOneTimeHandoff() {
+        val ready = JourneyState(active = true, ready = true, audioReady = true)
+        assertTrue(ready.shouldOpenMaps(true))
+        assertFalse(ready.shouldOpenMaps(false))
+        for (state in listOf(ready.copy(freeWalk = true), ready.copy(paused = true),
+            ready.copy(audioReady = false), ready.copy(ready = false), ready.copy(mapsOpened = true))) {
+            assertFalse(state.shouldOpenMaps(true))
+        }
+        val name = "İzmir & Çevresi #1"
+        val walk = directionsUri(name, "", false, true)
+        assertEquals(name, walk.getQueryParameter("destination"))
+        assertEquals("navigate", walk.getQueryParameter("dir_action"))
+        assertEquals("walking", walk.getQueryParameter("travelmode"))
+        assertNull(directionsUri(name, "", false, false).getQueryParameter("dir_action"))
+        val transit = directionsUri(name, "", true, true)
+        assertEquals("transit", transit.getQueryParameter("travelmode"))
+        assertNull(transit.getQueryParameter("dir_action"))
+        val from = directionsUri(name, "Üçyol", false, true)
+        assertNull(from.getQueryParameter("dir_action"))
+        assertEquals("Üçyol", from.getQueryParameter("origin"))
+    }
+
+    @Test fun mapButtonReturnsWithoutResendingDirections() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val manager = instrumentation.targetContext.packageManager
+        org.junit.Assume.assumeNotNull(manager.getLaunchIntentForPackage(MAPS_PACKAGE))
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            val route = instrumentation.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply {
+                addDataScheme("https")
+            }, null, true)
+            val resume = instrumentation.addMonitor(IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }, null, true)
+            try {
+                scenario.onActivity {
+                    it.findViewById<ViewGroup>(android.R.id.content).descendants
+                        .filterIsInstance<EditText>().single().setText("Konak")
+                    JourneyService.state.value = JourneyState(active = true, ready = true)
+                }
+                instrumentation.waitForIdleSync()
+                scenario.onActivity { it.click(R.string.walk_map) }
+                assertEquals(1, route.hits)
+                assertTrue(JourneyService.state.value.mapsOpened)
+                scenario.onActivity { it.click(R.string.walk_map) }
+                assertEquals(1, resume.hits)
+                assertEquals(1, route.hits)
+            } finally {
+                instrumentation.removeMonitor(route)
+                instrumentation.removeMonitor(resume)
+                JourneyService.state.value = JourneyState()
+            }
+        }
+    }
+
+    @Test fun transientFocusLossWaitsUntilOtherSpeechReleasesFocus() {
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            val manager = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(AudioManager::class.java)
+            val lost = CountDownLatch(1)
+            val gained = CountDownLatch(1)
+            val focus = JourneyFocus(manager, { lost.countDown() }, { gained.countDown() })
+            val navigation = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setOnAudioFocusChangeListener { }.build()
+            try {
+                scenario.onActivity { assertTrue(focus.acquire()) }
+                assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED, manager.requestAudioFocus(navigation))
+                assertTrue("Geçici odak kaybı", lost.await(4, TimeUnit.SECONDS))
+                scenario.onActivity {
+                    assertTrue(focus.waiting)
+                    assertFalse(focus.acquire())
+                }
+                manager.abandonAudioFocusRequest(navigation)
+                assertTrue("Odak geri geldi", gained.await(4, TimeUnit.SECONDS))
+                scenario.onActivity { assertTrue(focus.acquire()) }
+            } finally {
+                manager.abandonAudioFocusRequest(navigation)
+                scenario.onActivity { focus.release() }
+            }
+        }
+    }
+
     @Test fun walkingControlsAndAlertsAreExposedToScreenReaders() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
@@ -40,7 +122,7 @@ class JourneyScreenTest {
                             spatial = SpatialRole(Priority.P1, "orta", "Önünde bir direk var.", 1, impact = it))
                         WalkVisual(WalkStamp.read(frame, 0), frame, Scene(true, "", listOf(obstacle)))
                     }
-                    JourneyService.state.value = JourneyState(active = true, ready = true, paused = paused,
+                    JourneyService.state.value = JourneyState(active = true, ready = true, paused = paused, mapsOpened = paused,
                         frame = if (paused) null else frame, visual = visual)
                 }
                 automation.waitForIdle(250, 5000)
@@ -49,7 +131,7 @@ class JourneyScreenTest {
                 assertEquals(if (impact == "full") android.view.View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
                     else android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, card.liveRegion)
                 val action = if (paused) R.string.resume_description else R.string.pause_description
-                for (id in listOf(action, R.string.maps, R.string.finish_trip)) {
+                for (id in listOf(action, if (paused) R.string.maps else R.string.open_maps, R.string.finish_trip)) {
                     val name = context.getString(id)
                     assertTrue(name, root.findAccessibilityNodeInfosByText(name).any {
                         it.isClickable && it.contentDescription == name

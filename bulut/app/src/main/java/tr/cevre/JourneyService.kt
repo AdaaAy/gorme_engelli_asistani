@@ -34,7 +34,7 @@ internal data class JourneyState(val active: Boolean = false, val ready: Boolean
     val cloud: String = "", val review: String = "", val audioReady: Boolean = false,
     val frame: WalkFrame? = null, val visual: WalkVisual? = null,
     val cameraLost: Boolean = false, val cameraWarning: String = "", val delayNotice: String = "",
-    val freeWalk: Boolean = false)
+    val freeWalk: Boolean = false, val mapsOpened: Boolean = false)
 
 internal fun JourneyState.changeAnalysis(action: String): JourneyState {
     if (!active || !ready) return this

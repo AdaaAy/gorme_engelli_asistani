@@ -10,7 +10,10 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-feature android:name="android.hardware.camera" android:required="true"/>
-    <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+    <queries>
+        <package android:name="com.google.android.apps.maps"/>
+        <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
+    </queries>
     <application android:label="Çevre Asistanı" android:icon="@drawable/cevre" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup_rules"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <service android:name=".MapContextListener" android:label="Çevre Asistanı · Haritalar adımları"

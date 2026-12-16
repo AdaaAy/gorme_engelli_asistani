@@ -38,6 +38,19 @@ internal fun journeyPermissions(freeWalk: Boolean, optionalAsked: Boolean, has: 
     }
 }
 
+internal fun JourneyState.shouldOpenMaps(pending: Boolean) =
+    pending && active && ready && audioReady && !paused && !freeWalk && !mapsOpened
+
+internal fun directionsUri(destination: String, origin: String, transit: Boolean, navigate: Boolean): Uri {
+    val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+        .appendQueryParameter("api", "1")
+        .appendQueryParameter("destination", destination.trim())
+        .appendQueryParameter("travelmode", if (transit) "transit" else "walking")
+    if (origin.isNotBlank()) builder.appendQueryParameter("origin", origin.trim())
+    else if (navigate && !transit) builder.appendQueryParameter("dir_action", "navigate")
+    return builder.build()
+}
+
 class JourneyActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("journey", MODE_PRIVATE) }
     private lateinit var column: LinearLayout
@@ -244,10 +257,7 @@ class JourneyActivity : ComponentActivity() {
             if (value.active || value.message.isNotEmpty()) starting = false
             if (!value.active && value.message.isNotEmpty() && !starting) pendingMap = false
             render()
-            if (value.ready && !value.paused && !value.freeWalk && pendingMap && value.audioReady) {
-                pendingMap = false
-                openMap()
-            }
+            if (value.shouldOpenMaps(pendingMap)) openMap()
         } } }
         render()
     }
@@ -309,7 +319,6 @@ class JourneyActivity : ComponentActivity() {
         }
         pause = button(R.string.walk_pause, true) { command(JourneyService.PAUSE) }
         maps = button(R.string.walk_map) { openMap() }.apply {
-            contentDescription = getString(R.string.maps)
             leading(Symbol.Map)
         }
         stop = button(R.string.walk_finish) { command(JourneyService.STOP) }.apply {
@@ -659,19 +668,30 @@ class JourneyActivity : ComponentActivity() {
     }
     private fun openMap(navigate: Boolean = true) {
         pendingMap = false
-        val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
-            .appendQueryParameter("api", "1")
-            .appendQueryParameter("destination", target.text.toString().trim())
-            .appendQueryParameter("travelmode", if (transit) "transit" else "walking")
-        if (origin.isNotEmpty()) builder.appendQueryParameter("origin", origin)
-        else if (navigate && !transit) builder.appendQueryParameter("dir_action", "navigate")
-        val intent = Intent(Intent.ACTION_VIEW, builder.build())
-        try { startActivity(Intent(intent).setPackage("com.google.android.apps.maps")) }
-        catch (_: ActivityNotFoundException) {
-            try { startActivity(intent) } catch (_: ActivityNotFoundException) {
-                info = "Harita açılamadı. Haritalar uygulamasını etkinleştirin."; render()
+        val state = JourneyService.state.value
+        if (navigate && (!state.ready || state.freeWalk)) return
+        val destination = target.text.toString().trim()
+        if (destination.isEmpty()) return
+        info = ""
+        val route = Intent(Intent.ACTION_VIEW, directionsUri(destination, origin, transit, navigate))
+        val resume = if (navigate && state.mapsOpened) packageManager.getLaunchIntentForPackage(MAPS_PACKAGE) else null
+        when {
+            resume != null && launchMap(resume) -> Unit
+            launchMap(Intent(route).setPackage(MAPS_PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) -> {
+                if (navigate) JourneyService.state.value = state.copy(mapsOpened = true)
             }
+            !launchMap(route) -> info = getString(R.string.maps_failed)
         }
+        render()
+    }
+
+    private fun launchMap(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
     private fun command(action: String) { startService(Intent(this, JourneyService::class.java).setAction(action)) }
     private fun render() {
@@ -715,6 +735,8 @@ class JourneyActivity : ComponentActivity() {
             summary.leading(if (byBus) Symbol.Bus else Symbol.Walk)
         }
         maps.isVisible = state.ready && !free
+        val mapLabel = getString(if (state.mapsOpened) R.string.maps else R.string.open_maps)
+        if (maps.contentDescription != mapLabel) maps.contentDescription = mapLabel
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
             !state.audio.contains("hazırlanıyor")
         marker.isVisible = state.ready && !state.paused

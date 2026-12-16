@@ -20,7 +20,10 @@ Kamera doğrultusu ile yürüyüş yönü ancak sensör verisi yeterliyse karş�
 
 ## Yürüyüş ekranı
 
-Haritalar açıldıktan sonra Çevre Asistanı bildirimine dokunarak aktif yolculuğa dönün.
+Rotalı yolculukta kamera ve Türkçe ses hazır olduğunda rota Google Haritalar’a bir kez iletilir.
+Çevre Asistanı bildirimine dokunarak aktif yolculuğa dönün. Bildirimler kapalıysa son uygulamaları kullanın.
+**Harita** düğmesi ilk aktarımın ardından rotayı yeniden göndermeden Google Haritalar’ı öne getirmeyi dener.
+Haritalar kapatılmışsa navigasyonun sürdüğünü ayrıca kontrol edin.
 Üstte hedef ve kameradan örneklenen görüntü, altta durum ve yolculuk düğmeleri vardır.
 Kamera açıldıktan sonra güncel bir yorum gelene kadar **Analiz sonucu bekleniyor** gösterilir.
 **Çevre analizi etkin** ifadesi yolun açık olduğunu garanti etmez.
@@ -28,6 +31,10 @@ Kamera açıldıktan sonra güncel bir yorum gelene kadar **Analiz sonucu beklen
 **Sürdür** yeni görüntüyle devam eder. Önceki uyarı geri yüklenmez.
 **Harita** rotalı yolculukta haritayı açar. **Bitir** kamera ve betimlemeyi kapatıp ana ekrana döner.
 Haritalar ayrıca kapatılır.
+
+Android geçici ses odağı kaybı bildirdiğinde betimleme kesilir. Odak geri geldiğinde yalnızca
+güncelliğini koruyan uyarılar değerlendirilir. Kesilen cümle baştan oynatılmaz.
+Telefon ve navigasyon ayarlarına göre konuşmalar yine çakışabilir.
 
 - Yeşil kart analiz sürecini gösterir. Yolun açık olduğunu garanti etmez.
 - Sarı kart olası doğrudan engeli bildirir. Görünen geçişin tamamını kapladığı

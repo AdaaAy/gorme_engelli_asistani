@@ -29,7 +29,7 @@
     <string name="travel_mode">Ulaşım şekli</string>
     <string name="walking">Yürüyerek</string>
     <string name="transit">Toplu taşıma</string>
-    <string name="disclosure">Yol tarifini Google Haritalar verir. Kamera görüntüleri Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.</string>
+    <string name="disclosure">Kamera ve Türkçe ses hazır olunca Google Haritalar açılır. Yolculuk ekranına dönmek için Çevre Asistanı bildirimine dokunabilirsin. Kamera görüntüleri Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.</string>
     <string name="start_trip">Yolculuğu başlat</string>
     <string name="active_trip">Aktif yolculuk</string>
     <string name="walk_active">Çevre analizi etkin</string>
@@ -54,6 +54,8 @@
     <string name="pause_description">Çevre analizini duraklat</string>
     <string name="resume_description">Çevre analizini sürdür</string>
     <string name="paused_description">Betimleme duraklatıldı</string>
+    <string name="open_maps">Rotayı Google Haritalar’da aç</string>
+    <string name="maps_failed">Harita açılamadı. Haritalar uygulamasını kontrol edip tekrar deneyin.</string>
     <string name="maps">Google Haritalar’a dön</string>
     <string name="audio_settings">Türkçe ses ayarlarını aç</string>
     <string name="mark">Bu anı işaretle</string>
