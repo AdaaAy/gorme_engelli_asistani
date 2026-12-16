@@ -5,10 +5,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.*
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
@@ -53,9 +51,6 @@ class JourneyActivity : ComponentActivity() {
     private var starting = false
     private var askedCamera = false
     private var info = ""
-    private val bg = Color.rgb(11, 21, 35)
-    private val accent = Color.rgb(163, 241, 218)
-    private val prefsColor = Color.rgb(24, 40, 59)
     private fun dp(n: Int) = (n * resources.displayMetrics.density + .5f).toInt()
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -84,7 +79,7 @@ class JourneyActivity : ComponentActivity() {
         java.io.File(cacheDir, "depth-5ad16964.onnx").delete()
         pendingMap = savedInstanceState?.getBoolean("pending") == true
         askedCamera = prefs.getBoolean("askedCamera", false)
-        val screen = ScrollView(this).apply { setBackgroundColor(bg); isFillViewport = true }
+        val screen = ScrollView(this).apply { setBackgroundColor(AppStyle.background); isFillViewport = true }
         ViewCompat.setOnApplyWindowInsetsListener(screen) { v, insets ->
             val edges = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(edges.left, edges.top, edges.right, edges.bottom)
@@ -97,7 +92,7 @@ class JourneyActivity : ComponentActivity() {
         }
         screen.addView(column)
         setContentView(screen)
-        label(getString(R.string.brand), 17).setTextColor(accent)
+        label(getString(R.string.brand), AppStyle.body).setTextColor(AppStyle.accent)
         val root = column
         home = section()
         column = home
@@ -111,12 +106,12 @@ class JourneyActivity : ComponentActivity() {
         }
         target.setText(savedInstanceState?.getString("target") ?: lastTarget)
         origin = savedInstanceState?.getString("origin") ?: if (JourneyService.state.value.active) lastOrigin else ""
-        from = label("", 18)
+        from = label("")
         transit = savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)
-        val modeTitle = label(getString(R.string.travel_mode), 18)
+        val modeTitle = label(getString(R.string.travel_mode))
         mode = button(modeLabel()) {
             AlertDialog.Builder(this).setTitle(R.string.travel_mode)
-                .setSingleChoiceItems(arrayOf(getString(R.string.walking), getString(R.string.transit)),
+                .setSingleChoiceItems(ArrayAdapter(this, R.layout.choice, listOf(getString(R.string.walking), getString(R.string.transit))),
                     if (transit) 1 else 0) { dialog, index ->
                     transit = index == 1
                     mode.setText(modeLabel())
@@ -125,8 +120,8 @@ class JourneyActivity : ComponentActivity() {
         }
         mode.id = View.generateViewId()
         modeTitle.labelFor = mode.id
-        label(getString(R.string.disclosure), 16).setTextColor(Color.rgb(189, 203, 220))
-        feedback = label("", 18).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        label(getString(R.string.disclosure), AppStyle.caption).setTextColor(AppStyle.muted)
+        feedback = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         button(R.string.options, action = ::optionsDialog)
 
         column = root
@@ -134,9 +129,9 @@ class JourneyActivity : ComponentActivity() {
         column = journey
         heading(R.string.active_trip)
         summary = label("", 20)
-        status = label("", 18).apply {
+        status = label("").apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            background = surface(Color.rgb(19, 34, 55))
+            background = surface(AppStyle.panel)
             setPadding(dp(18), dp(18), dp(18), dp(18))
         }
         pause = button(R.string.pause_description, true) { command(JourneyService.TOGGLE) }
@@ -147,8 +142,7 @@ class JourneyActivity : ComponentActivity() {
         }
         marker = button(R.string.mark) { command(JourneyService.MARK) }
         stop = button(R.string.finish_trip) { command(JourneyService.STOP) }.apply {
-            setTextColor(Color.rgb(255, 208, 204))
-            background = surface(bg, Color.rgb(187, 130, 126))
+            tint(AppStyle.background, Color.rgb(255, 208, 204), Color.rgb(187, 130, 126))
         }
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { JourneyService.state.collect { value ->
             if (value.active || value.message.isNotEmpty()) starting = false
@@ -174,42 +168,34 @@ class JourneyActivity : ComponentActivity() {
     }
     private fun modeLabel() = if (transit) R.string.transit else R.string.walking
     private fun section() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; add(this) }
-    private fun heading(title: Int) = label(getString(title), 32).apply {
+    private fun heading(title: Int) = label(getString(title), AppStyle.heading).apply {
         typeface = Typeface.DEFAULT_BOLD
         ViewCompat.setAccessibilityHeading(this, true)
     }
-    private fun surface(fill: Int, border: Int = Color.rgb(118, 137, 159)) = GradientDrawable().apply {
-        setColor(fill)
-        setStroke(dp(1), border)
-        cornerRadius = dp(14).toFloat()
-    }
     private fun add(v: View) = column.addView(v, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
-    private fun label(s: String, size: Int) = TextView(this).apply {
-        text = s; textSize = size.toFloat(); setTextColor(Color.WHITE); add(this)
+    private fun label(s: String, size: Int = AppStyle.body) = TextView(this).apply {
+        text = s; wrapText(size); setTextColor(Color.WHITE); add(this)
+    }
+    private fun EditText.addressStyle() {
+        isSingleLine = false
+        wrapText()
+        minHeight = dp(56)
+        imeOptions = EditorInfo.IME_ACTION_DONE
     }
     private fun field(name: String, placeholder: String): EditText {
         val title = label(name, 20)
         return EditText(this).apply {
-            id = View.generateViewId(); title.labelFor = id; hint = placeholder; textSize = 19f
-            setSingleLine(); imeOptions = EditorInfo.IME_ACTION_DONE
-            filters = arrayOf(InputFilter.LengthFilter(180)); minHeight = dp(56)
-            background = surface(prefsColor)
+            id = View.generateViewId(); title.labelFor = id; hint = placeholder
+            addressStyle()
+            filters = arrayOf(InputFilter.LengthFilter(180))
+            background = surface(AppStyle.tile)
             setPadding(dp(16), dp(12), dp(16), dp(12))
             setTextColor(Color.WHITE); setHintTextColor(Color.LTGRAY); add(this)
         }
     }
     private fun button(title: Int, prominent: Boolean = false, action: () -> Unit) = Button(this).apply {
         setText(title)
-        textSize = if (prominent) 22f else 18f
-        isAllCaps = false
-        isSingleLine = false
-        minHeight = dp(if (prominent) 72 else 56)
-        if (prominent) typeface = Typeface.DEFAULT_BOLD
-        setTextColor(if (prominent) bg else Color.WHITE)
-        backgroundTintList = null
-        val shape = if (prominent) surface(accent, accent) else surface(prefsColor)
-        background = android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x44777777), shape, null)
-        setPadding(dp(14), dp(12), dp(14), dp(12))
+        actionStyle(prominent)
         setOnClickListener { action() }
         add(this)
     }
@@ -223,17 +209,17 @@ class JourneyActivity : ComponentActivity() {
             if (saved) "Manuel betimleme · Anahtar kayıtlı" else "Manuel betimleme ve API anahtarı",
             "Haritalar adımları · ${MapContext.status(this)}", "Videoyla dene",
             "İşaretlere görüntü ekle · " + (if (pictures) "Açık" else "Kapalı"), "Deneme rehberi")
-        AlertDialog.Builder(this).setItems(options) { _, index ->
+        AlertDialog.Builder(this).setAdapter(ArrayAdapter(this, R.layout.menu_item, options)) { _, index ->
             when (index) {
                 0 -> AlertDialog.Builder(this).setTitle(R.string.model)
-                    .setSingleChoiceItems(modelLabels.toTypedArray(), modelChoices.indexOf(selectedModel)) { dialog, pos ->
+                    .setSingleChoiceItems(ArrayAdapter(this, R.layout.choice, modelLabels), modelChoices.indexOf(selectedModel)) { dialog, pos ->
                         prefs.edit().putString("model", modelChoices[pos].id).apply()
                         dialog.dismiss()
                     }.show()
                 1 -> history.show()
                 2 -> {
                     val input = EditText(this).apply {
-                        setSingleLine(); filters = arrayOf(InputFilter.LengthFilter(180))
+                        addressStyle(); filters = arrayOf(InputFilter.LengthFilter(180))
                         hint = "Mevcut konumum"; setText(origin)
                     }
                     AlertDialog.Builder(this).setTitle(options[index]).setView(input)
@@ -280,7 +266,7 @@ class JourneyActivity : ComponentActivity() {
     private fun intervalDialog() {
         val choices = listOf(0, 2, 4, 5, 6, 12, 30)
         AlertDialog.Builder(this).setTitle("Hedef gönderim aralığı")
-            .setSingleChoiceItems(choices.map(::intervalLabel).toTypedArray(), choices.indexOf(intervalSeconds)) { dialog, index ->
+            .setSingleChoiceItems(ArrayAdapter(this, R.layout.choice, choices.map(::intervalLabel)), choices.indexOf(intervalSeconds)) { dialog, index ->
                 prefs.edit().putInt("journeyCadenceSeconds", choices[index]).apply()
                 dialog.dismiss()
             }.setNegativeButton("Vazgeç", null).show()
@@ -288,6 +274,7 @@ class JourneyActivity : ComponentActivity() {
 
     private fun askKey(afterSave: () -> Unit = ::prepare) {
         val input = EditText(this).apply {
+            minHeight = dp(56)
             hint = "Google AI Studio anahtarı"
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSaveEnabled = false; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
@@ -403,7 +390,7 @@ class JourneyActivity : ComponentActivity() {
             if (state.audio.isNotEmpty()) add(state.audio)
             if (!state.paused && state.cloud.isNotEmpty()) add(state.cloud)
         }.joinToString("\n")
-        status.setTextColor(if (state.paused || !state.ready) Color.rgb(255, 213, 125) else Color.WHITE)
+        status.setTextColor(if (state.paused || !state.ready) AppStyle.warning else Color.WHITE)
         if (status.text.toString() != lines) status.text = lines
     }
     override fun onSaveInstanceState(outState: Bundle) {

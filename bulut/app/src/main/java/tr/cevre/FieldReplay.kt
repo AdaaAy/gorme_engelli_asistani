@@ -97,12 +97,11 @@ private class Preview(
         surfaceTextureListener = this@Preview
     }
     private val viewport = FrameLayout(host).apply { addView(texture) }
-    private val status = TextView(host).apply { textSize = 17f; text = "Video hazırlanıyor." }
-    private val spoken = TextView(host).apply { textSize = 18f }
+    private val status = TextView(host).apply { wrapText(); text = "Video hazırlanıyor." }
+    private val spoken = TextView(host).apply { wrapText() }
     private val mark = Button(host).apply {
         text = "Bu anı işaretle"
-        isAllCaps = false
-        minHeight = dp(52)
+        actionStyle()
         isEnabled = false
     }
     private val panel = LinearLayout(host).apply {

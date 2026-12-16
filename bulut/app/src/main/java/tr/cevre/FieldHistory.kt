@@ -155,7 +155,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
                 override fun getItemId(position: Int) = position.toLong()
                 override fun getView(position: Int, recycled: View?, parent: ViewGroup): View {
                     val row = recycled as? TextView ?: TextView(host).apply {
-                        textSize = 17f
+                        wrapText()
                         minHeight = dp(56)
                         setPadding(dp(20), dp(12), dp(20), dp(12))
                     }
@@ -241,15 +241,13 @@ internal class FieldHistory(private val host: ComponentActivity) {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(20), dp(12), dp(20), dp(12))
             }
-            panel.addView(TextView(host).apply { text = summary; textSize = 17f })
+            panel.addView(TextView(host).apply { text = summary; wrapText() })
             val dialog = AlertDialog.Builder(host).setTitle("Deneme özeti")
                 .setView(ScrollView(host).apply { addView(panel) }).setNegativeButton("Kapat", null).create()
             fun button(label: String, run: () -> Unit) {
                 panel.addView(Button(host).apply {
                     text = label
-                    textSize = 17f
-                    isAllCaps = false
-                    minHeight = dp(52)
+                    actionStyle()
                     setOnClickListener { run() }
                 })
             }
@@ -377,7 +375,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(12))
         }
-        if (entry != null) panel.addView(TextView(host).apply { text = detail; textSize = 17f })
+        if (entry != null) panel.addView(TextView(host).apply { text = detail; wrapText() })
         if (entry?.str("picture") == "true") {
             val image = ImageView(host).apply {
                 adjustViewBounds = true
@@ -392,7 +390,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
         val tags = Spinner(host).apply {
             contentDescription = "Değerlendirme türü"
             minimumHeight = dp(52)
-            adapter = ArrayAdapter(host, android.R.layout.simple_spinner_dropdown_item, options)
+            adapter = ArrayAdapter(host, R.layout.menu_item, options)
             setSelection(options.lastIndex)
         }
         val note = EditText(host).apply {

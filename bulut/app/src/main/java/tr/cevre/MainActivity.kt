@@ -4,11 +4,8 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -51,9 +48,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var peek: Button
     private lateinit var debug: Button
     private val idleOnly = mutableListOf<Button>()
-    private val ink = Color.rgb(11,21,35)
-    private val tile = Color.rgb(35,56,79)
-    private val mint = Color.rgb(126,242,208)
     private fun dp(n:Int) = (n*resources.displayMetrics.density+0.5f).toInt()
     private fun online(): Boolean {
         val cm = getSystemService(ConnectivityManager::class.java)
@@ -172,39 +166,28 @@ class MainActivity : ComponentActivity() {
     private fun LinearLayout.add(v:View,h:Int = -2) {
         addView(v,LinearLayout.LayoutParams(-1,h).apply { topMargin = dp(8) })
     }
-    private fun LinearLayout.label(value:String,size:Int = 18,heading:Boolean = false) =
+    private fun LinearLayout.label(value:String,size:Int = AppStyle.body,heading:Boolean = false) =
         TextView(this@MainActivity).also {
             it.text = value
-            it.textSize = size.toFloat()
-            it.setTextColor(if (heading) mint else Color.WHITE)
+            it.wrapText(size)
+            it.setTextColor(if (heading) AppStyle.accent else Color.WHITE)
             if (heading) {
                 it.typeface = Typeface.DEFAULT_BOLD
                 ViewCompat.setAccessibilityHeading(it,true)
             }
             add(it)
         }
-    private fun Button.tint(bg:Int,fg:Int) {
-        setTextColor(fg)
-        backgroundTintList = null
-        background = RippleDrawable(ColorStateList.valueOf(0x44777777),GradientDrawable().apply {
-            setColor(bg); cornerRadius = dp(14).toFloat()
-        },null)
-    }
     private fun LinearLayout.action(name:String, idle:Boolean = false, click:()->Unit) =
         Button(this@MainActivity).also {
-            it.isAllCaps = false
             it.text = name
-            it.textSize = 20f
-            it.minHeight = dp(60)
-            it.tint(tile,Color.WHITE)
-            it.setPadding(dp(12),dp(10),dp(12),dp(10))
+            it.actionStyle()
             it.setOnClickListener { click() }
             if (idle) idleOnly.add(it)
             add(it)
         }
     private fun buildUi() {
         val root = column()
-        root.setBackgroundColor(ink)
+        root.setBackgroundColor(AppStyle.background)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v,i ->
             val edges = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             v.setPadding(edges.left+dp(16),edges.top,edges.right+dp(16),edges.bottom+dp(10))
@@ -215,8 +198,7 @@ class MainActivity : ComponentActivity() {
             if (session.state.value.active) session.stop("Analiz durduruldu.")
             else start(if (settings.interval < 0) Mode.SINGLE else Mode.AUTO)
         }
-        primary.minHeight = dp(72)
-        primary.typeface = Typeface.DEFAULT_BOLD
+        primary.actionStyle(prominent = true)
         val scroll = ScrollView(this)
         root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
         val c = column()
@@ -313,7 +295,7 @@ class MainActivity : ComponentActivity() {
         val title = if (s.active) "Durdur" else if (settings.interval < 0) "Manuel kareyi analiz et" else "Otomatik analizi başlat"
         if (primary.text.toString() != title) {
             primary.text = title
-            primary.tint(if (s.active) Color.rgb(255,187,135) else mint,ink)
+            primary.tint(if (s.active) Color.rgb(255,187,135) else AppStyle.accent, AppStyle.background)
         }
         idleOnly.forEach { it.isEnabled = !s.active; it.alpha = if (s.active) 0.55f else 1f }
         live.isVisible = s.preview
@@ -395,6 +377,7 @@ class MainActivity : ComponentActivity() {
     private fun ask(mode:Mode) {
         if (settings.key.isEmpty()) { setup(); return }
         val input = EditText(this).apply {
+            minHeight = dp(56)
             hint = if (mode == Mode.SEARCH) "Örneğin, kapı" else "Örneğin, tabelada ne yazıyor?"
             filters = arrayOf(InputFilter.LengthFilter(200))
             isSaveEnabled = false
@@ -549,7 +532,7 @@ class MainActivity : ComponentActivity() {
         val c = column().apply { setPadding(dp(18),0,dp(18),dp(12)); isFocusableInTouchMode = true }
         fun spinner(label:String,choices:List<String>,current:String) = Spinner(this).also {
             c.label(label,18,true)
-            it.adapter = ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,choices)
+            it.adapter = ArrayAdapter(this,R.layout.menu_item,choices)
             it.setSelection(choices.indexOf(current))
             it.minimumHeight = dp(52)
             it.contentDescription = label
@@ -610,6 +593,7 @@ class MainActivity : ComponentActivity() {
         c.label("Son 60 teknik olay telefonda tutulur. Tanı kayıtlarına içerik veya anahtar yazılmaz. Her analizde seçilen görüntü ve varsa soru Google’a gönderilir. Ücretsiz katmanda veriler ürün geliştirmede kullanılabilir ve insanlar tarafından incelenebilir. İnsan, plaka, özel belge veya kişisel bilgi içeren sahneleri göndermeyin.")
         c.label("Google AI Studio anahtarı",19,true)
         val input = EditText(this).apply {
+            minHeight = dp(56)
             hint = if (settings.key.isBlank()) "Anahtarı yapıştır" else "Boş bırakırsanız mevcut anahtar korunur"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
@@ -620,7 +604,7 @@ class MainActivity : ComponentActivity() {
         fun spinner(title:String,values:List<String>,position:Int):Spinner {
             c.label(title,19,true)
             return Spinner(this).also {
-                it.adapter = ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,values)
+                it.adapter = ArrayAdapter(this,R.layout.menu_item,values)
                 it.setSelection(position)
                 it.minimumHeight = dp(52)
                 it.contentDescription = title

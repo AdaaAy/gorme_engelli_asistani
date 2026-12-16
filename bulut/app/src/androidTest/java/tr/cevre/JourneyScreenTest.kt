@@ -1,8 +1,13 @@
 package tr.cevre
 
+import android.view.ViewGroup
+import android.widget.TextView
 import android.widget.Button
 import android.widget.EditText
 import androidx.core.view.descendants
+import androidx.core.view.doOnPreDraw
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -24,7 +29,7 @@ class JourneyScreenTest {
             try {
                 checkState(JourneyState()) {
                     assertTrue(visible(R.string.speak_target))
-                    val field = findViewById<android.view.ViewGroup>(android.R.id.content)
+                    val field = findViewById<ViewGroup>(android.R.id.content)
                         .descendants.filterIsInstance<EditText>().single()
                     field.setText("Ulukent")
                     assertTrue(visible(R.string.start_trip))
@@ -53,7 +58,54 @@ class JourneyScreenTest {
         }
     }
 
+    @Test fun textAndTouchTargetsFitAtCurrentDisplayScale() {
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            fun verify(change: JourneyActivity.() -> Unit) {
+                val drawn = CountDownLatch(1)
+                scenario.onActivity {
+                    it.change()
+                    it.window.decorView.doOnPreDraw { drawn.countDown() }
+                    it.window.decorView.invalidate()
+                }
+                assertTrue(drawn.await(5, TimeUnit.SECONDS))
+                scenario.onActivity { activity ->
+                    val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                    val minimum = (48 * activity.resources.displayMetrics.density + .5f).toInt()
+                    val views = root.descendants.filter { it.isShown }.toList()
+                    assertTrue(views.any { it is Button })
+                    for (view in views) {
+                        if (view.isClickable) {
+                            assertTrue("48 dp: $view", view.height >= minimum && view.width >= minimum)
+                        }
+                        if (view !is TextView || view.text.isEmpty()) continue
+                        val layout = requireNotNull(view.layout)
+                        val available = view.height - view.compoundPaddingTop - view.compoundPaddingBottom
+                        assertTrue("Dikey: ${view.text}", layout.height <= available)
+                        for (line in 0 until layout.lineCount) {
+                            assertEquals(view.text.toString(), 0, layout.getEllipsisCount(line))
+                            assertTrue("Yatay: ${view.text}", layout.getLineMax(line) <= layout.width + 1)
+                        }
+                    }
+                }
+            }
+            try {
+                verify { }
+                verify {
+                    findViewById<ViewGroup>(android.R.id.content).descendants
+                        .filterIsInstance<EditText>().single().setText("Ulukent İstasyonu ".repeat(10))
+                }
+                verify {
+                    JourneyService.state.value = JourneyState(active = true, ready = true,
+                        message = "Kamera açık.", audio = "Türkçe ses ayarlarını kontrol edin.")
+                }
+                verify { JourneyService.state.value = JourneyService.state.value.copy(paused = true) }
+            } finally {
+                JourneyService.state.value = JourneyState()
+            }
+        }
+    }
+
     private fun JourneyActivity.visible(title: Int) =
-        findViewById<android.view.ViewGroup>(android.R.id.content).descendants
+        findViewById<ViewGroup>(android.R.id.content).descendants
             .filterIsInstance<Button>().any { it.isShown && it.text.toString() == getString(title) }
 }

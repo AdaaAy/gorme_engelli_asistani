@@ -59,6 +59,10 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+Mobil planın 3. adımında renkler, yazı boyutları ve düğme stilleri `AppStyle.kt` içinde toplandı.
+Ana ekran ve örnek yolculuk durumlarında 48 dp alt sınırı ve metin taşması API 37 emülatöründe
+normal ölçekte ve 320 dp genişlikte %200 yazıyla kontrol edildi. POCO ve TalkBack denemesi bekliyor.
+
 Mobil planın 2. adımı için [ana ekran ve aktif yolculuk taslağı](bulut-03-ekran-taslagi.md)
 Android uygulamasına aktarıldı. Model ve Deneme kayıtları Ayarlar ve geçmiş altında.
 API 37 emülatöründe örnek hizmet durumlarıyla ekran geçişleri sınandı.
