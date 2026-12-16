@@ -93,6 +93,38 @@ class JourneyScreenTest {
         }
     }
 
+    @Test fun freeWalkOnlyNeedsCameraEvenBeforeFirstRoute() {
+        val camera = android.Manifest.permission.CAMERA
+        for (asked in listOf(false, true)) {
+            assertEquals(listOf(camera), journeyPermissions(true, asked) { false })
+            assertTrue(journeyPermissions(true, asked) { it == camera }.isEmpty())
+        }
+        val route = journeyPermissions(false, false) { it == camera }
+        assertTrue(android.Manifest.permission.ACCESS_FINE_LOCATION in route)
+        assertTrue(android.Manifest.permission.ACCESS_COARSE_LOCATION in route)
+    }
+
+    @Test fun freeWalkIsAccessibleWithoutDestination() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val context = instrumentation.targetContext
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { activity ->
+                val views = activity.findViewById<ViewGroup>(android.R.id.content).descendants
+                views.filterIsInstance<EditText>().single().setText("")
+                val button = views.filterIsInstance<Button>().single { it.text == context.getString(R.string.free_walk) }
+                button.requestRectangleOnScreen(android.graphics.Rect(0, 0, button.width, button.height), true)
+            }
+            automation.waitForIdle(200, 5000)
+            val name = context.getString(R.string.free_walk)
+            val node = requireNotNull(automation.rootInActiveWindow).findAccessibilityNodeInfosByText(name).single()
+            assertTrue(node.isVisibleToUser && node.isEnabled && node.isClickable)
+            assertEquals(context.getString(R.string.action_free_walk),
+                node.actionList.single { it.id == AccessibilityNodeInfo.ACTION_CLICK }.label.toString())
+        }
+    }
+
     @Test fun journeyControlsFollowServiceStateWithoutStartingCamera() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
@@ -119,7 +151,16 @@ class JourneyScreenTest {
                     assertTrue(visible(R.string.walk_pause))
                     assertTrue(visible(R.string.mark))
                 }
+                checkState(ready.copy(freeWalk = true, audioReady = true)) {
+                    assertFalse(visible(R.string.walk_map))
+                    assertTrue(visible(R.string.walk_pause))
+                    val labels = findViewById<ViewGroup>(android.R.id.content).descendants
+                        .filterIsInstance<TextView>().filter { it.isShown }.map { it.text.toString() }
+                    assertTrue(getString(R.string.free_walk) in labels)
+                    assertFalse("Ulukent" in labels)
+                }
                 checkState(ready.copy(paused = true)) {
+                    assertTrue(visible(R.string.walk_map))
                     assertTrue(visible(R.string.walk_resume))
                     assertTrue(visible(R.string.walk_finish))
                     assertFalse(visible(R.string.mark))

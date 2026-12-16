@@ -83,7 +83,7 @@ internal object MapContext {
 
     private fun canUse(context: Context): Boolean {
         val state = JourneyService.state.value
-        if (connected && state.active && !state.paused && prefs(context).getBoolean(ENABLED, false) && granted(context)) {
+        if (connected && state.active && !state.freeWalk && !state.paused && prefs(context).getBoolean(ENABLED, false) && granted(context)) {
             return true
         }
         reset()

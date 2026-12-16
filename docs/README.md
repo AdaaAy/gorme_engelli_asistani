@@ -59,9 +59,13 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+**Serbest yürüyüş** ana ekrandan hedef girmeden kamera ve sesli çevre uyarılarını başlatır.
+Bu mod konum izni istemez, GPS'i ve Haritalar adımlarını kullanmaz. Görüntü analizi
+için internet ve Google AI Studio anahtarı gerekir. Gerçek engellerle saha denemesi bekliyor.
+
 Aktif yolculuk ekranı artık [kamera karelerini ve uyarı kartlarını](../bulut/README.md#yürüyüş-ekranı)
 gösteriyor. API 37 emülatöründe örnek verilerle normal ölçekte ve 320 dp genişlikte
-%200 yazıyla altı Android testi geçti. TalkBack açıkken kart ve eylem etiketleri
+%200 yazıyla sekiz Android testi geçti. TalkBack açıkken kart ve eylem etiketleri
 erişilebilirlik ağacında denetlendi. 59 JVM testi geçti. POCO'da gerçek kamera,
 ses ve TalkBack hareketleri, modelin kutu doğruluğu, P95 ve false-safe rate ölçümü bekliyor.
 

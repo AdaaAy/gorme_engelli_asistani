@@ -2,6 +2,8 @@
     <string name="brand">Çevre Asistanı</string>
     <string name="destination_question">Nereye gitmek istiyorsun?</string>
     <string name="speak_target">Hedefi söyle</string>
+    <string name="free_walk">Serbest yürüyüş</string>
+    <string name="action_free_walk">Hedef ve konum kullanmadan engel uyarılarını başlat</string>
     <string name="action_speak_target">Sesli hedef girişini aç</string>
     <string name="action_preview">Hedefi ve ulaşım şeklini gözden geçir</string>
     <string name="preview">Rotayı önizle</string>

@@ -26,6 +26,18 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.*
 import kotlinx.coroutines.launch
 
+internal fun journeyPermissions(freeWalk: Boolean, optionalAsked: Boolean, has: (String) -> Boolean) = buildList {
+    if (!has(Manifest.permission.CAMERA)) add(Manifest.permission.CAMERA)
+    if (freeWalk || optionalAsked) return@buildList
+    if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+        add(Manifest.permission.ACCESS_FINE_LOCATION)
+        add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    }
+    if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+        add(Manifest.permission.POST_NOTIFICATIONS)
+    }
+}
+
 class JourneyActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("journey", MODE_PRIVATE) }
     private lateinit var column: LinearLayout
@@ -61,6 +73,7 @@ class JourneyActivity : ComponentActivity() {
     private val modelLabels = listOf("Gemini 3.5 Flash-Lite", "Gemini 3.8 Flash", "Robotics ER 2", "Robotics ER 2 Live")
     private val selectedModel get() = modelChoices.firstOrNull { it.id == prefs.getString("model", null) } ?: Model.LITE
     private var pendingMap = false
+    private var freeWalk = false
     private var starting = false
     private var askedCamera = false
     private var info = ""
@@ -91,6 +104,7 @@ class JourneyActivity : ComponentActivity() {
         // Version 0.7 unpacked the optional depth model into this disposable cache file.
         java.io.File(cacheDir, "depth-5ad16964.onnx").delete()
         pendingMap = savedInstanceState?.getBoolean("pending") == true
+        freeWalk = savedInstanceState?.getBoolean("freeWalk") == true
         askedCamera = prefs.getBoolean("askedCamera", false)
         onBackPressedDispatcher.addCallback(this, previewBack)
         screen = ScrollView(this).apply { setBackgroundColor(Color.WHITE) }
@@ -157,6 +171,14 @@ class JourneyActivity : ComponentActivity() {
                 updatePrimary(hasTarget)
             }
         }
+        button(R.string.free_walk, true) { prepare(free = true) }.apply {
+            id = View.generateViewId()
+            accessibilityTraversalAfter = target.id
+            tint(Leaf.mint, Leaf.ink, Leaf.green)
+            leading(Symbol.Walk, 32, Leaf.ink)
+            ViewCompat.replaceAccessibilityAction(this, AccessibilityActionCompat.ACTION_CLICK,
+                getString(R.string.action_free_walk)) { view, _ -> view.performClick() }
+        }
         origin = savedInstanceState?.getString("origin") ?: if (JourneyService.state.value.active) lastOrigin else ""
         from = label("")
         transit = savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)
@@ -182,7 +204,7 @@ class JourneyActivity : ComponentActivity() {
         button(R.string.preview_maps) { openMap(navigate = false) }.leading(Symbol.Map)
         label(getString(R.string.disclosure), AppStyle.caption).setTextColor(Leaf.green)
         previewInfo = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
-        button(R.string.start_trip, true, ::prepare).leading(Symbol.Next, 26, Color.WHITE)
+        button(R.string.start_trip, true) { prepare(free = false) }.leading(Symbol.Next, 26, Color.WHITE)
         column = root
         journey = section()
         column = journey
@@ -192,7 +214,7 @@ class JourneyActivity : ComponentActivity() {
             if (value.active || value.message.isNotEmpty()) starting = false
             if (!value.active && value.message.isNotEmpty() && !starting) pendingMap = false
             render()
-            if (value.ready && !value.paused && pendingMap && value.audioReady) {
+            if (value.ready && !value.paused && !value.freeWalk && pendingMap && value.audioReady) {
                 pendingMap = false
                 openMap()
             }
@@ -224,7 +246,7 @@ class JourneyActivity : ComponentActivity() {
         tool(Symbol.Settings, R.string.walk_settings) {
             val state = JourneyService.state.value
             AlertDialog.Builder(this).setTitle(R.string.walk_settings)
-                .setMessage(listOf(getString(modeLabel()), state.audio, state.cloud).filter { it.isNotBlank() }.joinToString("\n"))
+                .setMessage(listOf(getString(if (state.freeWalk) R.string.free_walk else modeLabel()), state.audio, state.cloud).filter { it.isNotBlank() }.joinToString("\n"))
                 .setPositiveButton(android.R.string.ok, null).show()
         }
         column.addView(header, LinearLayout.LayoutParams(-1, -2))
@@ -521,7 +543,7 @@ class JourneyActivity : ComponentActivity() {
             }.setNegativeButton("Vazgeç", null).show()
     }
 
-    private fun askKey(afterSave: () -> Unit = ::prepare) {
+    private fun askKey(afterSave: () -> Unit) {
         val input = EditText(this).apply {
             minHeight = dp(56)
             hint = "Google AI Studio anahtarı"
@@ -543,11 +565,11 @@ class JourneyActivity : ComponentActivity() {
         }
     }
 
-    private fun prepare() {
+    private fun prepare(free: Boolean) {
         if (starting || JourneyService.state.value.active) return
-        if (target.text.isBlank()) { target.error = "Bir hedef girin"; target.requestFocus(); return }
+        if (!free && target.text.isBlank()) { target.error = "Bir hedef girin"; target.requestFocus(); return }
         if (runCatching { CloudKey(this).read() }.getOrNull().isNullOrBlank()) {
-            askKey(); return
+            askKey { prepare(free) }; return
         }
         if (!has(Manifest.permission.CAMERA) && askedCamera && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
             info = "İzinler bölümünden kamerayı açıp yolculuğu başlatın."
@@ -555,36 +577,33 @@ class JourneyActivity : ComponentActivity() {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
             return
         }
-        val needed = mutableListOf<String>()
-        if (!has(Manifest.permission.CAMERA)) {
-            needed += Manifest.permission.CAMERA
+        freeWalk = free
+        val optionalAsked = prefs.getBoolean("optionalAsked", false)
+        val needed = journeyPermissions(free, optionalAsked, ::has)
+        if (Manifest.permission.CAMERA in needed) {
             askedCamera = true
             prefs.edit().putBoolean("askedCamera", true).apply()
         }
-        if (!prefs.getBoolean("optionalAsked", false)) {
-            if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                needed += Manifest.permission.ACCESS_FINE_LOCATION
-                needed += Manifest.permission.ACCESS_COARSE_LOCATION
-            }
-            if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) needed += Manifest.permission.POST_NOTIFICATIONS
-            prefs.edit().putBoolean("optionalAsked", true).apply()
-        }
+        if (!free && !optionalAsked) prefs.edit().putBoolean("optionalAsked", true).apply()
         if (needed.isEmpty()) requestedStart() else permissions.launch(needed.toTypedArray())
     }
     private fun requestedStart() {
         if (JourneyService.state.value.active || starting) return
-        lastTarget = target.text.toString().trim()
-        lastOrigin = origin
-        prefs.edit().putBoolean("transit", transit).apply()
+        if (!freeWalk) {
+            lastTarget = target.text.toString().trim()
+            lastOrigin = origin
+            prefs.edit().putBoolean("transit", transit).apply()
+        }
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(target.windowToken, 0)
         info = ""
         JourneyService.state.value = JourneyState()
         starting = true
-        pendingMap = true
+        pendingMap = !freeWalk
         render()
         try { startForegroundService(Intent(this, JourneyService::class.java).setAction(JourneyService.START)
             .putExtra("model",selectedModel.id)
-            .putExtra("transit", transit)
+            .putExtra(JourneyService.FREE_WALK, freeWalk)
+            .putExtra("transit", !freeWalk && transit)
             .putExtra("intervalSeconds", intervalSeconds)) }
         catch (_: RuntimeException) {
             starting = false; pendingMap = false; info = "Kamera hizmeti başlatılamadı."; render()
@@ -633,13 +652,16 @@ class JourneyActivity : ComponentActivity() {
             if (feedback.text.toString() != message) feedback.text = message
             return
         }
-        val destination = lastTarget.ifBlank { target.text.toString().ifBlank { getString(modeLabel()) } }
-        if (summary.text != destination || summary.tag != transit) {
-            summary.tag = transit
+        val free = if (state.active) state.freeWalk else freeWalk
+        val byBus = !free && transit
+        val destination = if (free) getString(R.string.free_walk)
+            else lastTarget.ifBlank { target.text.toString().ifBlank { getString(modeLabel()) } }
+        if (summary.text != destination || summary.tag != byBus) {
+            summary.tag = byBus
             summary.text = destination
-            summary.leading(if (transit) Symbol.Bus else Symbol.Walk)
+            summary.leading(if (byBus) Symbol.Bus else Symbol.Walk)
         }
-        maps.isVisible = state.ready
+        maps.isVisible = state.ready && !free
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
             !state.audio.contains("hazırlanıyor")
         marker.isVisible = state.ready && !state.paused
@@ -672,6 +694,7 @@ class JourneyActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean("preview", previewBack.isEnabled)
+        outState.putBoolean("freeWalk", freeWalk)
         outState.putBoolean("pending", pendingMap)
         outState.putString("target", target.text.toString())
         outState.putString("origin", origin)

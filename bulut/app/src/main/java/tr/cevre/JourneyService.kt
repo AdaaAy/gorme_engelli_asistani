@@ -33,7 +33,8 @@ internal data class JourneyState(val active: Boolean = false, val ready: Boolean
     val paused: Boolean = false, val message: String = "", val audio: String = "",
     val cloud: String = "", val review: String = "", val audioReady: Boolean = false,
     val frame: WalkFrame? = null, val visual: WalkVisual? = null,
-    val cameraLost: Boolean = false, val cameraWarning: String = "", val delayNotice: String = "")
+    val cameraLost: Boolean = false, val cameraWarning: String = "", val delayNotice: String = "",
+    val freeWalk: Boolean = false)
 
 class JourneyService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
@@ -41,6 +42,7 @@ class JourneyService : Service(), LifecycleOwner {
     override fun onBind(intent: Intent?): IBinder? = null
     companion object {
         internal val state = MutableStateFlow(JourneyState())
+        const val FREE_WALK = "freeWalk"
         const val START = "tr.cevre.journey.START"
         const val STOP = "tr.cevre.journey.STOP"
         const val TOGGLE = "tr.cevre.journey.TOGGLE"
@@ -128,7 +130,8 @@ class JourneyService : Service(), LifecycleOwner {
             .addAction(Notification.Action.Builder(null, "Bitir", command(STOP, 2)).build()).build()
     }
     private fun begin(intent: Intent) {
-        val fine = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val free = intent.getBooleanExtra(FREE_WALK, false)
+        val fine = !free && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         try {
             val cameraType = if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
             val locationType = if (fine && Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
@@ -136,13 +139,13 @@ class JourneyService : Service(), LifecycleOwner {
             ServiceCompat.startForeground(this, ID, notification("Kamera hazırlanıyor"), type)
             isStarted = true
             registry.currentState = Lifecycle.State.STARTED
-            state.value = JourneyState(active = true, message = "Kamera hazırlanıyor.")
+            state.value = JourneyState(active = true, freeWalk = free, message = "Kamera hazırlanıyor.")
             val model = Model.entries.first { it.id == intent.getStringExtra("model") }
             val intervalMs = intent.getIntExtra("intervalSeconds", 0).coerceIn(0, 30) * 1000L
             MapContext.reset()
             val log = FieldLog(this, model.id, intervalMs, intent.getBooleanExtra("transit", false))
             field = log
-            log.event("route", null, clock(), "context" to MapContext.status(this))
+            log.event("route", null, clock(), "context" to if (free) "free_walk" else MapContext.status(this))
             val speaker = JourneyAudio(this, log, { base, now, age ->
                 val session = cloud
                 if (session == null) "STOPPED" else session.rejection(base, now, age)
