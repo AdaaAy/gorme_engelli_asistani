@@ -33,6 +33,9 @@
     <string name="start_trip">Yolculuğu başlat</string>
     <string name="active_trip">Aktif yolculuk</string>
     <string name="walk_active">Çevre analizi etkin</string>
+    <string name="analysis_pending">Analiz sonucu bekleniyor</string>
+    <string name="analysis_resumed">Analiz sürdürülüyor. Yeni görüntü bekleniyor.</string>
+    <string name="trip_finished">Yolculuk sona erdi.</string>
     <string name="walk_wait">Güncel görüntü bekleniyor</string>
     <string name="walk_poor">Görüntü net değil</string>
     <string name="walk_blocked">%1$s\nGeçiş kapanmış olabilir.</string>
@@ -48,8 +51,8 @@
     <string name="walk_settings">Yolculuk bilgileri</string>
     <string name="trip_summary">%1$s · %2$s</string>
     <string name="preparing">Kamera hazırlanıyor.</string>
-    <string name="pause_description">Betimlemeyi duraklat</string>
-    <string name="resume_description">Betimlemeyi sürdür</string>
+    <string name="pause_description">Çevre analizini duraklat</string>
+    <string name="resume_description">Çevre analizini sürdür</string>
     <string name="paused_description">Betimleme duraklatıldı</string>
     <string name="maps">Google Haritalar’a dön</string>
     <string name="audio_settings">Türkçe ses ayarlarını aç</string>

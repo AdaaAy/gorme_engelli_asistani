@@ -36,6 +36,18 @@ internal data class JourneyState(val active: Boolean = false, val ready: Boolean
     val cameraLost: Boolean = false, val cameraWarning: String = "", val delayNotice: String = "",
     val freeWalk: Boolean = false)
 
+internal fun JourneyState.changeAnalysis(action: String): JourneyState {
+    if (!active || !ready) return this
+    val pause = when (action) {
+        JourneyService.PAUSE -> true
+        JourneyService.RESUME -> false
+        else -> return this
+    }
+    if (paused == pause) return this
+    return copy(paused = pause, frame = null, visual = null, cameraLost = false,
+        cameraWarning = "", delayNotice = "")
+}
+
 class JourneyService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
     override val lifecycle: Lifecycle get() = registry
@@ -45,7 +57,8 @@ class JourneyService : Service(), LifecycleOwner {
         const val FREE_WALK = "freeWalk"
         const val START = "tr.cevre.journey.START"
         const val STOP = "tr.cevre.journey.STOP"
-        const val TOGGLE = "tr.cevre.journey.TOGGLE"
+        const val PAUSE = "tr.cevre.journey.PAUSE"
+        const val RESUME = "tr.cevre.journey.RESUME"
         const val MARK = "tr.cevre.journey.MARK"
         private const val CHANNEL = "journey-camera"
         private const val ID = 260
@@ -90,16 +103,20 @@ class JourneyService : Service(), LifecycleOwner {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        when (val action = intent?.action) {
             START -> if (!isStarted && !ending) begin(intent)
-            MARK -> if (isStarted && !ending && !terminal) {
+            MARK -> if (isStarted && !ending && !terminal && !paused && arrivedAtFrame) {
                 display(cloud?.mark() ?: "Kayıt kullanılamıyor.")
             } else if (!isStarted) stopSelf()
-            TOGGLE -> if (isStarted && !ending && !terminal) {
-                paused = !paused
+            PAUSE, RESUME -> if (isStarted && !ending && !terminal) {
+                val current = state.value
+                val next = current.changeAnalysis(action)
+                if (next === current) return START_NOT_STICKY
+                paused = next.paused
                 pauseVersion++
-                state.value = state.value.copy(paused = paused, frame = null, visual = null, cameraLost = false,
-                    cameraWarning = "", delayNotice = "")
+                main.removeCallbacks(expireFrame)
+                main.removeCallbacks(expireVisual)
+                state.value = next
                 field?.event(if (paused) "paused" else "resumed")
                 MapContext.reset()
                 lastCameraState = ""
@@ -107,11 +124,12 @@ class JourneyService : Service(), LifecycleOwner {
                 lastGood = clock()
                 narration?.clear(if (paused) "PAUSED" else "RESUMED")
                 cloud?.toggle(!paused)
-                val message = if (paused) "Çevre uyarıları duraklatıldı." else "Çevre uyarıları açık."
+                val message = getString(if (paused) R.string.walk_paused else R.string.analysis_resumed)
                 update(message)
                 narration?.system(message)
             } else if (!isStarted) stopSelf()
-            else -> finishJourney("Yolculuk sona erdi.")
+            STOP -> if (isStarted) finishJourney(getString(R.string.trip_finished)) else stopSelf()
+            else -> if (!isStarted) stopSelf()
         }
         return START_NOT_STICKY
     }
@@ -125,9 +143,15 @@ class JourneyService : Service(), LifecycleOwner {
             .setContentText(text).setSmallIcon(android.R.drawable.ic_menu_camera)
             .setContentIntent(open).setOnlyAlertOnce(true).setOngoing(true)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .addAction(Notification.Action.Builder(null, "İşaretle", command(MARK, 3)).build())
-            .addAction(Notification.Action.Builder(null, if (paused) "Uyarıları sürdür" else "Uyarıları duraklat", command(TOGGLE, 1)).build())
-            .addAction(Notification.Action.Builder(null, "Bitir", command(STOP, 2)).build()).build()
+            .apply {
+                if (arrivedAtFrame && !terminal) {
+                    if (!paused) addAction(Notification.Action.Builder(null, getString(R.string.mark), command(MARK, 3)).build())
+                    val label = if (paused) R.string.resume_description else R.string.pause_description
+                    addAction(Notification.Action.Builder(null, getString(label),
+                        command(if (paused) RESUME else PAUSE, 1)).build())
+                }
+            }
+            .addAction(Notification.Action.Builder(null, getString(R.string.walk_finish), command(STOP, 2)).build()).build()
     }
     private fun begin(intent: Intent) {
         val free = intent.getBooleanExtra(FREE_WALK, false)
@@ -224,10 +248,7 @@ class JourneyService : Service(), LifecycleOwner {
             if (ending || at - lastSample < WALK_SAMPLE_MS) return
             lastSample = at
             val version = pauseVersion
-            if (paused) {
-                main.post { lastGood = at }
-                return
-            }
+            if (paused) return
             val angle = image.imageInfo.rotationDegrees
             val portrait = if (angle % 180 == 0) image.height > image.width else image.width > image.height
             val view = heading.view(now, if (portrait) portraitFov else landscapeFov)
@@ -397,7 +418,7 @@ class JourneyService : Service(), LifecycleOwner {
     private fun finishJourney(message: String) {
         if (ending) return
         endSession(message)
-        if (isStarted && message != "Yolculuk sona erdi.") {
+        if (isStarted && message != getString(R.string.trip_finished)) {
             getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 200, 150, 400), -1))
             val n = notification(message)
             val ended = Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_alert)
@@ -410,7 +431,7 @@ class JourneyService : Service(), LifecycleOwner {
     }
 
     override fun onDestroy() {
-        if (!ending) endSession("Çevre algılama durdu.")
+        if (isStarted && !ending) endSession("Çevre algılama durdu.")
         main.removeCallbacksAndMessages(null)
         orientation?.disable()
         heading.close()

@@ -22,8 +22,12 @@ Kamera doğrultusu ile yürüyüş yönü ancak sensör verisi yeterliyse karş�
 
 Haritalar açıldıktan sonra Çevre Asistanı bildirimine dokunarak aktif yolculuğa dönün.
 Üstte hedef ve kameradan örneklenen görüntü, altta durum ve yolculuk düğmeleri vardır.
-**Duraklat** yeni analizi durdurur. **Sürdür** yeni görüntüyle devam eder.
-**Harita** rotayı açar. **Bitir** betimlemeyi kapatır. Haritalar ayrıca kapatılır.
+Kamera açıldıktan sonra güncel bir yorum gelene kadar **Analiz sonucu bekleniyor** gösterilir.
+**Çevre analizi etkin** ifadesi yolun açık olduğunu garanti etmez.
+**Duraklat** analiz için yeni kare göndermeyi ve devam eden betimlemeyi durdurur. Kamera açık kalır.
+**Sürdür** yeni görüntüyle devam eder. Önceki uyarı geri yüklenmez.
+**Harita** rotalı yolculukta haritayı açar. **Bitir** kamera ve betimlemeyi kapatıp ana ekrana döner.
+Haritalar ayrıca kapatılır.
 
 - Yeşil kart analiz sürecini gösterir. Yolun açık olduğunu garanti etmez.
 - Sarı kart olası doğrudan engeli bildirir. Görünen geçişin tamamını kapladığı

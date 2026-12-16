@@ -156,6 +156,10 @@ class JourneyActivity : ComponentActivity() {
             setOnClickListener { optionsDialog() }
         }
         header.addView(settings, dp(48), dp(48))
+        feedback = label("").apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            badge()
+        }
         val question = heading(R.string.destination_question)
         question.textSize = 36f
         question.id = View.generateViewId()
@@ -192,7 +196,6 @@ class JourneyActivity : ComponentActivity() {
         transit = savedInstanceState?.getBoolean("transit") ?: prefs.getBoolean("transit", false)
         label(getString(R.string.travel_mode), 21).typeface = Typeface.DEFAULT_BOLD
         travelChoices()
-        feedback = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         cityHeader(152, homeCard = true)
         val recent = button(R.string.history) { history.show() }
         recent.leading(Symbol.History)
@@ -304,7 +307,7 @@ class JourneyActivity : ComponentActivity() {
             minHeight = dp(96)
             badge()
         }
-        pause = button(R.string.walk_pause, true) { command(JourneyService.TOGGLE) }
+        pause = button(R.string.walk_pause, true) { command(JourneyService.PAUSE) }
         maps = button(R.string.walk_map) { openMap() }.apply {
             contentDescription = getString(R.string.maps)
             leading(Symbol.Map)
@@ -682,6 +685,7 @@ class JourneyActivity : ComponentActivity() {
         home.isVisible = !busy && !previewBack.isEnabled && !confirmation.isVisible
         preview.isVisible = !busy && previewBack.isEnabled
         if (!busy) camera.clear()
+        if (journey.isVisible && !busy && state.message.isNotBlank()) info = ""
         if (journey.isVisible != busy) screen.scrollTo(0, 0)
         journey.isVisible = busy
         if (preview.isVisible) {
@@ -718,6 +722,8 @@ class JourneyActivity : ComponentActivity() {
         pause.isVisible = state.ready
         val action = getString(if (state.paused) R.string.walk_resume else R.string.walk_pause)
         if (pause.text != action || pause.compoundDrawablesRelative[0] == null) {
+            val commandAction = if (state.paused) JourneyService.RESUME else JourneyService.PAUSE
+            pause.setOnClickListener { command(commandAction) }
             pause.text = action
             pause.contentDescription = getString(if (state.paused) R.string.resume_description else R.string.pause_description)
             pause.leading(if (state.paused) Symbol.Play else Symbol.Pause, 26, Color.WHITE)

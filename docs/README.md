@@ -59,6 +59,11 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+Aktif yolculukta kamera görüntüsü ile güncel analiz sonucu ayrı izlenir.
+Ekran ve bildirim aynı duraklatma, sürdürme ve bitirme komutlarını kullanır.
+Emülatörde örnek durumlarla yinelenen komutlar, eski uyarının temizlenmesi ve
+bitiş mesajı denetlendi. Canlı kamera, bildirim eylemleri ve sesin kesilmesi POCO'da doğrulanacak.
+
 Sesli hedef yalnızca onaydan sonra yazı alanına aktarılır. Tekrar söyleme, iptal,
 geri dönüş ve sonuç alınamadığında elle giriş emülatörde örnek tanıma sonuçlarıyla
 denendi. POCO'da mikrofon izni reddi ve gerçek Türkçe konuşma testi bekliyor.
@@ -69,7 +74,7 @@ için internet ve Google AI Studio anahtarı gerekir. Gerçek engellerle saha de
 
 Aktif yolculuk ekranı artık [kamera karelerini ve uyarı kartlarını](../bulut/README.md#yürüyüş-ekranı)
 gösteriyor. API 37 emülatöründe örnek verilerle normal ölçekte ve 320 dp genişlikte
-%200 yazıyla dokuz Android testi geçti. TalkBack açıkken sesli hedef onay başlığı, kart ve eylem etiketleri
+%200 yazıyla on Android testi geçti. TalkBack açıkken sesli hedef onay başlığı, kart ve eylem etiketleri
 erişilebilirlik ağacında denetlendi. 59 JVM testi geçti. POCO'da gerçek kamera,
 ses ve TalkBack hareketleri, modelin kutu doğruluğu, P95 ve false-safe rate ölçümü bekliyor.
 

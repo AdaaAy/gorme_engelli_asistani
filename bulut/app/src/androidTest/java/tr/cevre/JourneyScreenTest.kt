@@ -57,7 +57,7 @@ class JourneyScreenTest {
                 }
             }
             try {
-                verify(null, false, context.getString(R.string.walk_active))
+                verify(null, false, context.getString(R.string.analysis_pending))
                 verify("partial", false, "Önünde bir direk var.")
                 verify("full", false, context.getString(R.string.walk_blocked, "Direk"))
                 verify(null, true, context.getString(R.string.walk_paused))
@@ -243,13 +243,41 @@ class JourneyScreenTest {
                     assertTrue(visible(R.string.walk_finish))
                     assertFalse(visible(R.string.mark))
                 }
-                checkState(JourneyState()) {
+                checkState(JourneyState(message = instrumentation.targetContext.getString(R.string.trip_finished))) {
+                    assertTrue(findViewById<ViewGroup>(android.R.id.content).descendants
+                        .filterIsInstance<TextView>().any { it.isShown && it.text == getString(R.string.trip_finished) })
                     assertTrue(visible(R.string.preview))
                     assertFalse(visible(R.string.walk_finish))
                 }
             } finally {
                 JourneyService.state.value = JourneyState()
             }
+        }
+    }
+
+    @Test fun analysisCommandsAreIdempotentAndDiscardPreviousResults() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val frame = WalkFrame(10000L, android.graphics.Bitmap.createBitmap(32, 32,
+            android.graphics.Bitmap.Config.ARGB_8888), null)
+        val visual = WalkVisual(WalkStamp.read(frame, 0), frame, Scene(true, "", emptyList()))
+        val idle = JourneyState()
+        assertSame(idle, idle.changeAnalysis(JourneyService.RESUME))
+        for (free in listOf(true, false)) {
+            val ready = JourneyState(active = true, ready = true, frame = frame, visual = visual,
+                freeWalk = free, cameraWarning = "Karanlık", delayNotice = "Gecikme")
+            val paused = ready.changeAnalysis(JourneyService.PAUSE)
+            assertTrue(paused.paused)
+            assertSame(paused, paused.changeAnalysis(JourneyService.PAUSE))
+            assertNull(paused.visual)
+            assertNull(paused.frame)
+            assertEquals(WalkTone.PAUSED, paused.card(context, frame.at).tone)
+            val resumed = paused.changeAnalysis(JourneyService.RESUME)
+            assertEquals(free, resumed.freeWalk)
+            assertFalse(resumed.paused)
+            assertSame(resumed, resumed.changeAnalysis(JourneyService.RESUME))
+            assertEquals(context.getString(R.string.walk_wait), resumed.card(context, frame.at).text)
+            assertEquals(context.getString(R.string.analysis_pending),
+                resumed.copy(frame = frame).card(context, frame.at).text)
         }
     }
 
@@ -266,7 +294,9 @@ class JourneyScreenTest {
             val item = Finding("Direk", Relation.path, uncertain, box, spatial = role)
             return state.copy(visual = WalkVisual(base, frame, Scene(true, "", listOf(item))))
         }
-        assertEquals(WalkTone.ACTIVE, state.card(context, at).tone)
+        assertEquals(WalkTone.WAITING, state.card(context, at).tone)
+        val clear = WalkVisual(base, frame, Scene(true, "", emptyList()))
+        assertEquals(WalkTone.ACTIVE, state.copy(visual = clear).card(context, at).tone)
         assertEquals(WalkTone.WARNING, obstacle("partial").card(context, at).tone)
         assertEquals(WalkTone.WARNING, obstacle("full", true).card(context, at).tone)
         val blocked = obstacle("full")

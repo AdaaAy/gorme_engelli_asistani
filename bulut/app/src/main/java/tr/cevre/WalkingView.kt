@@ -24,10 +24,10 @@ internal fun JourneyState.card(context: Context, now: Long): WalkCard {
     if (frame == null || now - frame.at !in 0..1400) return waiting(context.getString(R.string.walk_wait))
     val scene = visual?.takeIf {
         it.base.at == it.frame.at && now - it.base.at in 0..WALK_MAX_AGE_MS
-    }?.scene
-    if (scene != null && !scene.clear) return waiting(context.getString(R.string.walk_poor))
-    val obstacle = scene?.items?.filter { it.spatial?.priority == Priority.P1 }
-        ?.maxByOrNull { if (it.uncertain) 0 else if (it.spatial?.impact == "full") 2 else 1 }
+    }?.scene ?: return waiting(context.getString(R.string.analysis_pending))
+    if (!scene.clear) return waiting(context.getString(R.string.walk_poor))
+    val obstacle = scene.items.filter { it.spatial?.priority == Priority.P1 }
+        .maxByOrNull { if (it.uncertain) 0 else if (it.spatial?.impact == "full") 2 else 1 }
     if (obstacle != null) {
         val role = requireNotNull(obstacle.spatial)
         if (!obstacle.uncertain && role.impact == "full") {
