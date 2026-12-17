@@ -1,3 +1,25 @@
+# 0.11.1-rc1
+
+Paket `tr.cevre.asistan`, sürüm kodu 16. Yerel debug imzalı kurulum adayı `dist/cevre-asistani-0.11.1-rc1.apk`. APK v2 imzası doğrulandı. APK Git'e eklenmez.
+
+SHA-256 `ff0e972f18841d46a6a5aa204d19350fdced84dd3de6a34fc96f4fea7448b425`
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Birim testleri ve lint | 61 test geçti. Lint 0 hata ve 83 uyarı bildirdi. |
+| API 37 emülatörü | 15 standart Android testi normal ölçekte ve 320 dp genişlikte %200 yazıyla geçti. Çevrimdışı senaryo bu koşularda atlandı ve ayrı çalıştırıldı. |
+| Rotalı yolculuk ve serbest yürüyüş | Uçak modunda gerçek uygulama ekranlarından kamera hizmeti başlatıldı. Haritalar isteği rotalı akışta yakalandı. İki modda da çevrimdışı uyarı, duraklatma, sürdürme ve bitirme doğrulandı. |
+| Hata senaryoları | Bağlantı kesintisi çevrimdışı akışta görüldü. HTTP 429 yerel protokol testinde, kota ve kamera kaybı kartları örnek durumlarla sınandı. Eski analiz sonuçlarının reddi otomatik testlerde kontrol edildi. |
+| TalkBack ve büyük yazı | TalkBack açıkken 320 dp ve %200 yazıyla çevrimdışı senaryo ile dört ekran testi geçti. Hedef onayı, yolculuk kontrolleri, hata mesajları ve ayarlar erişilebilirlik ağacında denetlendi. |
+
+POCO bağlı değildi. Google Haritalar navigasyonu, canlı Gemini başarısı, gerçek kamera kesintisi, Türkçe ses çıktısı ve saha ölçümleri bu adayla fiziksel cihazda bekliyor.
+
+Çevrimdışı senaryoyu anahtar kaydedilmemiş bir test emülatöründe çalıştırın. Kamera ile rotalı kullanımın isteğe bağlı konum ve bildirim izinlerini önceden verin, emülatörün ağını kapatın. Test geçici deneme anahtarını temizler.
+
+```powershell
+adb shell am instrument -w -e offlineCandidate true -e class tr.cevre.JourneyScreenTest#offlineCandidateRunsRoutedAndFreeWalkThroughCameraService tr.cevre.asistan.test/androidx.test.runner.AndroidJUnitRunner
+```
+
 # 0.11.0 · 13 Aralık 2026
 
 Uygulama ve cihaz testi APK’ları yeniden derlendi. 59 JVM testi geçti. Atlanan veya başarısız test yok. Lint 0 hata, 68 uyarı bildirdi. APK v2 imzası doğrulandı. Sertifika, masaüstündeki 0.10 APK'sının sertifikasıyla eşleşti. Paket `tr.cevre.asistan`, sürüm kodu 15.

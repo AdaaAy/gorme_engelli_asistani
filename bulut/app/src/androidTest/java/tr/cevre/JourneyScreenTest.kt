@@ -25,6 +25,59 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JourneyScreenTest {
+    @Test fun offlineCandidateRunsRoutedAndFreeWalkThroughCameraService() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("offlineCandidate") == "true")
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java)
+        assertNull("Use an offline test emulator", connectivity.activeNetwork)
+        val key = CloudKey(context)
+        assertTrue("Use an emulator without a configured key", key.read().isEmpty())
+        val monitor = instrumentation.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply {
+            addDataScheme("https")
+        }, null, true)
+        fun awaitState(label: String, condition: (JourneyState) -> Boolean) {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 15_000
+            while (!condition(JourneyService.state.value) && android.os.SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(100)
+            }
+            assertTrue(label, condition(JourneyService.state.value))
+        }
+        try {
+            key.save("offline-test-placeholder")
+            ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+                for (free in listOf(false, true)) {
+                    scenario.onActivity { activity ->
+                        val field = activity.findViewById<ViewGroup>(android.R.id.content).descendants
+                            .filterIsInstance<EditText>().single()
+                        field.setText(if (free) "" else "Konak")
+                        if (free) activity.click(R.string.free_walk)
+                        else {
+                            activity.click(R.string.preview)
+                            activity.click(R.string.start_trip)
+                        }
+                    }
+                    awaitState("Camera ready. Free walk = $free") { it.active && it.ready && it.freeWalk == free }
+                    if (!free && monitor.hits == 0) {
+                        scenario.onActivity { if (monitor.hits == 0) it.click(R.string.walk_map) }
+                    }
+                    awaitState("Offline warning") { it.delayNotice == context.getString(R.string.walk_connection) }
+                    assertEquals(1, monitor.hits)
+                    scenario.onActivity { it.click(R.string.walk_pause) }
+                    awaitState("Analysis paused") { it.paused && it.visual == null && it.frame == null }
+                    scenario.onActivity { it.click(R.string.walk_resume) }
+                    awaitState("Analysis resumed") { it.active && it.ready && !it.paused && it.frame != null }
+                    scenario.onActivity { it.click(R.string.walk_finish) }
+                    awaitState("Trip finished") { !it.active && it.message == context.getString(R.string.trip_finished) }
+                }
+            }
+        } finally {
+            context.stopService(Intent(context, JourneyService::class.java))
+            instrumentation.removeMonitor(monitor)
+            key.save("")
+        }
+    }
+
     @Test fun settingsAndHistoryKeepTechnicalToolsSeparate() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)

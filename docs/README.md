@@ -59,6 +59,8 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+0.11.1-rc1 aday APK emülatöre kuruldu ve v2 imzası doğrulandı. Çevrimdışı kamera hizmetiyle rotalı yolculuk ve serbest yürüyüş testleri geçti. Fiziksel cihaz ve canlı servis doğrulaması bekliyor. [Adayın test sonuçları](../bulut/TEST_RESULTS.md#0111-rc1)
+
 Ayarlar, başlangıç konumu ve Haritalar adımlarını gösterir. API anahtarı, model ve teknik kayıtlar Geliştirici seçenekleri bölümündedir. Ana ekrandaki Geçmiş yolculukların tarihini, saatini ve ulaşım türünü gösterir.
 
 Yürüyüşte bağlantı, kota ve kamera sorunları ayrı Türkçe uyarılarla gösteriliyor.
