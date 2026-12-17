@@ -33,14 +33,14 @@ class JourneyScreenTest {
             automation.waitForIdle(250, 5000)
             val name = context.getString(id)
             return requireNotNull(automation.rootInActiveWindow).findAccessibilityNodeInfosByText(name)
-                .firstOrNull { it.text == name }
+                .firstOrNull { it.text?.toString() == name }
         }
         ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 val views = activity.findViewById<ViewGroup>(android.R.id.content).descendants
                 views.single { it.contentDescription == context.getString(R.string.options) }.performClick()
             }
-            assertNotNull(node(R.string.change_origin))
+            assertNotNull("Başlangıç konumu. Pencere: ${automation.rootInActiveWindow?.packageName}", node(R.string.change_origin))
             assertNull(node(R.string.cloud_key_title))
             assertNull(node(R.string.reports))
             val developer = requireNotNull(node(R.string.developer_settings))
