@@ -59,6 +59,8 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+Model karşılaştırması için aynı sentetik videoya ait referans olaylar, değerlendirme kuralları ve eşleştirilmiş sonuç şablonu hazırlandı. Çevrimdışı entegrasyon kayıtları model sıralamasına alınmadı. [Model karşılaştırma raporu](../benchmark/results/bulut-03-model-karsilastirma.md)
+
 0.11.1-rc1 aday APK emülatöre kuruldu ve v2 imzası doğrulandı. Çevrimdışı kamera hizmetiyle rotalı yolculuk ve serbest yürüyüş testleri geçti. Fiziksel cihaz ve canlı servis doğrulaması bekliyor. [Adayın test sonuçları](../bulut/TEST_RESULTS.md#0111-rc1)
 
 Ayarlar, başlangıç konumu ve Haritalar adımlarını gösterir. API anahtarı, model ve teknik kayıtlar Geliştirici seçenekleri bölümündedir. Ana ekrandaki Geçmiş yolculukların tarihini, saatini ve ulaşım türünü gösterir.
