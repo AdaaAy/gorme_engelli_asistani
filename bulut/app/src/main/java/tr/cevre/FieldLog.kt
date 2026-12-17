@@ -21,6 +21,10 @@ internal val fieldIo = Executors.newSingleThreadExecutor { task -> Thread(task, 
 private val writer = CoroutineScope(SupervisorJob() + fieldIo)
 internal const val MARK_PICTURES = "saveMarkedPictures"
 private const val MAX_PICTURE_MARKS = 12
+private const val STUDIO_PROVIDER = "AI_STUDIO"
+
+// Before provider selection, every journey used AI Studio.
+internal val JsonObject.fieldProvider get() = str("provider").ifBlank { STUDIO_PROVIDER }
 
 internal class FieldLog(
     context: Context, model: String, intervalMs: Long, transit: Boolean, source: String = "walk"
@@ -49,6 +53,7 @@ internal class FieldLog(
                 put("device", "${Build.MANUFACTURER} ${Build.MODEL}")
                 put("androidApi", Build.VERSION.SDK_INT)
                 put("model", model)
+                put("provider", STUDIO_PROVIDER)
                 put("source", source)
                 put("intervalMs", intervalMs)
                 put("mode", if (transit) "transit" else "walking")
@@ -127,10 +132,11 @@ private val recordedFields = setOf(
     "reason", "decision", "text", "priority", "findings", "networkMs", "ageMs", "frameAgeMs",
     "gapMs", "fresh", "bytes", "pairMs", "tokens", "intervalMs", "headingKnown", "context",
     "attempt", "waitMs", "stage", "cpuMs", "frames", "batteryPct", "signal", "count",
-    "videoMs", "durationMs", "picture", "inputAgeMs"
+    "videoMs", "durationMs", "picture", "inputAgeMs", "quotaKind", "limitPerMinute",
+    "retryAfterMs", "code"
 )
-private val keyPattern = Regex("AIza[A-Za-z0-9_-]{30,}")
-internal fun reviewText(value: String) = keyPattern.replace(value.take(1600), "[anahtar]")
+private val keyPattern = Regex("""AIza[A-Za-z0-9_-]{30,}|(?:ya29\.|AQ\.|(?i:Bearer)\s+)[A-Za-z0-9._+/=-]+""")
+internal fun reviewText(value: String) = keyPattern.replace(value, "[anahtar]").take(1600)
 
 internal fun fieldEvent(
     seq: Int, kind: String, request: Int?, elapsed: Long, fields: Array<out Pair<String, Any?>>
@@ -149,8 +155,8 @@ internal fun fieldEvent(
     }
 }
 
-internal fun JsonObject.str(key: String) = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
-internal fun JsonObject.number(key: String) = this[key]?.jsonPrimitive?.longOrNull
+internal fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+internal fun JsonObject.number(key: String) = (this[key] as? JsonPrimitive)?.longOrNull
 
 internal class FieldArchive(filesDir: File) {
     private val directory = File(filesDir, "journey-reports")
@@ -276,7 +282,7 @@ internal class FieldArchive(filesDir: File) {
             for (line in lines.drop(1)) {
                 val entry = parsed(line)
                 when (entry?.str("kind")) {
-                    null, "limit" -> report.incomplete = true
+                    null, "", "limit" -> report.incomplete = true
                     "review" -> if (details) report.reviews.add(entry)
                     else -> {
                         report.durationMs = maxOf(report.durationMs, entry.number("elapsedMs") ?: 0)
@@ -305,7 +311,7 @@ internal class FieldReport(val header: JsonObject, val metrics: FieldMetrics) {
 
     fun export() = buildJsonObject {
         put("schema", "cevre-field-1")
-        put("session", header)
+        put("session", JsonObject(header + ("provider" to JsonPrimitive(header.fieldProvider))))
         put("durationMs", durationMs)
         put("ended", ended)
         if (ended) put("finishedEpochMs", header.number("startedEpochMs")?.plus(durationMs))
@@ -333,18 +339,33 @@ private fun scriptedSummary(events: List<JsonObject>): JsonArray {
             var request: Long? = null
             var start: Long? = null
             var completed = false
+            var pausedAt: Long? = null
+            var pausedMs = 0L
+            var pausedBeforeSpeech = 0L
             for (event in events) {
-                val id = event.number("request") ?: continue
                 val at = event.number("elapsedMs") ?: continue
-                when (event.str("kind")) {
-                    "speech_queued" -> if (at >= onset && keyword.containsMatchIn(event.str("text"))) {
+                if (at < onset) continue
+                // Quota pauses stop the clip, but wall time still matters for the user.
+                val kind = event.str("kind")
+                when (kind) {
+                    "paused" -> if (pausedAt == null) pausedAt = at
+                    "resumed" -> {
+                        pausedAt?.let { pausedMs += (at - it).coerceAtLeast(0) }
+                        pausedAt = null
+                    }
+                }
+                val id = event.number("request") ?: continue
+                when (kind) {
+                    "speech_queued" -> if (keyword.containsMatchIn(event.str("text"))) {
                         pending[id] = at
                     } else pending.remove(id)
                     "speech_started" -> {
                         val queued = pending.remove(id) ?: continue
-                        if (at < queued || at - onset >= end - begin || start != null) continue
+                        val paused = pausedMs + (pausedAt?.let { at - it } ?: 0L)
+                        if (at < queued || at - onset - paused >= end - begin || start != null) continue
                         request = id
                         start = at
+                        pausedBeforeSpeech = paused
                     }
                     "dropped" -> pending.remove(id)
                     "speech_finished" -> {
@@ -366,6 +387,7 @@ private fun scriptedSummary(events: List<JsonObject>): JsonArray {
                 if (start != null) {
                     put("request", request)
                     put("referenceToSpeechStartMs", start - onset)
+                    if (pausedBeforeSpeech > 0) put("pausedBeforeSpeechMs", pausedBeforeSpeech)
                 }
             }
         }
@@ -385,6 +407,11 @@ internal class FieldMetrics {
     val reasons = sortedMapOf<String, Int>()
     val decisions = sortedMapOf<String, Int>()
     val transports = sortedMapOf<String, Int>()
+    val requestGaps = mutableListOf<Long>()
+    var knownHeadings = 0
+        private set
+    var sampledHeadings = 0
+        private set
     val replyTimes = mutableListOf<Long>()
     val speechTimes = mutableListOf<Long>()
 
@@ -398,6 +425,9 @@ internal class FieldMetrics {
         dropped += other.dropped
         errors += other.errors
         jpegBytes += other.jpegBytes
+        requestGaps += other.requestGaps
+        knownHeadings += other.knownHeadings
+        sampledHeadings += other.sampledHeadings
         replyTimes += other.replyTimes
         speechTimes += other.speechTimes
         for ((key, count) in other.transports) transports[key] = (transports[key] ?: 0) + count
@@ -411,6 +441,12 @@ internal class FieldMetrics {
             "request" -> {
                 requests++
                 jpegBytes += entry.number("bytes") ?: 0
+                // gapMs = 0 denotes the first request after starting or resuming.
+                entry.number("gapMs")?.takeIf { it > 0 }?.let(requestGaps::add)
+                when (entry.str("headingKnown")) {
+                    "true" -> { knownHeadings++; sampledHeadings++ }
+                    "false" -> sampledHeadings++
+                }
                 val stage = entry.str("stage")
                 if (stage.isNotEmpty()) transports[stage] = (transports[stage] ?: 0) + 1
             }
@@ -451,6 +487,9 @@ internal class FieldMetrics {
         put("errors", errors)
         put("speechStarts", starts)
         put("speechCompleted", completed)
+        put("requestGapMs", latency(requestGaps))
+        put("requestsWithHeading", knownHeadings)
+        put("requestsWithHeadingStatus", sampledHeadings)
         put("marks", marks)
         putJsonObject("reasons") { reasons.forEach { (key, value) -> put(key, value) } }
         putJsonObject("decisions") { decisions.forEach { (key, value) -> put(key, value) } }

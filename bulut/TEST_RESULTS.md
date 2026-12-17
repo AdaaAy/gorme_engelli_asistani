@@ -1,3 +1,46 @@
+# 0.12.1 · 18 Aralık 2026
+
+81 JVM testi geçti. Atlanan ve başarısız test yok. Debug APK ve Android cihaz test APK’sı derlendi. Android Lint 0 hata, 82 uyarı bildirdi. 46 uyarı arayüz metinlerinin çeviriye hazırlanması, 29 uyarı Kotlin yardımcıları, 7 uyarı araç ve bağımlılık sürümleri ile ilgili.
+
+APK imzası v2 ile doğrulandı, imza sertifikası 0.11.1 ile eşleşiyor. Paket içindeki dört AI Studio modeli ve bağlantı adresi doğrulandı. Yeni sürümde fiziksel kurulum, gerçek API çağrısı ve yürüyüş yapılmadı.
+
+# 18 Aralık 2026 · POCO X6 Pro kayıt incelemesi
+
+Telefondaki 10 oturumun dördü yürüyüş, dördü örnek video, ikisi galeri videosu. 16 Aralık saat 16.43 ve 16.45 yürüyüşleri 0.11.1 ile standart Robotics ER 2 üzerinden, mobil veriyle yapılmış. Aşağıdaki ölçümler bu iki oturumla sınırlıdır.
+
+| Başlangıç | Süre | İstek | Yanıt | Kamera açısı / kadraj nedeniyle elenen | Zaman aşımı | İptal | Tamamlanan çevre sesi |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16.43 | 98,5 sn | 9 | 6 | 2 / 2 | 2 | 1 | 2 |
+| 16.45 | 85,3 sn | 7 | 5 | 2 / 1 | 2 | 0 | 2 |
+
+Ortalama gönderim aralığı 12,12 sn (14 aralık). Cihazda ER 2 için dakikada 5 istek kayıtlı. İki yürüyüşte yeni kota hatası yok. Son kareden yanıt alınmasına ortalama 5,79 sn (11 yanıt), sesin başlamasına 6,16 sn (4 yorum), tamamlanmasına 9,89 sn (4 yorum) geçmiş. Bunlar farklı örnek kümeleridir. Ses sırasındaki ortalama bekleme 201 ms. Sistem anonsları çevre sesi sayılmadı.
+
+16 isteğin tamamında yürüyüş yönü tahmini eksik. Bu nedenle eski ortak yön koduyla elenen dört yanıtta, 0.11.1 koduna göre değişen kamera açısıydı. Haritalar adımı aktarımı kapalıydı. Dört kullanıcı işaretinin görüntüsü ve değerlendirme notu yok. Bu verilerden engel tespit başarısı, duyulan ses düzeyi veya kullanıcının yön değiştirip değiştirmediği çıkarılamaz.
+
+### İşaretlerin zaman çizelgesi
+
+| Oturum | İşaret zamanı | Yakın teknik olay |
+| --- | --- | --- |
+| 16.43 | 63,47 ve 66,06 sn | Altıncı istek 61,72 sn anında gönderilmiş, 68,59 sn anında zaman aşımına uğramış. |
+| 16.45 | 11,37 sn | İlk istek zaman aşımına uğramış. İkinci istek 13,73 sn anında gönderilmiş ve sesi 19,06 sn anında başlamış. |
+| 16.45 | 41,68 sn | Dördüncü istek için yanıt bekleniyormuş. Genel çevre betimlemesinin sesi 44,34 sn anında başlamış. |
+
+İşaretler bir görüntü çekme veya anında analiz komutu değildir. Yakın zamanda alınan model yanıtı, işaretlenen olayı anlatıyor olmayabilir.
+
+### Diğer denemeler
+
+13 Aralık galeri denemelerinde 0.11.0 ile başlayan üç yorumun tamamı görüntü değişince kesilmiş. 14 Aralık yürüyüşleri ile 16 Aralık örnek klip ölçümleri aşağıda yer alıyor. 16 Aralık örnek videosunda Flash-Lite için yedi yanıtın ortalaması 2,75 sn. Bu örnek, hareketli sokak koşullarında bir model üstünlüğü göstermiyor. On oturumun hiçbirinde Live kullanılmamış.
+
+# 0.11.1 · 16 Aralık 2026
+
+POCO X6 Pro üzerindeki 0.11.0 yürüyüş kayıtlarında 11 yanıtın beşi görüntü değişimi, beşi yön değişimi nedeniyle elenmiş. Kalan yanıt başka bir medya sesi yüzünden beklerken görüntü değişmiş. Her iki oturumda da kota hatası kaydedilmiş. Eski sürüm kota türünü kaydetmediğinden eski hataların türü kesin olarak bilinmiyor.
+
+0.11.1 geliştirmesi sırasında cihazla birlikte gelen 24 saniyelik örnek klip Google modelleriyle denendi. İlk ER 2 denemesinde 5 yanıt alındı. Üç seslendirme tamamlandı ve iki tekrar sessiz kaldı. Sonraki denemede Google 429, dakikada 5 istek sınırı ve bir yanıtta 47 saniye bekleme süresi bildirdi. Video durakladı ve otomatik devam etti. Yeniden alınan yanıtın seslendirmesi tamamlandı. Ayrı bir Flash-Lite denemesinde 7 yanıt alındı, 5 ses başladı, 4 ses tamamlandı. Bir konuşmanın yerini daha güncel yorum aldı. Bir 503 sunucu hatası sonrası bağlantı yeniden kuruldu.
+
+ER 2 için bildirilen 5 istek/dk değeri uygulama ayarına girildi. Uygulama kapatılıp yeniden açılınca değer korundu. Son denemede iki gönderim arası 12.119 ms, görüntüden yanıta süreler 3.213 ve 3.282 ms ölçüldü. İki yanıtın metni arayüze iletildi ve iki seslendirme de Android tarafından tamamlandı. Kota hatası kaydedilmedi. Bu değerler tek bir kısa videoya aittir. İşitilebilir ses düzeyi, hareketli sokak sahnesi ve Haritalar ile eşzamanlı kullanım doğrulanmadı.
+
+74 JVM testi geçti. Ayrı Android test APK’sının kurulumu telefon tarafından reddedildiği için bu sürümde cihaz enstrümantasyon testi koşulamadı. Örnek klip denemeleri ana uygulama üzerinden yapıldı.
+
 # 0.11.0 · 13 Aralık 2026
 
 Uygulama ve cihaz testi APK’ları yeniden derlendi. 59 JVM testi geçti. Atlanan veya başarısız test yok. Lint 0 hata, 68 uyarı bildirdi. APK v2 imzası doğrulandı. Sertifika, masaüstündeki 0.10 APK'sının sertifikasıyla eşleşti. Paket `tr.cevre.asistan`, sürüm kodu 15.

@@ -10,7 +10,10 @@ import android.os.Bundle
 import android.os.Looper
 import kotlin.math.*
 
-internal data class TravelView(val axis: Float? = .5f, val courseKnown: Boolean = false, val riding: Boolean = false)
+internal data class TravelView(
+    val axis: Float? = .5f, val courseKnown: Boolean = false, val riding: Boolean = false,
+    val lensDegrees: Double? = null
+)
 
 internal data class TravelFix(
     val at: Long, val speed: Float, val speedError: Float?, val course: Float, val courseError: Float
@@ -66,18 +69,19 @@ internal class JourneyHeading(context: Context) : SensorEventListener, LocationL
     @Deprecated("Android compatibility") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
     fun view(now: Long, horizontalFov: Double): TravelView {
-        val position = fix ?: return TravelView()
+        val heading = lens?.takeIf { now - it.second in 0..2000 }?.first
+        val unknown = TravelView(lensDegrees = heading)
+        val position = fix ?: return unknown
         val loc = position.location
-        if (now - loc.elapsedRealtimeNanos / 1_000_000 !in 0..4500 || !loc.hasSpeed() || loc.accuracy > 22) return TravelView()
+        if (now - loc.elapsedRealtimeNanos / 1_000_000 !in 0..4500 || !loc.hasSpeed() || loc.accuracy > 22) return unknown
         if (loc.speed > 4.5f && loc.hasSpeedAccuracy() && loc.speedAccuracyMetersPerSecond < 1.5f) return TravelView(riding = true)
-        val (heading, at) = lens ?: return TravelView()
-        if (now - at !in 0..2000 || !position.reliable) return TravelView()
+        if (heading == null || !position.reliable) return unknown
         val declination = GeomagneticField(loc.latitude.toFloat(), loc.longitude.toFloat(), loc.altitude.toFloat(), loc.time).declination
         val delta = ((loc.bearing - heading - declination + 540) % 360) - 180
         val halfAngle = horizontalFov / 2
         if (abs(delta) > halfAngle * .85) return TravelView(null, true)
         val x = .5 + .5 * tan(Math.toRadians(delta)) / tan(Math.toRadians(halfAngle))
-        return TravelView(x.toFloat(), true)
+        return TravelView(x.toFloat(), true, lensDegrees = heading)
     }
     fun close() {
         sensors.unregisterListener(this)

@@ -10,6 +10,32 @@ import java.io.File
 class FieldLogTest {
     @get:Rule val folder = TemporaryFolder()
 
+    @Test fun requestCadenceAndHeadingCoverOnlyRecordedSamples() {
+        val first = FieldMetrics()
+        first.add(fieldEvent(1, "request", 1, 800, arrayOf("gapMs" to 0, "headingKnown" to false)))
+        first.add(fieldEvent(2, "request", 2, 12910, arrayOf("gapMs" to 12110, "headingKnown" to true)))
+        val next = FieldMetrics()
+        next.add(fieldEvent(1, "request", 1, 600, emptyArray()))
+        next.add(fieldEvent(2, "request", 2, 12720, arrayOf("gapMs" to 12120, "headingKnown" to false)))
+        first.merge(next)
+        val data = first.json()
+        val gaps = data.getValue("requestGapMs").jsonObject
+        assertEquals(2L, gaps.number("samples"))
+        assertEquals(12120L, gaps.number("p95"))
+        assertEquals(1L, data.number("requestsWithHeading"))
+        assertEquals(3L, data.number("requestsWithHeadingStatus"))
+    }
+
+    @Test fun comparisonsKeepVersionsAndIntervalsSeparate() {
+        fun run(version: String, ms: Long) = comparisonLabel(buildJsonObject {
+            put("model", "same")
+            put("appVersion", version)
+            put("intervalMs", ms)
+        })
+        assertNotEquals(run("a", 0), run("b", 0))
+        assertNotEquals(run("a", 0), run("a", 5000))
+    }
+
     @Test fun explicitImageExportOnlyIncludesPicturesOfTheSelectedTripAndPurgesThem() {
         val archive = FieldArchive(folder.root)
         val id = header().str("id")

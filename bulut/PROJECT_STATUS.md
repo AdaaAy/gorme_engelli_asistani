@@ -1,4 +1,8 @@
-# Durum • 13 Aralık 2026
+# Durum • 18 Aralık 2026
+
+0.12.1 sürümünde yolculuk, video ve manuel betimleme AI Studio anahtarını kullanır. Raporlar kamera açısı ile yürüyüş doğrultusu tahminini ayırır. Modeller karşılaştırılırken farklı uygulama sürümlerinin sonuçları birbirine karışmaz. [Son cihaz kayıtlarının analizi](TEST_RESULTS.md) 0.11.1 ile yapılan denemelere dayanır.
+
+## 13 Aralık 2026
 
 0.11.0 POCO X6 Pro'ya kuruldu. Açılış, ayarlar, deneme geçmişi ve kamera karelerinin paketlenmesi cihazda doğrulandı. Yürüyüş, örnek video ve galeri videosu aynı görüntü çifti, bulut isteği ve ses yönetimini kullanır. Tekrar kararı sesin tamamlanmasına bağlıdır. Süresi dolan istekler ve kesintiye uğrayan uyarılar kaydedilir. Android bildirim erişimi verilirse kısa süreli Haritalar adımı kullanılabilir. [Deneme rehberi](TEST_PLAN.md) · [Test raporu](TEST_RESULTS.md)
 

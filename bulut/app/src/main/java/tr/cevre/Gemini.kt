@@ -78,7 +78,8 @@ object Prompt {
     }
 }
 
-class Issue(val reason:String, val fault:Fault = Fault.UNKNOWN, val code:Int? = null) : Exception() {
+class Issue(val reason:String, val fault:Fault = Fault.UNKNOWN, val code:Int? = null,
+    val quota:QuotaInfo? = if (fault == Fault.QUOTA) QuotaInfo() else null) : Exception() {
     constructor(fault:Fault) : this(fault.label + ".",fault)
 }
 data class Reply(val scene: Scene, val tokens: Int?, val raw:String, val returned:String?, val usage:JsonObject?=null,
@@ -89,10 +90,15 @@ interface VisionProvider {
     fun close() {}
 }
 
-fun httpIssue(code:Int,detail:String = ""):Issue {
+fun httpIssue(code:Int,detail:String = "",retryAfter:String? = null):Issue {
     val fault = remoteFault(code,detail)
-    return Issue("Google API ($code) · ${fault.label}.",fault,code)
+    val quota = if (fault == Fault.QUOTA) quotaInfo(detail,retryAfter) else null
+    val source = if (code in 1000..4999) "Live kapandı (WS $code)" else "Google API ($code)"
+    return Issue("$source · ${quota?.kind?.label ?: fault.label}.",fault,code,quota)
 }
+
+internal fun Response.googleIssue() = httpIssue(code,
+    runCatching { peekBody(16_384).string() }.getOrDefault(""), header("Retry-After"))
 
 internal fun validatedScene(raw:String):Scene {
     if (raw.isBlank()) throw Issue(Fault.EMPTY)
@@ -102,8 +108,8 @@ internal fun validatedScene(raw:String):Scene {
     catch(e:Exception) { throw Issue(Fault.SCENE) }
 }
 
-internal fun JsonObject.tokens() = get("usageMetadata")?.jsonObject?.get("totalTokenCount")
-    ?.jsonPrimitive?.intOrNull?.takeIf { it >= 0 }
+internal fun JsonObject.tokens() = ((get("usageMetadata") as? JsonObject)?.get("totalTokenCount")
+    as? JsonPrimitive)?.intOrNull?.takeIf { it >= 0 }
 
 internal fun finalText(parts: JsonArray) = buildString {
     for (part in parts) {
@@ -166,7 +172,7 @@ class Gemini internal constructor(private val key:String, private val model:Mode
                     val first = tick()
                     val result = runCatching {
                         response.use {
-                            if (!it.isSuccessful) throw httpIssue(it.code,runCatching { it.peekBody(4096).string() }.getOrDefault(""))
+                            if (!it.isSuccessful) throw it.googleIssue()
                             val src = it.body!!.source()
                             require(!src.request(256_001))
                             val raw=src.readUtf8()
@@ -198,7 +204,11 @@ class Gemini internal constructor(private val key:String, private val model:Mode
     }
 }
 internal fun tick() = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
-internal fun JsonObject.safeUsage() = get("usageMetadata")?.jsonObject?.let { v ->
-    buildJsonObject { for (k in listOf("promptTokenCount","candidatesTokenCount","thoughtsTokenCount","totalTokenCount"))
-        v[k]?.jsonPrimitive?.intOrNull?.takeIf { it>=0 }?.let { put(k,it) } }
+private val usageFields = listOf("promptTokenCount", "candidatesTokenCount", "thoughtsTokenCount",
+    "totalTokenCount", "cachedContentTokenCount", "toolUsePromptTokenCount")
+
+internal fun JsonObject.safeUsage() = (get("usageMetadata") as? JsonObject)?.let { v ->
+    buildJsonObject {
+        for (k in usageFields) (v[k] as? JsonPrimitive)?.intOrNull?.takeIf { it >= 0 }?.let { put(k,it) }
+    }.takeIf { it.isNotEmpty() }
 }

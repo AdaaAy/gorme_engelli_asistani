@@ -85,7 +85,7 @@ class WalkRuntimeTest {
     @Test fun rejectionKeepsTheReasonForLaterDiagnosis() {
         assertEquals("INTERRUPTED", base.rejection(null, 1200))
         assertEquals("CAMERA_STALE", base.rejection(base, 2401))
-        assertEquals("HEADING_CHANGED", base.rejection(base.copy(axis = null), 1350))
+        assertEquals("AXIS_CHANGED", base.rejection(base.copy(axis = .85f), 1350))
         assertEquals("SCENE_CHANGED", base.rejection(base.copy(tones = IntArray(48)), 1350))
         assertEquals("EXPIRED", base.rejection(base.copy(at = 9000), 9050))
         assertNull(base.rejection(base.copy(at = 7900), 8000))

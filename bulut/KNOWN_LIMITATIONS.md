@@ -1,5 +1,8 @@
 # Bilinen sınırlar
 
+- Kamera örnekleri, sunucuya gönderilen görüntüler ve konuşma başlangıçları farklı sıklıklardadır. Örneğin 16 Aralık'taki iki yürüyüşte uygulama yaklaşık 600 ms arayla görüntü aldı, modele ortalama 12,12 saniyede bir gönderdi. İki istek arasında oluşup kaybolan bir olay hiçbir model girdisinde görünmeyebilir. Bu ölçüm bütün modeller veya hesaplar için geçerli değildir.
+- Boyun askısında telefonun dönmesi bir yorumu geçersiz kılabilir. Ekrandaki kamera açısı ve tahmini yürüme ekseni değişiklikleri kişinin döndüğünü kanıtlamaz. Eski kayıtların ortak yön kodu bu ayrımı tek başına vermez.
+- Galeri ve örnek kliplerde konum ve yön sensörlerinin etkisi sınanmaz. Geçici kota beklemesinde video duraklar. Klipte tamamlanan konuşmalar, aynı koşullarda hareket halindeki bir kişinin zamanında bilgilendirileceğini göstermez.
 - Tek karede ince direk, cam, sarkan dal ve çukur kaçabilir. Bir nesnenin bildirilmemesi yolun açık olduğunu göstermez. Sol/sağ kareye göredir. Mesafe, hareket, güvenilirlik yüzdesi veya geçiş kararı üretilmez.
 - Sözcük filtresi her sakıncalı cümleyi engelleyemez. Betimleme ve soru yanıtları hatalı olabilir. Kutu ve belirsizlik model tahminidir. İsim veya bölge değişince tekrar bastırma şaşabilir. Aynı bölgede aynı isimli iki nesne birleşebilir.
 - Analizler arasında kör süreler bulunur. Başlamış cümle sırasında sahne değişebilir. Parlaklık ölçümü ışık veya kamera sallanmasından etkilenir. İnce, düşük kontrastlı ya da kısa süreli engeller kaçabilir. Kadraj benzerliği fiziksel güvenlik göstermez. Yeni ses önceki sesi keser. Çevrimdışı Türkçe TTS paketi gereklidir. TalkBack ile eşzamanlı kullanım henüz doğrulanmadı.

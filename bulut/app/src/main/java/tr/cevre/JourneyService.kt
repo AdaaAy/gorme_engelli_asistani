@@ -23,13 +23,16 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 import kotlin.math.atan
 
 internal data class JourneyState(val active: Boolean = false, val ready: Boolean = false,
     val paused: Boolean = false, val message: String = "", val audio: String = "",
-    val cloud: String = "", val review: String = "", val audioReady: Boolean = false)
+    val cloud: String = "", val review: String = "", val audioReady: Boolean = false,
+    val lastResult: String = "")
 
 class JourneyService : Service(), LifecycleOwner {
     private val registry = LifecycleRegistry(this)
@@ -74,7 +77,6 @@ class JourneyService : Service(), LifecycleOwner {
     private var isStarted = false
     private var noticeVersion = 0
     @Volatile private var cloud: JourneyCloud? = null
-    private var cloudStatus = ""
 
     override fun onCreate() {
         super.onCreate()
@@ -143,11 +145,10 @@ class JourneyService : Service(), LifecycleOwner {
             }, ::display)
             narration = speaker
             cloud = JourneyCloud(this, model, intervalMs, log, { text ->
-                if (!ending) {
-                    cloudStatus = text
-                    state.value = state.value.copy(cloud = text)
-                }
-            }, speaker::submit, ::outage) { MapContext.snapshot(this) }
+                if (!ending) state.value = state.value.copy(cloud = text)
+            }, speaker::submit, ::outage, onResult = { text ->
+                if (!ending) state.value = state.value.copy(lastResult = text)
+            }, route = { MapContext.snapshot(this) })
             cloud?.start()
             heading.start(fine)
             lastGood = clock()
@@ -264,8 +265,8 @@ class JourneyService : Service(), LifecycleOwner {
     }
 
     private fun update(message: String) {
-        state.value = JourneyState(true, arrivedAtFrame && !terminal, paused, message, narration?.status.orEmpty(),
-            cloudStatus, audioReady = narration?.ready == true)
+        state.value = state.value.copy(active = true, ready = arrivedAtFrame && !terminal, paused = paused,
+            message = message, audio = narration?.status.orEmpty(), audioReady = narration?.ready == true)
         notifications.notify(ID, notification(message))
     }
 
@@ -293,9 +294,12 @@ class JourneyService : Service(), LifecycleOwner {
             pauseVersion++
             narration?.clear("TERMINAL")
             update(message)
-            main.postDelayed({ if (!ending) finishJourney(message) }, 5000)
         }
-        narration?.system(message)
+        narration?.system(message, important = message.contains("kota", ignoreCase = true))
+        if (fatal) lifecycleScope.launch {
+            narration?.awaitIdle()
+            if (!ending) finishJourney(message)
+        }
     }
 
     private fun display(text: String) {
@@ -356,7 +360,8 @@ class JourneyService : Service(), LifecycleOwner {
             persistSummary()
             field?.finish(message)
         }
-        state.value = JourneyState(message = message, review = cloud?.report.orEmpty())
+        state.value = JourneyState(message = message, review = cloud?.report.orEmpty(),
+            lastResult = cloud?.lastResult.orEmpty())
     }
 
     private fun finishJourney(message: String) {

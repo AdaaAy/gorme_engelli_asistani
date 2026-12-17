@@ -101,7 +101,7 @@ internal class LiveTurn(private val tag:String, private val spatial:Boolean=fals
                 ?: throw Issue(Fault.PROTOCOL)
             if (reported || call["name"]?.jsonPrimitive?.content != LiveWire.REPORT)
                 throw Issue(Fault.PROTOCOL)
-            val id = call["id"]?.jsonPrimitive?.takeIf { it.isString && it.content.length in 1..512 }
+            val id = (call["id"] as? JsonPrimitive)?.takeIf { it.isString && it.content.length in 1..512 }
                 ?.content ?: throw Issue(Fault.PROTOCOL)
             val args = call["args"] as? JsonObject ?: throw Issue(Fault.SCENE)
             report = parse(args.toString())
@@ -169,12 +169,11 @@ class RoboticsLive internal constructor(private val key:String,
         }
         override fun onMessage(webSocket:WebSocket,bytes:ByteString) = onMessage(webSocket,bytes.utf8())
         override fun onClosing(webSocket:WebSocket,code:Int,reason:String) {
-            val fault = remoteFault(code,reason)
-            fail(Issue("Live kapandı (WS $code) · ${fault.label}.",fault,code))
+            fail(httpIssue(code,reason))
             webSocket.cancel()
         }
         override fun onFailure(webSocket:WebSocket,t:Throwable,response:Response?) {
-            if (failure == null) fail(response?.let { httpIssue(it.code) } ?: networkIssue(t))
+            if (failure == null) fail(response?.googleIssue() ?: networkIssue(t))
         }
     }
     override suspend fun open() {
@@ -241,7 +240,7 @@ class RoboticsLive internal constructor(private val key:String,
                 done=tick()
                 if(first==null) first=done
                 val message = LiveWire.message(raw)
-                usage=message.safeUsage() ?: usage
+                message.safeUsage()?.let { usage = JsonObject(usage.orEmpty() + it) }
                 if ("toolCall" in message) note(Stage.WS_CALL)
                 message["serverContent"]?.jsonObject?.let {
                     if ("modelTurn" in it) note(Stage.WS_PARTS)

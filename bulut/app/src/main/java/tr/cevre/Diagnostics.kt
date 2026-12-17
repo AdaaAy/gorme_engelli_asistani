@@ -9,6 +9,7 @@ enum class Stage { START, RATE_WAIT, CONNECT, READY, REQUEST, WS_SENT, WS_RECEIV
 enum class Fault(val label:String) {
     UNKNOWN("Neden bildirilmedi"), KEY("API anahtarı reddedildi"),
     ACCESS("İzin veya bölge kısıtı"), MODEL("Model bu uç noktada veya projede kullanılamıyor"),
+    BILLING("Faturalandırma veya bakiye sorunu"),
     QUOTA("Kota veya hız sınırı"), INPUT("İstek biçimi reddedildi"),
     SERVER("Sunucu hatası"), DNS("Sunucu adresi çözülemedi"), TLS("Güvenli bağlantı kurulamadı"),
     NETWORK("Ağ bağlantısı kesildi"), TIMEOUT("Yanıt süresi doldu"),
@@ -23,6 +24,7 @@ enum class Fault(val label:String) {
 internal fun remoteFault(code:Int, detail:String):Fault {
     val s = detail.lowercase()
     return when {
+        code == 402 || "billing_disabled" in s || "billing_not_enabled" in s -> Fault.BILLING
         code == 429 || "quota" in s || "rate limit" in s || "resource_exhausted" in s -> Fault.QUOTA
         code == 401 || "api key" in s || "api_key" in s || "unauthenticated" in s -> Fault.KEY
         code == 403 || "permission" in s || "location" in s -> Fault.ACCESS

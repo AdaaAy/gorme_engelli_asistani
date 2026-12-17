@@ -15,7 +15,8 @@ object SpatialPrompt {
         "\n" + """
             Yolculuk deneyi. Görsel iki panel içerir. Sol panel önceki gözlem, sağ panel güncel kanıttır.
             Soldakini değişimi anlamak için kullan. Sağ paneldeki doğrudan engeli önce bildir.
-            Her detail kendi başına anlaşılabilen en fazla sekiz kelimelik bir cümle olsun.
+            Her detail kendi başına anlaşılabilen en fazla altı kelimelik bir cümle olsun.
+            Nesneyi ve görüntüdeki ilişkisini önce söyle. Yönleri kadraja göre belirt.
             Engelin görünür geçişi ne kadar örttüğünü impact alanında belirt. Görünen genişliğin
             tamamını örtüyorsa full, bir kısmını örtüyorsa partial, belirsiz veya ilgisizse unknown.
             Yalnız görsel ilişkiyi anlat. Fiziksel geçilebilirlik veya uzaklık çıkarımı yapma.

@@ -1,9 +1,9 @@
-# Çevre Asistanı 0.11.0 deneme rehberi
+# Çevre Asistanı 0.12.1 deneme rehberi
 
 ## 1. Evde aynı sahneyi iki modelle deneyin
 
 1. Güncelleme olarak kurun. Ana ekranda **Gemini 3.5 Flash-Lite**, **Ayarlar ve geçmiş → Analiz aralığı → En hızlı** seçin. İnternet bağlantısı ve Türkçe cihaz sesi gerekiyor.
-2. **Ayarlar ve geçmiş → Videoyla dene → Örneği oynat** yolunu izleyin. Hedef yazmanız gerekmez. 24 saniye boyunca ekranı açık tutun. Video sesi kapalıdır. Seçilen modelin yorumlarını uygulama seslendirir.
+2. **Ayarlar ve geçmiş → Videoyla dene → Örneği oynat** yolunu izleyin. Hedef yazmanız gerekmez. 24 saniyelik klip bitene kadar ekranı açık tutun. Geçici kota hatasında video duraklayabilir. Video sesi kapalıdır. Seçilen modelin yeni ve öncelikli yorumlarını uygulama seslendirir. Son yanıtta metni ve ses durumunu kontrol edin.
 3. Minder 4. saniyede, terlikler 11. saniyede belirir. **Deneme kayıtları** içindeki en yeni oturumu açın. Sistem bu sözcüklerin geçtiği cümlelerin başlama zamanını ve tamamlanma durumunu gösterir. Farklı bir kelime kullanılması veya hatalı bir cümlede sözcüğün geçmesi sonucu etkiler.
 4. Aynı videoyu **Robotics ER 2 Live** ile tekrar oynatın. Vaktiniz varsa her modelle üçer kez deneyin. **Deneme kayıtları → Modelleri karşılaştır** ekranında güncel yanıt sayısını ve ses başlangıç sürelerini birlikte okuyun. İstekleri zaman aşımına uğrayan bir model yalnızca hızlı cevaplarının ortancasıyla iyi görünebilir.
 
@@ -22,6 +22,10 @@
 - **İşaretlere görüntü ekle** kapalı başlar. Açıkken yalnızca işaret anında güncel kare çifti ve varsa son 7 saniyedeki model girdisi kaydedilir. Özel bilgi içermeyen bir alanda kullanın. 12 görüntülü işaretten sonra metin işaretleri sürer.
 
 ## 3. Sonuçları okuyun
+
+Özetteki **istekler arası süre** ardışık gönderimlerin arasındaki gerçek zamanı gösterir. İlk gönderim ve duraklatma sonrası yeni başlangıç sıfır süre olarak sayılmaz. **Kareden yanıta** yalnızca gelen yanıtları, **kareden ses başlangıcına** ise yalnızca ses motorunun başladığını bildirdiği yorumları kapsar. Süresi dolan ve elenen istekleri ayrıca inceleyin.
+
+Karşılaştırmada uygulama sürümü, seçilen analiz aralığı, kaynak ve model ayrı tutulur. Gerçek kamera ile kayıtlı videonun koşulları farklıdır. Videoda yürüyüş sensörleri devrede değildir ve geçici kota beklemesinde oynatma durur. Örnek klipte sözcük kontrolü video süresini, gecikme ölçümü beklemeler dahil geçen süreyi kullanır.
 
 | Gözlem | Kayıtta bakılacak alan |
 | --- | --- |

@@ -27,6 +27,7 @@ internal class CloudKey(context: Context) {
     fun save(value: String) {
         if (value.isEmpty()) {
             check(prefs.edit().clear().commit())
+            clearRates()
             store.deleteEntry(alias)
             return
         }
@@ -40,5 +41,12 @@ internal class CloudKey(context: Context) {
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val bytes = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         check(prefs.edit().putString("ciphertext", encode(bytes)).putString("iv", encode(cipher.iv)).commit())
+        clearRates()
+    }
+
+    private val rates = context.getSharedPreferences(RATE_PREFS, Context.MODE_PRIVATE)
+    private fun clearRates() {
+        rates.edit().clear().apply()
+        modelPacing.values.forEach { it.configure(null) }
     }
 }

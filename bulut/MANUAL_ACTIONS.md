@@ -1,4 +1,4 @@
-# Çevre Asistanı 0.11.0 kurulumu
+# Çevre Asistanı 0.12.1 kurulumu
 
 [Derleme adımlarını](README.md#kaynaktan-derleme) tamamladıktan sonra `app/build/outputs/apk/debug/app-debug.apk` dosyasını telefonda açın. Aynı imzayla derlenen önceki sürüm kuruluysa **Güncelle** seçeneğini kullanın. Uygulama **Yolculuk** ekranıyla açılır. **Ayarlar ve geçmiş → Videoyla dene → Örneği oynat** seçeneğiyle başlayabilirsiniz. [Deneme rehberi](TEST_PLAN.md)
 

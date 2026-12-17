@@ -23,10 +23,26 @@ import java.util.Locale
 private val hiddenEvents = setOf("video_frame", "live", "health")
 private val contextEvents = setOf("reply", "speech_started", "speech_finished", "dropped", "error")
 
-private fun description(code: String): String = when (code) {
+internal fun historyModelLabel(header: JsonObject): String {
+    val provider = when (val id = header.fieldProvider) {
+        "AI_STUDIO" -> "AI Studio"
+        else -> id.replace('_', ' ')
+    }
+    return "$provider · ${header.str("model")}"
+}
+
+internal fun comparisonLabel(header: JsonObject): String {
+    val version = header.str("appVersion").ifBlank { "bilinmiyor" }
+    val interval = header.number("intervalMs")?.let { if (it == 0L) "En hızlı" else "$it ms" }
+    return listOfNotNull(historyModelLabel(header), "Sürüm $version", interval).joinToString(" · ")
+}
+
+internal fun description(code: String): String = when (code) {
     "EXPIRED" -> "Güncellik süresi doldu"
     "INTERRUPTED" -> "Kamera akışı değişti veya kesildi"
-    "HEADING_CHANGED" -> "Hareket yönü değişti"
+    "HEADING_CHANGED" -> "Kamera açısı veya yön tahmini değişti"
+    "LENS_CHANGED" -> "Kamera açısı değişti"
+    "AXIS_CHANGED" -> "Tahmini yürüyüş doğrultusu değişti"
     "SCENE_CHANGED" -> "Görüntü değişti"
     "CAMERA_STALE" -> "Yeni kamera karesi gelmedi"
     "NO_PRIORITY" -> "Öncelikli bulgu yok"
@@ -37,6 +53,9 @@ private fun description(code: String): String = when (code) {
     "FOCUS_DENIED" -> "Ses odağı alınamadı"
     "AUDIO_FOCUS_LOST" -> "Ses odağı başka uygulamaya geçti"
     "MEDIA_BUSY" -> "Başka ses çalıyor"
+    "NAVIGATION_BUSY" -> "Navigasyon konuşuyor"
+    "CALL_ACTIVE" -> "Çağrı veya görüşme sürüyor"
+    "SPEECH_PLAYING" -> "Başka bir konuşma çalıyor"
     "SPEECH_BUSY" -> "Önceki konuşma sürüyor"
     "TTS_NOT_READY" -> "Ses motoru hazır değil"
     "REPLACED", "SUPERSEDED" -> "Yeni yorum öncekinin yerini aldı"
@@ -52,6 +71,8 @@ private fun description(code: String): String = when (code) {
     "HEADING_UNKNOWN" -> "Hareket yönü belirsiz"
     "HEADING_KNOWN" -> "Hareket yönü algılandı"
     "VIDEO_ERROR" -> "Video oynatılamadı"
+    "VIDEO_ENDED" -> "Video sona erdi"
+    "TERMINAL" -> "Analiz durdu"
     "START_ERROR" -> "Deneme başlatılamadı"
     "CLOUD_ERROR" -> "Bulut analizi durdu"
     "LIVE_VIDEO" -> "Live video girişi"
@@ -129,7 +150,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
 
     private fun title(header: JsonObject): String {
         val stamp = date.format(Instant.ofEpochMilli(header.number("startedEpochMs") ?: 0))
-        return "$stamp · ${source(header)}\n${header.str("model")}"
+        return "$stamp · ${source(header)}\n${historyModelLabel(header)}"
     }
 
     fun show() = load(action = { sessions() }) { sessions ->
@@ -167,7 +188,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
         }
     }
 
-    private fun metrics(stats: FieldMetrics): String {
+    private fun metrics(stats: FieldMetrics, walking: Boolean): String {
         val data = stats.json()
         fun timing(key: String): String {
             val values = data.getValue(key).jsonObject
@@ -177,9 +198,14 @@ internal class FieldHistory(private val host: ComponentActivity) {
         }
         return buildString {
             appendLine("${stats.requests} istek · ${stats.replies} yanıt · ${stats.fresh} güncel")
-            if (stats.dropped + stats.errors > 0) appendLine("${stats.dropped} eleme · ${stats.errors} hata")
+            val stale = stats.replies - stats.fresh
+            if (stale > 0) appendLine("$stale yanıt güncellik kontrolünden geçmedi")
+            if (stats.dropped + stats.errors > 0) appendLine("${stats.dropped} iptal veya atlama · ${stats.errors} hata")
+            if (walking && stats.sampledHeadings > 0)
+                appendLine("Yürüyüş yönü tahmini bulunan istekler · ${stats.knownHeadings}/${stats.sampledHeadings}")
             if (stats.transports.isNotEmpty()) appendLine(stats.transports.entries.joinToString(" · ") { "${description(it.key)} ${it.value}" })
             appendLine("Çevre sesi · ${stats.starts} başladı · ${stats.completed} tamamlandı")
+            if (stats.requestGaps.isNotEmpty()) appendLine("İstekler arası süre\n${timing("requestGapMs")}")
             appendLine("Kareden yanıta\n${timing("frameToReplyMs")}")
             append("Kareden ses başlangıcına\n${timing("frameToSpeechStartMs")}")
         }
@@ -187,7 +213,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
 
     private fun compare() {
         load(action = {
-            sessions().groupBy { source(it) to it.str("model") }.mapNotNull { (group, headers) ->
+            sessions().groupBy { source(it) to comparisonLabel(it) }.mapNotNull { (group, headers) ->
                 val stats = FieldMetrics()
                 var partial = 0
                 var runs = 0
@@ -200,7 +226,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
                 }
                 if (runs == 0) return@mapNotNull null
                 val warning = if (partial > 0) " · $partial eksik" else ""
-                "${group.first} · ${group.second}\n$runs deneme$warning\n${metrics(stats)}"
+                "${group.first} · ${group.second}\n$runs deneme$warning\n${metrics(stats, headers.first().str("source") == "walk")}"
             }.joinToString("\n\n").ifEmpty { "Henüz istek gönderilen bir deneme yok." }
         }) { text ->
             AlertDialog.Builder(host).setTitle("Modelleri karşılaştır")
@@ -216,7 +242,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
                 appendLine("${time(report.durationMs)} · ${report.metrics.marks} işaret · ${report.reviews.size} not")
                 if (!report.ended || report.incomplete) appendLine("Kayıt eksik olabilir. Sonuçlar kayıtlı bölüm içindir.")
                 appendLine()
-                appendLine(metrics(report.metrics))
+                appendLine(metrics(report.metrics, header.str("source") == "walk"))
                 report.sampleSummary?.takeIf { it.isNotEmpty() }?.let { refs ->
                     appendLine("\nÖrnek videodaki sözcük eşleşmeleri")
                     for (ref in refs) {
@@ -228,6 +254,9 @@ internal class FieldHistory(private val host: ComponentActivity) {
                             else -> "$delay ms sonra başladı, tamamlanma kaydı yok"
                         }
                         appendLine("${item.str("keyword")} · $outcome")
+                        item.number("pausedBeforeSpeechMs")?.let {
+                            appendLine("Bu sürenin $it ms bölümünde video duraklatılmıştı.")
+                        }
                     }
                     appendLine("Süre, olayla o sözcüğü içeren cümlenin başlaması arasındadır. Doğruluğu ayrıca değerlendirin.")
                 }
@@ -316,6 +345,7 @@ internal class FieldHistory(private val host: ComponentActivity) {
             "system_notice" -> "Sistem bildirimi"
             "system_started" -> "Sistem sesi başladı"
             "system_finished" -> "Sistem sesi sonucu"
+            "system_dropped" -> "Sistem sesi atlandı"
             "request" -> "Görüntü gönderildi"
             "reply" -> if (item.str("fresh") == "true") "Güncel yanıt" else "Eski yanıt"
             "dropped" -> "Elenen yorum"
@@ -337,6 +367,10 @@ internal class FieldHistory(private val host: ComponentActivity) {
             item.number("ageMs")?.let { append(" · $it ms") }
             item.number("videoMs")?.let { append(" · videoda ${time(it)}") }
             item.number("waitMs")?.let { append(" · $it ms bekleme") }
+            item.number("code")?.let { append(" · kod $it") }
+            item.number("limitPerMinute")?.let { append(" · $it istek/dk") }
+            item.number("retryAfterMs")?.let { append(" · sunucunun önerdiği bekleme $it ms") }
+            item.number("intervalMs")?.let { append(" · gönderim aralığı en az $it ms") }
             for (key in listOf("decision", "reason", "context")) {
                 item.str(key).takeIf { it.isNotBlank() }?.let { append(" · ${description(it)}") }
             }

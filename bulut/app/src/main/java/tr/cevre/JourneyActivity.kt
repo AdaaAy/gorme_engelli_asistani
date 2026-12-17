@@ -34,6 +34,7 @@ class JourneyActivity : ComponentActivity() {
     private lateinit var walk: RadioButton
     private lateinit var transit: RadioButton
     private lateinit var status: TextView
+    private lateinit var lastResult: TextView
     private lateinit var start: Button
     private lateinit var stop: Button
     private lateinit var pause: Button
@@ -49,7 +50,7 @@ class JourneyActivity : ComponentActivity() {
     private lateinit var disclosure: TextView
     private val modelChoices = Model.entries
     private val modelLabels = listOf("Gemini 3.5 Flash-Lite", "Gemini 3.8 Flash", "Robotics ER 2", "Robotics ER 2 Live")
-    private val selectedModel get() = modelChoices[models.selectedItemPosition.coerceAtLeast(0)]
+    private val selectedModel get() = modelChoices.getOrElse(models.selectedItemPosition) { Model.LITE }
     private var pendingMap = false
     private var starting = false
     private var askedCamera = false
@@ -81,6 +82,12 @@ class JourneyActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         history = FieldHistory(this)
         replay = FieldReplay(this)
+        // Drop the retired 0.12 connection settings without touching AI Studio keys or field history.
+        if (prefs.contains("googleCloud")) {
+            deleteSharedPreferences("project_connection")
+            deleteSharedPreferences("google_cloud_limits")
+            prefs.edit().remove("googleCloud").apply()
+        }
         // Version 0.7 unpacked the optional depth model into this disposable cache file.
         java.io.File(cacheDir, "depth-5ad16964.onnx").delete()
         pendingMap = savedInstanceState?.getBoolean("pending") == true
@@ -128,9 +135,11 @@ class JourneyActivity : ComponentActivity() {
         models = picker(modelTitle, modelLabels, modelChoices.indexOfFirst {
             it.id == prefs.getString("model", Model.LITE.id)
         }.coerceAtLeast(0))
-        disclosure = label("Yol tarifini Haritalar verir. Kamera kareleri Google’a gönderilir. Yorumlar ve süreler telefona kaydedilir.", 16)
+        disclosure = label("", 16)
         start = button("Yolculuğu başlat", true, ::prepare)
         status = label("", 17).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        // Keep the result available for review without triggering a second spoken alert.
+        lastResult = label("", 19)
         maps = button("Rotayı Haritalar’da aç", action = ::openMap)
         speechSettings = button("Türkçe ses ayarlarını aç") {
             runCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
@@ -145,6 +154,7 @@ class JourneyActivity : ComponentActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
                 prefs.edit().putString("model", modelChoices[pos].id).apply()
+                info = ""
                 render()
             }
         }
@@ -248,7 +258,34 @@ class JourneyActivity : ComponentActivity() {
             .setSingleChoiceItems(choices.map(::intervalLabel).toTypedArray(), choices.indexOf(intervalSeconds)) { dialog, index ->
                 prefs.edit().putInt("journeyCadenceSeconds", choices[index]).apply()
                 dialog.dismiss()
-            }.setNegativeButton("Vazgeç", null).show()
+            }.setNeutralButton("Google kotası") { _, _ -> rpmDialog() }
+            .setNegativeButton("Vazgeç", null).show()
+    }
+
+    private fun rpmDialog() {
+        val model = selectedModel
+        val input = EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            hint = "Dakikada istek sayısı (RPM)"
+            filters = arrayOf(InputFilter.LengthFilter(7))
+            setText(modelRpm(model)?.toString().orEmpty())
+            setSelectAllOnFocus(true)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(model.title)
+            .setMessage("Google sınırı bildirirse bu değer otomatik kaydedilir. Projenizin kotası değişirse yeni RPM değerini girin veya yeniden öğrenmeyi seçin. Bu ayar yalnızca gönderim hızını düzenler.")
+            .setView(input)
+            .setPositiveButton("Uygula", null)
+            .setNeutralButton("Yeniden öğren") { _, _ -> saveModelRpm(model, null); render() }
+            .setNegativeButton("Vazgeç", null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val rpm = input.text.toString().toIntOrNull()
+            if (rpm == null || rpm <= 0) input.error = "Pozitif bir sayı girin"
+            else {
+                saveModelRpm(model, rpm)
+                dialog.dismiss()
+                render()
+            }
+        }
     }
 
     private fun askKey(afterSave: () -> Unit = ::prepare) {
@@ -348,6 +385,10 @@ class JourneyActivity : ComponentActivity() {
         models.isEnabled = !busy
         start.isVisible = !busy
         disclosure.isVisible = !busy
+        if (!busy) {
+            disclosure.text = "Yol tarifini Haritalar verir. Kamera kareleri Google AI Studio API’sine gönderilir. Yorumlar ve süreler telefona kaydedilir." +
+                (modelRpm(selectedModel)?.let { "\nGoogle kotası · ${rpmText(it)}" } ?: "")
+        }
         maps.isVisible = state.ready
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
             !state.audio.contains("hazırlanıyor")
@@ -366,6 +407,8 @@ class JourneyActivity : ComponentActivity() {
         }.joinToString("\n")
         status.isVisible = lines.isNotBlank()
         if (status.text.toString() != lines) status.text = lines
+        lastResult.isVisible = state.lastResult.isNotBlank()
+        if (lastResult.text.toString() != state.lastResult) lastResult.text = state.lastResult
     }
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

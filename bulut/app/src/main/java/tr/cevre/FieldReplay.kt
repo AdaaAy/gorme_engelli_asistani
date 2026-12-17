@@ -54,10 +54,12 @@ internal class FieldReplay(private val host: ComponentActivity) {
     }
 
     fun show(model: Model, intervalMs: Long) {
-        val interval = if (intervalMs == 0L) "En hızlı" else "${intervalMs / 1000} saniye"
+        val interval = host.modelRpm(model)?.takeIf { rpmGap(it) > intervalMs }?.let(::rpmText)
+            ?: if (intervalMs == 0L) "En hızlı" else "${intervalMs / 1000} saniye"
         AlertDialog.Builder(host).setTitle("Videoyla yolculuk denemesi")
             .setMessage("${model.title} · $interval\n\nVideo kareleri Google’a gönderilir. " +
-                "Video sessiz oynar, çevre yorumları seslendirilir. Modeli ana ekrandan değiştirebilirsiniz.")
+                "Video sessiz oynar. Son yanıt ekranda kalır, yeni ve önemli bulgular seslendirilir. " +
+                "Geçici kota beklemesinde video duraklar ve otomatik devam eder.")
             .setPositiveButton("Örneği oynat") { _, _ ->
                 val uri = Uri.parse("android.resource://${host.packageName}/${R.raw.oda_deneyi}")
                 play(uri, model, intervalMs, sample = true)
@@ -98,7 +100,13 @@ private class Preview(
     }
     private val viewport = FrameLayout(host).apply { addView(texture) }
     private val status = TextView(host).apply { textSize = 17f; text = "Video hazırlanıyor." }
-    private val spoken = TextView(host).apply { textSize = 18f }
+    private val quotaPause = TextView(host).apply {
+        textSize = 17f
+        text = "Video duraklatıldı. Bekleme bitince devam edecek."
+        visibility = View.GONE
+    }
+    private val lastResult = TextView(host).apply { textSize = 19f; visibility = View.GONE }
+    private val spoken = TextView(host).apply { textSize = 17f; visibility = View.GONE }
     private val mark = Button(host).apply {
         text = "Bu anı işaretle"
         isAllCaps = false
@@ -110,6 +118,8 @@ private class Preview(
         setPadding(dp(16), dp(8), dp(16), dp(12))
         addView(viewport, LinearLayout.LayoutParams(-1, dp(200)))
         addView(status)
+        addView(quotaPause)
+        addView(lastResult)
         addView(spoken)
         addView(mark)
     }
@@ -120,10 +130,12 @@ private class Preview(
     private var surface: Surface? = null
     private var prepare: Job? = null
     private var monitor: Job? = null
+    private var terminalAudio: Job? = null
     private var field: FieldLog? = null
     private lateinit var audio: JourneyAudio
     private lateinit var cloud: JourneyCloud
     private var closed = false
+    private var quotaWait = false
     private var lastSample = 0L
     private var lastPosition = -1
     private var sampleWidth = 0
@@ -154,6 +166,7 @@ private class Preview(
         }
         dialog.setOnDismissListener {
             finish("STOPPED")
+            terminalAudio?.cancel()
             host.lifecycle.removeObserver(this)
         }
         host.lifecycle.addObserver(this)
@@ -163,6 +176,7 @@ private class Preview(
 
     override fun onStop(owner: LifecycleOwner) {
         finish("BACKGROUND")
+        terminalAudio?.cancel()
         dialog.dismiss()
     }
 
@@ -206,28 +220,48 @@ private class Preview(
         val log = FieldLog(host, model.id, interval, transit = false, source = if (sample) "sample" else "video")
         field = log
         audio = JourneyAudio(host, log, { base, now, limit -> cloud.rejection(base, now, limit) }) {
-            spoken.text = it
+            if (!closed) {
+                spoken.text = "Son bildirim · $it"
+                spoken.visibility = View.VISIBLE
+            }
         }
         cloud = JourneyCloud(host, model, interval, log, { status.text = it }, audio::submit, { text, terminal ->
-            if (terminal) finish("CLOUD_ERROR", text) else audio.system(text)
-        })
+            if (terminal) finish("CLOUD_ERROR", text)
+            else audio.system(text, important = text.contains("kota", ignoreCase = true))
+        }, onResult = { text ->
+            lastResult.text = text
+            lastResult.visibility = View.VISIBLE
+        }, onRetryWait = ::waitForQuota)
         log.event("video_start", null, clock(), "durationMs" to player.duration)
         status.text = "İlk iki kare bekleniyor."
         mark.isEnabled = true
-        cloud.start()
         player.start()
+        cloud.start()
         monitor = host.lifecycleScope.launch {
             while (!closed) {
                 audio.check()
-                cloud.checkHealth(clock())
+                if (!quotaWait) cloud.checkHealth(clock())
                 delay(500)
             }
         }
     }
 
+    private fun waitForQuota(waiting: Boolean) {
+        if (closed || quotaWait == waiting) return
+        try {
+            if (waiting) player.pause() else player.start()
+            quotaWait = waiting
+            quotaPause.visibility = if (waiting) View.VISIBLE else View.GONE
+            field?.event(if (waiting) "paused" else "resumed", null, clock(),
+                "reason" to "QUOTA", "videoMs" to player.currentPosition)
+        } catch (_: IllegalStateException) {
+            finish("VIDEO_ERROR", "Video oynatılamadı.")
+        }
+    }
+
     override fun onSurfaceTextureUpdated(t: SurfaceTexture) {
         val log = field ?: return
-        if (closed) return
+        if (closed || quotaWait) return
         val now = clock()
         val needFrame = now - lastSample >= WALK_SAMPLE_MS
         if (!needFrame && (!sample || script.isEmpty())) return
@@ -280,12 +314,32 @@ private class Preview(
         player.release()
         surface?.release()
         if (::cloud.isInitialized) cloud.close()
-        if (::audio.isInitialized) audio.close()
-        field?.finish(reason)
+        // No more frames or requests. Finish a sentence already in progress, or report the error.
+        if (::audio.isInitialized) {
+            if (reason == "COMPLETED") audio.finishPlayback()
+            if (reason == "CLOUD_ERROR" && message != null) {
+                audio.clear("TERMINAL")
+                audio.system(message, important = message.contains("kota", ignoreCase = true))
+            }
+        }
+        if (::audio.isInitialized && !audio.idle && (reason == "COMPLETED" || reason == "CLOUD_ERROR")) {
+            terminalAudio = host.lifecycleScope.launch {
+                try {
+                    audio.awaitIdle()
+                } finally {
+                    audio.close()
+                    field?.finish(reason)
+                }
+            }
+        } else {
+            if (::audio.isInitialized) audio.close()
+            field?.finish(reason)
+        }
         mark.visibility = View.GONE
+        quotaPause.visibility = View.GONE
         dialog.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (message != null) {
-            status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            if (terminalAudio == null || !audio.ready) status.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             status.text = when {
                 field == null || !::cloud.isInitialized -> message
                 field?.failed == true -> "$message Deneme kaydı yazılamadı."

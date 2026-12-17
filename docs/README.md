@@ -59,4 +59,4 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
-[Çevre Asistanı 0.11.0](../bulut/README.md) yürüyüş ve video denemelerinde Gemini yorumlarını ve seslendirme sonuçlarını karşılaştırmayı sağlar. POCO X6 Pro'da güncelleme, açılış ve kare sırası doğrulandı. Gerçek bulut gecikmesi ve yürüyüş sırasında zamanında ulaşan uyarı oranı için saha denemesi bekleniyor. [Deneme rehberi](../bulut/TEST_PLAN.md) · [POCO doğrulaması](../benchmark/results/bulut-0.11-poco.md)
+[Çevre Asistanı 0.12.1](../bulut/README.md) gönderim aralıklarını, kamera açısındaki değişimleri ve yürüyüş yönü tahmininin bulunup bulunmadığını raporlar. Son iki POCO yürüyüşü 0.11.1 sürümünde yapıldı. 16 istekte 11 yanıt alındı, dört çevre yorumu seslendirildi. Yeni sürümün cihaz ölçümü bekleniyor. [Deneme rehberi](../bulut/TEST_PLAN.md) · [POCO yürüyüş kayıtları ve doğrulama](../benchmark/results/bulut-0.12-poco.md)

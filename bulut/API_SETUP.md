@@ -6,7 +6,11 @@
 4. Ayarlar ve geçmiş → Manuel betimleme → Ayarlar ve API anahtarı → gizli alana yapıştır → modeli seç → Uygula. Pano geçmişinden anahtarı kaldırın. Robotics ER 2 Preview, ER 2 Live ve karşılaştırmayı sabit konumda, insansız deney sahnelerinde kullanın.
 5. Bir kareyi analiz et ile proje erişimini doğrulayın. 400 istek biçimine veya anahtara, 401/403 izne, 404 model erişimine, 429 kota veya hıza işaret edebilir. Hata halinde otomatik yeniden gönderim yapılmaz. Google kotasını ve proje durumunu kontrol etmeden yeniden başlatmayın.
 
-Yolculukta varsayılan En hızlı ayarı, yanıt tamamlanınca yeni kareyi beklemeden önce hazır kareleri kontrol eder. En son gönderilen kare tekrar gönderilmez. Ayarlar ve geçmiş → Analiz aralığı bölümünden değiştirebilirsiniz. Günlük cihaz sınırı yoktur. Manuel deneylerin hız ve oturum kontrolleri Geliştirici paneli → Deney ayarları bölümündedir. Google API kotası aynı projedeki istekler arasında paylaşılır.
+Yolculuk ve video denemesinde **En hızlı** ayarı, önceki isteğin bitmesini ve bilinen Google sınırını gözetir. Her istekte en yeni kare çifti seçilir. Yerel günlük yolculuk sınırı yoktur. Manuel deneylerin hız ve oturum kontrolleri Geliştirici paneli → Deney ayarları bölümündedir.
+
+Google hız sınırı bildirdiğinde uygulama sunucunun bekleme süresini dikkate alır. Dakikadaki istek sayısı (RPM) verilirse seçili model için saklanır. Dakikadaki token sayısı ayrı bir ölçüdür. Bu durumda uygulama RPM uydurmadan geçici olarak yavaşlar. Günlük kota dolduysa ya da limit sıfırsa otomatik denemeler durur. Kayıtlarda hata kodu, kota sınıfı, varsa süre ve sayısal sınır görünür. Ham hata metni saklanmaz.
+
+Projenin hızını [Google AI Studio](https://aistudio.google.com/rate-limit) üzerinden kontrol edin. [Google'ın kota açıklamasına](https://aistudio.google.com/docs/rate-limits) göre aynı projedeki anahtarlar sınırları paylaşır. Erişim düzeyiniz değişirse **Ayarlar ve geçmiş → Analiz aralığı → Google kotası** içinden ilgili modelin RPM değerini güncelleyin veya **Yeniden öğren** seçin. Yeni anahtar kaydedildiğinde öğrenilen sayısal sınırlar temizlenir.
 
 Anahtar cihazda Android Keystore ile korunan AES-GCM şifrelemesiyle saklanır. Ayarlardan Anahtarı sil ile temizleyin. Sızma şüphesinde AI Studio'dan iptal edin. Uygulama faturalandırma durumunu sorgulayamaz. Ücretli proje anahtarıyla aynı çağrı ücret doğurabilir. Yerel sayaç Google kotasını göstermez. Yolculuk ve manuel betimleme aynı şifreli anahtarı kullanır.
 
