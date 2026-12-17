@@ -210,7 +210,7 @@ class JourneyActivity : ComponentActivity() {
         label(getString(R.string.travel_mode), 21).typeface = Typeface.DEFAULT_BOLD
         travelChoices()
         cityHeader(152, homeCard = true)
-        val recent = button(R.string.history) { history.show() }
+        val recent = button(R.string.history) { history.showJourneys() }
         recent.leading(Symbol.History)
         recent.gravity = Gravity.START or Gravity.CENTER_VERTICAL
         recent.tint(Color.WHITE, Leaf.ink, Leaf.soft)
@@ -286,7 +286,7 @@ class JourneyActivity : ComponentActivity() {
         tool(Symbol.Settings, R.string.walk_settings) {
             val state = JourneyService.state.value
             AlertDialog.Builder(this).setTitle(R.string.walk_settings)
-                .setMessage(listOf(getString(if (state.freeWalk) R.string.free_walk else modeLabel()), state.audio, state.cloud).filter { it.isNotBlank() }.joinToString("\n"))
+                .setMessage(listOf(getString(if (state.freeWalk) R.string.free_walk else modeLabel()), state.audio.takeIf { !state.audioReady }.orEmpty()).filter { it.isNotBlank() }.joinToString("\n"))
                 .setPositiveButton(android.R.string.ok, null).show()
         }
         column.addView(header, LinearLayout.LayoutParams(-1, -2))
@@ -538,54 +538,71 @@ class JourneyActivity : ComponentActivity() {
             .setNegativeButton(android.R.string.cancel, null).show()
     }
 
-    private fun optionsDialog() {
-        val saved = runCatching { CloudKey(this).read().isNotBlank() }.getOrDefault(false)
-        val pictures = prefs.getBoolean(MARK_PICTURES, false)
-        val options = arrayOf(getString(R.string.model) + " · " + modelLabels[modelChoices.indexOf(selectedModel)],
-            getString(R.string.reports), "Başlangıç konumu", "Analiz aralığı · ${intervalLabel(intervalSeconds)}", "Son yolculuk",
-            if (saved) "Manuel betimleme · Anahtar kayıtlı" else "Manuel betimleme ve API anahtarı",
-            "Haritalar adımları · ${MapContext.status(this)}", "Videoyla dene",
-            "İşaretlere görüntü ekle · " + (if (pictures) "Açık" else "Kapalı"), "Deneme rehberi")
-        AlertDialog.Builder(this).setAdapter(ArrayAdapter(this, R.layout.menu_item, options)) { _, index ->
-            when (index) {
-                0 -> AlertDialog.Builder(this).setTitle(R.string.model)
-                    .setSingleChoiceItems(ArrayAdapter(this, R.layout.choice, modelLabels), modelChoices.indexOf(selectedModel)) { dialog, pos ->
-                        prefs.edit().putString("model", modelChoices[pos].id).apply()
-                        dialog.dismiss()
-                    }.show()
-                1 -> history.show()
-                2 -> originDialog()
-                3 -> intervalDialog()
-                4 -> {
-                    val summary = prefs.getString("summary", "Henüz yolculuk yok.")
-                    val review = JourneyService.state.value.review
-                    AlertDialog.Builder(this).setTitle(options[index]).setMessage("$summary\n$review".trim())
-                        .setPositiveButton("Kapat", null).show()
-                }
-                5 -> startActivity(Intent(this, MainActivity::class.java))
-                6 -> MapContext.settings(this)
-                7 -> if (saved) replay.show(selectedModel, intervalSeconds * 1000L)
-                    else askKey { replay.show(selectedModel, intervalSeconds * 1000L) }
-                8 -> AlertDialog.Builder(this).setTitle("İşaretlere görüntü ekle")
-                    .setMessage("Açarsanız yürüyüşte İşaretle’ye bastığınızda son iki kare ve varsa son model girdisi telefona kaydedilir. Bir denemede en fazla 12 görüntülü işaret tutulur. Görüntüler yalnızca görüntülü ZIP dosyasına eklenir. Kadrajda kişiler ve özel bilgiler görünebilir.")
-                    .setPositiveButton(if (pictures) "Kapat" else "Aç") { _, _ ->
-                        prefs.edit().putBoolean(MARK_PICTURES, !pictures).apply()
-                    }.setNegativeButton("Vazgeç", null).show()
-                9 -> AlertDialog.Builder(this).setTitle("İlk deneme")
-                    .setMessage("""
-                        1. Ayarlar ve geçmiş içinden modeli seçin. Ayarlar ve geçmiş içinden Videoyla dene ve Örneği oynat seçeneklerini açın. 24 saniyelik videoyu ekranda tutun.
-
-                        2. Minder 4. saniyede, terlikler 11. saniyede belirir. Deneme kayıtları’nda bu sözcükleri içeren seslerin ne zaman başladığı ve tamamlanıp tamamlanmadığı görünür.
-
-                        3. Yürüyüşte Haritalar rotayı tarif eder. Gerekirse rotayı seçip Başlat’a dokunun. Çevre Asistanı yeni bulguları kısaca söyler. Aynı sahnede sessizlik beklenir. Geciken yorumlar elenebilir.
-
-                        4. Bir sorun görürseniz bildirimde İşaretle’yi kullanın. Bitir’e dokunduktan sonra Deneme kayıtları’nda o anı seçip not ekleyin ve raporu kaydedin.
-
-                        İlk yürüyüşü refakatle, trafikten uzak bir alanda yapın. Sessizlik yolun açık olduğunu göstermez.
-                    """.trimIndent()).setPositiveButton("Kapat", null).show()
-            }
-        }.show()
+    private fun settingsMenu(title: Int, vararg actions: Pair<Int, () -> Unit>) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val dialog = AlertDialog.Builder(this).setTitle(title)
+            .setView(ScrollView(this).apply { addView(panel) })
+            .setNegativeButton(R.string.close_panel, null).create()
+        for ((label, action) in actions) {
+            panel.addView(Button(this).apply {
+                setText(label)
+                actionStyle()
+                tint(Color.WHITE, Leaf.ink, Leaf.green)
+                setOnClickListener { dialog.dismiss(); action() }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+        }
+        dialog.show()
     }
+
+    private fun optionsDialog() = settingsMenu(R.string.options,
+        R.string.change_origin to ::originDialog,
+        R.string.map_steps_settings to { MapContext.settings(this) },
+        R.string.developer_settings to ::developerOptions)
+
+    private fun developerOptions() = settingsMenu(R.string.developer_settings,
+        R.string.cloud_key_title to { askKey {} },
+        R.string.model to ::modelDialog,
+        R.string.analysis_interval to ::intervalDialog,
+        R.string.reports to { history.show() },
+        R.string.technical_summary to ::technicalSummary,
+        R.string.manual_description to { startActivity(Intent(this, MainActivity::class.java)) },
+        R.string.video_trial to {
+            if (hasCloudKey()) replay.show(selectedModel, intervalSeconds * 1000L)
+            else askKey { replay.show(selectedModel, intervalSeconds * 1000L) }
+        },
+        R.string.mark_pictures to ::pictureSettings,
+        R.string.trial_guide to {
+            AlertDialog.Builder(this).setTitle(R.string.trial_guide).setMessage(R.string.trial_guide_text)
+                .setPositiveButton(R.string.close_panel, null).show()
+        })
+
+    private fun modelDialog() {
+        AlertDialog.Builder(this).setTitle(R.string.model)
+            .setSingleChoiceItems(ArrayAdapter(this, R.layout.choice, modelLabels), modelChoices.indexOf(selectedModel)) { dialog, pos ->
+                prefs.edit().putString("model", modelChoices[pos].id).apply()
+                dialog.dismiss()
+            }.show()
+    }
+
+    private fun technicalSummary() {
+        val summary = prefs.getString("summary", getString(R.string.history_empty))
+        val review = JourneyService.state.value.review
+        AlertDialog.Builder(this).setTitle(R.string.technical_summary).setMessage("$summary\n$review".trim())
+            .setPositiveButton(R.string.close_panel, null).show()
+    }
+
+    private fun pictureSettings() {
+        val pictures = prefs.getBoolean(MARK_PICTURES, false)
+        AlertDialog.Builder(this).setTitle(R.string.mark_pictures).setMessage(R.string.mark_pictures_details)
+            .setPositiveButton(if (pictures) R.string.disable_setting else R.string.enable_setting) { _, _ ->
+                prefs.edit().putBoolean(MARK_PICTURES, !pictures).apply()
+            }.setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun hasCloudKey() = runCatching { CloudKey(this).read().isNotBlank() }.getOrDefault(false)
 
     private val intervalSeconds get() = prefs.getInt("journeyCadenceSeconds",
         prefs.getInt("intervalSeconds", 0).let { if (it == 5) 0 else it })
@@ -603,21 +620,21 @@ class JourneyActivity : ComponentActivity() {
     private fun askKey(afterSave: () -> Unit) {
         val input = EditText(this).apply {
             minHeight = dp(56)
-            hint = "Google AI Studio anahtarı"
+            hint = getString(R.string.cloud_key_title)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             isSaveEnabled = false; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             imeOptions = EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
         }
-        val dialog = AlertDialog.Builder(this).setTitle("Bulut anahtarını bir kez kaydet")
-            .setView(input).setNegativeButton("Vazgeç",null).setPositiveButton("Kaydet ve başlat",null).create()
+        val dialog = AlertDialog.Builder(this).setTitle(R.string.cloud_key_title)
+            .setView(input).setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.save_key, null).create()
         dialog.create()
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.setOnDismissListener { input.text.clear() }
         dialog.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val key = input.text.toString().trim()
-            if (key.length !in 12..512 || key.any { it.code !in 33..126 }) input.error = "Anahtarı kontrol edin"
-            else if (runCatching { CloudKey(this).save(key) }.isFailure) input.error = "Anahtar saklanamadı"
+            if (key.length !in 12..512 || key.any { it.code !in 33..126 }) input.error = getString(R.string.check_key)
+            else if (runCatching { CloudKey(this).save(key) }.isFailure) input.error = getString(R.string.key_save_failed)
             else { dialog.dismiss(); afterSave() }
         }
     }
@@ -625,8 +642,11 @@ class JourneyActivity : ComponentActivity() {
     private fun prepare(free: Boolean) {
         if (starting || JourneyService.state.value.active) return
         if (!free && target.text.isBlank()) { target.error = "Bir hedef girin"; target.requestFocus(); return }
-        if (runCatching { CloudKey(this).read() }.getOrNull().isNullOrBlank()) {
-            askKey { prepare(free) }; return
+        if (!hasCloudKey()) {
+            AlertDialog.Builder(this).setTitle(R.string.cloud_setup_title).setMessage(R.string.cloud_setup_details)
+                .setPositiveButton(R.string.options) { _, _ -> optionsDialog() }
+                .setNegativeButton(android.R.string.cancel, null).show()
+            return
         }
         if (!has(Manifest.permission.CAMERA) && askedCamera && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) {
             info = getString(R.string.camera_settings)

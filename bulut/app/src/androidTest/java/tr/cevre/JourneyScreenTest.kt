@@ -25,6 +25,48 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JourneyScreenTest {
+    @Test fun settingsAndHistoryKeepTechnicalToolsSeparate() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.getUiAutomation(android.app.UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+        val context = instrumentation.targetContext
+        fun node(id: Int): AccessibilityNodeInfo? {
+            automation.waitForIdle(250, 5000)
+            val name = context.getString(id)
+            return requireNotNull(automation.rootInActiveWindow).findAccessibilityNodeInfosByText(name)
+                .firstOrNull { it.text == name }
+        }
+        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val views = activity.findViewById<ViewGroup>(android.R.id.content).descendants
+                views.single { it.contentDescription == context.getString(R.string.options) }.performClick()
+            }
+            assertNotNull(node(R.string.change_origin))
+            assertNull(node(R.string.cloud_key_title))
+            assertNull(node(R.string.reports))
+            val developer = requireNotNull(node(R.string.developer_settings))
+            val bounds = android.graphics.Rect()
+            developer.getBoundsInScreen(bounds)
+            val minimum = (48 * context.resources.displayMetrics.density).toInt()
+            assertTrue(bounds.height() >= minimum && developer.isClickable)
+            assertTrue(developer.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertNotNull(node(R.string.model))
+            assertTrue(requireNotNull(node(R.string.cloud_key_title)).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            assertNotNull(node(R.string.cloud_key_title))
+            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            instrumentation.waitForIdleSync()
+            val title = context.getString(R.string.journey_history)
+            automation.executeAndWaitForEvent({
+                scenario.onActivity { it.click(R.string.history) }
+            }, { event ->
+                event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                    event.text.any { it.toString() == title }
+            }, 5000)
+            assertNotNull(node(R.string.journey_history))
+            assertNull(node(R.string.reports))
+            assertNull(node(R.string.technical_summary))
+        }
+    }
+
     @Test fun directionsRespectPreviewModeAndOneTimeHandoff() {
         val ready = JourneyState(active = true, ready = true, audioReady = true)
         assertTrue(ready.shouldOpenMaps(true))

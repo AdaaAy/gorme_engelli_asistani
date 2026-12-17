@@ -59,6 +59,8 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 
 ## Bulut
 
+Ayarlar, başlangıç konumu ve Haritalar adımlarını gösterir. API anahtarı, model ve teknik kayıtlar Geliştirici seçenekleri bölümündedir. Ana ekrandaki Geçmiş yolculukların tarihini, saatini ve ulaşım türünü gösterir.
+
 Yürüyüşte bağlantı, kota ve kamera sorunları ayrı Türkçe uyarılarla gösteriliyor.
 Kesinti öncesindeki görüntüler geçersiz kılınıyor. Ses sırasındaki ve okunmakta olan
 betimlemelerde aynı 7 saniyelik sınır uygulanıyor. Otomatik testlerde örnek hata

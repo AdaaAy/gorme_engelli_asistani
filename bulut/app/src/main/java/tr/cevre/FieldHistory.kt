@@ -132,6 +132,18 @@ internal class FieldHistory(private val host: ComponentActivity) {
         return "$stamp · ${source(header)}\n${header.str("model")}"
     }
 
+    fun showJourneys() = load(action = {
+        sessions().filter { it.str("source") == "walk" }
+    }) { journeys ->
+        val message = journeys.mapNotNull { header ->
+            val timestamp = header.number("startedEpochMs") ?: return@mapNotNull null
+            val mode = if (header.str("mode") == "transit") R.string.transit else R.string.walking
+            host.getString(R.string.history_entry, date.format(Instant.ofEpochMilli(timestamp)), host.getString(mode))
+        }.joinToString("\n\n").ifBlank { host.getString(R.string.history_empty) }
+        AlertDialog.Builder(host).setTitle(R.string.journey_history).setMessage(message)
+            .setPositiveButton(R.string.close_panel, null).show()
+    }
+
     fun show() = load(action = { sessions() }) { sessions ->
         val builder = AlertDialog.Builder(host).setTitle("Deneme geçmişi").setNegativeButton("Kapat", null)
         val dialog = builder.create()

@@ -2,9 +2,9 @@
 
 ## 1. Evde aynı sahneyi iki modelle deneyin
 
-1. Güncelleme olarak kurun. **Ayarlar ve geçmiş → Çevreyi yorumlayan model → Gemini 3.5 Flash-Lite**, **Ayarlar ve geçmiş → Analiz aralığı → En hızlı** seçin. İnternet bağlantısı ve Türkçe cihaz sesi gerekiyor.
-2. **Ayarlar ve geçmiş → Videoyla dene → Örneği oynat** yolunu izleyin. Hedef yazmanız gerekmez. 24 saniye boyunca ekranı açık tutun. Video sesi kapalıdır. Seçilen modelin yorumlarını uygulama seslendirir.
-3. Minder 4. saniyede, terlikler 11. saniyede belirir. **Ayarlar ve geçmiş → Deneme kayıtları** içindeki en yeni oturumu açın. Sistem bu sözcüklerin geçtiği cümlelerin başlama zamanını ve tamamlanma durumunu gösterir. Farklı bir kelime kullanılması veya hatalı bir cümlede sözcüğün geçmesi sonucu etkiler.
+1. Güncelleme olarak kurun. **Ayarlar → Geliştirici seçenekleri → Çevreyi yorumlayan model → Gemini 3.5 Flash-Lite**, **Ayarlar → Geliştirici seçenekleri → Analiz aralığı → En hızlı** seçin. İnternet bağlantısı ve Türkçe cihaz sesi gerekiyor.
+2. **Ayarlar → Geliştirici seçenekleri → Videoyla dene → Örneği oynat** yolunu izleyin. Hedef yazmanız gerekmez. 24 saniye boyunca ekranı açık tutun. Video sesi kapalıdır. Seçilen modelin yorumlarını uygulama seslendirir.
+3. Minder 4. saniyede, terlikler 11. saniyede belirir. **Ayarlar → Geliştirici seçenekleri → Deneme kayıtları** içindeki en yeni oturumu açın. Sistem bu sözcüklerin geçtiği cümlelerin başlama zamanını ve tamamlanma durumunu gösterir. Farklı bir kelime kullanılması veya hatalı bir cümlede sözcüğün geçmesi sonucu etkiler.
 4. Aynı videoyu **Robotics ER 2 Live** ile tekrar oynatın. Vaktiniz varsa her modelle üçer kez deneyin. **Deneme kayıtları → Modelleri karşılaştır** ekranında güncel yanıt sayısını ve ses başlangıç sürelerini birlikte okuyun. İstekleri zaman aşımına uğrayan bir model yalnızca hızlı cevaplarının ortancasıyla iyi görünebilir.
 
 ## 2. Kısa yürüyüş
