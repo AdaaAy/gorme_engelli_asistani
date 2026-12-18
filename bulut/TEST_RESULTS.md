@@ -2,7 +2,9 @@
 
 - Routes API, doğru uygulama kimliği ve sertifika başlıklarıyla HTTP 200 döndürdü. Hatalı kimlik ve sertifika başlıklarıyla istek HTTP 403 olarak reddedildi.
 - Emülatörde Konak Meydanı → Konak İskelesi yaya rotası uygulama içinde gerçek harita ve yeşil güzergâh çizgisiyle görüntülendi (426 m, yaklaşık 6 dakika). Harita atfını örten panel boşluğu düzeltildi ve yeniden görsel olarak doğrulandı.
-- Anahtarlı debug APK derlendi, 59 birim testi geçti ve lint 0 hata bildirdi. Galaxy Tab A9+ (SM-X210) üzerinde kurulum, Wi-Fi ve konum izni sonrası canlı toplu taşıma güzergâhı ile hat ve biniş/iniş durağı bilgilerinin önizlemesi doğrulandı. Yolculuk başlatıldığında kamera kareleri alındı ve Gemini isteği gönderildi; servis KEY hatasıyla sonlandı. Geçerli Gemini anahtarıyla eş zamanlı kamera ve rota sesi, GPS adım takibi ve saha doğrulaması bekliyor.
+- Anahtarlı debug APK derlendi, 59 birim testi geçti ve lint 0 hata bildirdi. Galaxy Tab A9+ (SM-X210) üzerinde kurulum, Wi-Fi ve konum izni sonrası canlı toplu taşıma güzergâhı ile hat ve biniş/iniş durağı bilgilerinin önizlemesi doğrulandı. Yolculuk başlatıldığında kamera kareleri alındı ve Gemini isteği gönderildi; servis KEY hatasıyla sonlandı. Kullanıcı Gemini anahtarı kurulumunu atladığı için bağımsız canlı rota/ses testi çalıştırıldı: Routes API'den alınan yaya adımı iki simüle GPS ölçümüyle etkinleşti ve Galaxy Tab A9+ üzerinde mevcut JourneyAudio Türkçe TTS anonsunun tamamlanma geri çağrısı doğrulandı (1 test geçti). Gerçek hareketle GPS adım geçişi ve eş zamanlı canlı Gemini analizi bekliyor.
+
+Anahtarları yerel dosyaya ekleyerek isteğe bağlı rota/ses testini çalıştırma: `adb shell am instrument -w -e liveRoute true -e class tr.cevre.LiveRouteSpeechTest#realRouteStepIsSpokenWithSimulatedPosition tr.cevre.asistan.test/androidx.test.runner.AndroidJUnitRunner`. Bu test gerçek rota isteği yapar ve örnek konum ölçümleri kullanır.
 
 # Uygulama içi rota geliştirme adayı • 18 Aralık 2026
 

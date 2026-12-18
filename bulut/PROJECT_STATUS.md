@@ -1,6 +1,6 @@
 # Durum • 18 Aralık 2026
 
-Uygulama içi gerçek harita, Routes API rota önizleme ve GPS tabanlı Türkçe adım anonsları geliştirildi. Kamera servisi bağımsızdır. Google Cloud anahtarlarıyla emülatörde gerçek harita/yaya güzergâhı ve Galaxy Tab A9+ üzerinde canlı toplu taşıma önizlemesi doğrulandı. Kamera isteği geçersiz Gemini anahtarıyla reddedildi; geçerli anahtarla eş zamanlı ses/kamera ve GPS adım takibi doğrulaması bekliyor. [Kurulum](API_SETUP.md).
+Uygulama içi gerçek harita, Routes API rota önizleme ve GPS tabanlı Türkçe adım anonsları geliştirildi. Kamera servisi bağımsızdır. Google Cloud anahtarlarıyla emülatörde gerçek harita/yaya güzergâhı ve Galaxy Tab A9+ üzerinde canlı toplu taşıma önizlemesi doğrulandı. Kamera isteği Gemini anahtarıyla reddedildi. Galaxy Tab A9+ üzerinde canlı Routes API adımının simüle GPS konumlarıyla Türkçe TTS tamamlaması bağımsız olarak doğrulandı; gerçek GPS hareketi ve eş zamanlı canlı Gemini analizi bekliyor. [Kurulum](API_SETUP.md).
 
 ## 13 Aralık 2026
 
