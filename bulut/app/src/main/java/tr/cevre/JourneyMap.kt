@@ -78,8 +78,10 @@ internal class JourneyMap(context: Context, owner: LifecycleOwner, private val f
                 google.addMarker(MarkerOptions().position(route.points.last()).title(context.getString(R.string.route_destination)))
                 val bounds = LatLngBounds.builder().apply { route.points.forEach { include(it) } }.build()
                 if (!follow) doOnLayout {
-                    if (drawn === route && width > 64 && height > 64)
-                        google.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, width, height, 32))
+                    if (drawn === route && width > 0 && height > 0) {
+                        val padding = minOf((40 * resources.displayMetrics.density).toInt(), width / 3, height / 3)
+                        google.moveCamera(CameraUpdateFactory.newLatLngBounds(bounds, width, height, padding))
+                    }
                 }
             }
         }

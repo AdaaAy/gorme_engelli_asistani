@@ -241,7 +241,7 @@ class JourneyActivity : ComponentActivity() {
         button(R.string.edit_destination) { showPreview(false) }
         previewMap = JourneyMap(this, this)
         column.addView(previewMap, LinearLayout.LayoutParams(-1, dp(mapHeight(420))))
-        column = sheet()
+        column = sheet(overlap = false)
         previewMode = label("").apply { badge() }
         previewName = heading(R.string.preview)
         button(R.string.preview_maps) { requestPreview() }.leading(Symbol.Map)
@@ -486,10 +486,10 @@ class JourneyActivity : ComponentActivity() {
         })
     }
 
-    private fun sheet() = section().apply {
+    private fun sheet(overlap: Boolean = true) = section().apply {
         background = surface(Color.WHITE, Color.WHITE).apply { cornerRadius = dp(26).toFloat() }
         setPadding(dp(18), dp(22), dp(18), dp(14))
-        (layoutParams as LinearLayout.LayoutParams).topMargin = -dp(22)
+        (layoutParams as LinearLayout.LayoutParams).topMargin = if (overlap) -dp(22) else 0
     }
 
     private fun TextView.badge() {

@@ -6,7 +6,7 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
-Çevre Asistanı bulut prototipinde uygulama içi Maps SDK haritası, Routes API ile güzergâh çizimi ve GPS tabanlı Türkçe adım anonsları eklendi. Kamera servisi ayrı çalışır. [ADR 0009](adr/0009-bulut-uygulama-ici-rota.md) ve [anahtar kurulumu](../bulut/API_SETUP.md). Google Cloud anahtarlarıyla canlı rota, fiziksel cihazda eş zamanlı ses/kamera ve TalkBack doğrulaması bekliyor.
+Çevre Asistanı bulut prototipinde uygulama içi Maps SDK haritası, Routes API ile güzergâh çizimi ve GPS tabanlı Türkçe adım anonsları eklendi. Kamera servisi ayrı çalışır. [ADR 0009](adr/0009-bulut-uygulama-ici-rota.md) ve [anahtar kurulumu](../bulut/API_SETUP.md). Google Cloud anahtarlarıyla emülatörde gerçek harita ve yaya rotası doğrulandı. Fiziksel cihazda GPS, eş zamanlı ses/kamera ve TalkBack doğrulaması bekliyor.
 
 | Yolculuk adımı | Durum ve doğrulama | Sıradaki adım |
 |---|---|---|

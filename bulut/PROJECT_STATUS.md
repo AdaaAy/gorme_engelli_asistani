@@ -1,6 +1,6 @@
 # Durum • 18 Aralık 2026
 
-Uygulama içi gerçek harita, Routes API rota önizleme ve GPS tabanlı Türkçe adım anonsları geliştirildi. Kamera servisi bağımsızdır. Google Cloud anahtarları henüz etkinleştirilmedi; canlı güzergâh ve fiziksel cihaz doğrulaması bekliyor. [Kurulum](API_SETUP.md).
+Uygulama içi gerçek harita, Routes API rota önizleme ve GPS tabanlı Türkçe adım anonsları geliştirildi. Kamera servisi bağımsızdır. Google Cloud anahtarlarıyla emülatörde gerçek harita ve yaya güzergâhı doğrulandı; fiziksel cihaz üzerinde GPS, sesli rota ve kamera akışı doğrulaması bekliyor. [Kurulum](API_SETUP.md).
 
 ## 13 Aralık 2026
 

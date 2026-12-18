@@ -1,3 +1,9 @@
+# Canlı Google Haritalar denemesi • 18 Aralık 2026
+
+- Routes API, doğru uygulama kimliği ve sertifika başlıklarıyla HTTP 200 döndürdü. Hatalı kimlik ve sertifika başlıklarıyla istek HTTP 403 olarak reddedildi.
+- Emülatörde Konak Meydanı → Konak İskelesi yaya rotası uygulama içinde gerçek harita ve yeşil güzergâh çizgisiyle görüntülendi (426 m, yaklaşık 6 dakika). Harita atfını örten panel boşluğu düzeltildi ve yeniden görsel olarak doğrulandı.
+- Anahtarlı debug APK derlendi, 59 birim testi geçti ve lint 0 hata bildirdi. Galaxy Tab A9+ (SM-X210) üzerinde kurulum başarılı; canlı cihaz denemesi için ağ bağlantısı ve tablette Gemini anahtarının yapılandırılması bekleniyor.
+
 # Uygulama içi rota geliştirme adayı • 18 Aralık 2026
 
 - Debug APK ve Android test APK derlendi. Maps'in geçişli Fragment sürümü 1.8.9 ile güncellendi; lint 0 hata, 84 uyarı ve 1 ipucu bildirdi.
