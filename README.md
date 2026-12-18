@@ -71,4 +71,4 @@ cd ml && python -m venv .venv && .venv/Scripts/activate && pip install -r requir
 
 ## Bulut
 
-[Çevre Asistanı 0.11.0](bulut/README.md) bağımsız Android prototipidir. Google Haritalar yol tarifini verirken seçilen Gemini modeli görünür geçiş alanını değerlendirir. Yürüyüş ve video denemelerinde uygulama model yanıtlarını, gecikmeleri ve seslendirme sonuçlarını kaydeder. [Deneme rehberi](bulut/TEST_PLAN.md) · [POCO doğrulaması](benchmark/results/bulut-0.11-poco.md)
+[Çevre Asistanı 0.11.0](bulut/README.md) bağımsız Android prototipidir. Uygulama içindeki Google haritası ve rota takibi geliştirilirken seçilen Gemini modeli görünür geçiş alanını değerlendirir. Canlı rota için [Google Cloud kurulumu](bulut/API_SETUP.md) bekliyor. Yürüyüş ve video denemelerinde uygulama model yanıtlarını, gecikmeleri ve seslendirme sonuçlarını kaydeder. [Deneme rehberi](bulut/TEST_PLAN.md) · [POCO doğrulaması](benchmark/results/bulut-0.11-poco.md)

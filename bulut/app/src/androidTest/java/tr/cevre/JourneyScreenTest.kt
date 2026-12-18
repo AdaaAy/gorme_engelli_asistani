@@ -58,11 +58,8 @@ class JourneyScreenTest {
                         }
                     }
                     awaitState("Camera ready. Free walk = $free") { it.active && it.ready && it.freeWalk == free }
-                    if (!free && monitor.hits == 0) {
-                        scenario.onActivity { if (monitor.hits == 0) it.click(R.string.walk_map) }
-                    }
                     awaitState("Offline warning") { it.delayNotice == context.getString(R.string.walk_connection) }
-                    assertEquals(1, monitor.hits)
+                    assertEquals(0, monitor.hits)
                     scenario.onActivity { it.click(R.string.walk_pause) }
                     awaitState("Analysis paused") { it.paused && it.visual == null && it.frame == null }
                     scenario.onActivity { it.click(R.string.walk_resume) }
@@ -120,57 +117,40 @@ class JourneyScreenTest {
         }
     }
 
-    @Test fun directionsRespectPreviewModeAndOneTimeHandoff() {
-        val ready = JourneyState(active = true, ready = true, audioReady = true)
-        assertTrue(ready.shouldOpenMaps(true))
-        assertFalse(ready.shouldOpenMaps(false))
-        for (state in listOf(ready.copy(freeWalk = true), ready.copy(paused = true),
-            ready.copy(audioReady = false), ready.copy(ready = false), ready.copy(mapsOpened = true))) {
-            assertFalse(state.shouldOpenMaps(true))
-        }
-        val name = "İzmir & Çevresi #1"
-        val walk = directionsUri(name, "", false, true)
-        assertEquals(name, walk.getQueryParameter("destination"))
-        assertEquals("navigate", walk.getQueryParameter("dir_action"))
-        assertEquals("walking", walk.getQueryParameter("travelmode"))
-        assertNull(directionsUri(name, "", false, false).getQueryParameter("dir_action"))
-        val transit = directionsUri(name, "", true, true)
-        assertEquals("transit", transit.getQueryParameter("travelmode"))
-        assertNull(transit.getQueryParameter("dir_action"))
-        val from = directionsUri(name, "Üçyol", false, true)
-        assertNull(from.getQueryParameter("dir_action"))
-        assertEquals("Üçyol", from.getQueryParameter("origin"))
+    @Test fun routeResponseIncludesTransitStopsAndLine() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val json = org.json.JSONObject("""
+            {"routes":[{"distanceMeters":500,"duration":"120s","polyline":{"encodedPolyline":"_p~iF~ps|U_ulLnnqC"},
+              "legs":[{"steps":[{"travelMode":"TRANSIT","polyline":{"encodedPolyline":"_p~iF~ps|U_ulLnnqC"},
+                "transitDetails":{"stopDetails":{"departureStop":{"name":"Durak A"},"arrivalStop":{"name":"Durak B"}},
+                "transitLine":{"nameShort":"619"},"headsign":"Ulukent"}}]}]}]}
+        """.trimIndent())
+        val route = routeFromJson(json, context)
+        assertEquals(500, route.meters)
+        assertEquals(120L, route.seconds)
+        assertEquals(2, route.points.size)
+        assertTrue(route.steps.single().transit)
+        val instruction = route.steps.single().instruction
+        for (value in listOf("619", "Ulukent", "Durak A", "Durak B")) assertTrue(instruction.contains(value))
     }
 
-    @Test fun mapButtonReturnsWithoutResendingDirections() {
+    @Test fun routePreviewRemainsInApplication() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val manager = instrumentation.targetContext.packageManager
-        org.junit.Assume.assumeNotNull(manager.getLaunchIntentForPackage(MAPS_PACKAGE))
-        ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
-            val route = instrumentation.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply {
-                addDataScheme("https")
-            }, null, true)
-            val resume = instrumentation.addMonitor(IntentFilter(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }, null, true)
-            try {
+        val external = instrumentation.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply {
+            addDataScheme("https")
+        }, null, true)
+        try {
+            ActivityScenario.launch(JourneyActivity::class.java).use { scenario ->
                 scenario.onActivity {
                     it.findViewById<ViewGroup>(android.R.id.content).descendants
                         .filterIsInstance<EditText>().single().setText("Konak")
-                    JourneyService.state.value = JourneyState(active = true, ready = true)
+                    it.click(R.string.preview)
+                    assertTrue(it.visible(R.string.start_trip))
+                    assertEquals(0, external.hits)
                 }
-                instrumentation.waitForIdleSync()
-                scenario.onActivity { it.click(R.string.walk_map) }
-                assertEquals(1, route.hits)
-                assertTrue(JourneyService.state.value.mapsOpened)
-                scenario.onActivity { it.click(R.string.walk_map) }
-                assertEquals(1, resume.hits)
-                assertEquals(1, route.hits)
-            } finally {
-                instrumentation.removeMonitor(route)
-                instrumentation.removeMonitor(resume)
-                JourneyService.state.value = JourneyState()
             }
+        } finally {
+            instrumentation.removeMonitor(external)
         }
     }
 
@@ -217,7 +197,7 @@ class JourneyScreenTest {
                             spatial = SpatialRole(Priority.P1, "orta", "Önünde bir direk var.", 1, impact = it))
                         WalkVisual(WalkStamp.read(frame, 0), frame, Scene(true, "", listOf(obstacle)))
                     }
-                    JourneyService.state.value = JourneyState(active = true, ready = true, paused = paused, mapsOpened = paused,
+                    JourneyService.state.value = JourneyState(active = true, ready = true, paused = paused,
                         frame = if (paused) null else frame, visual = visual)
                 }
                 automation.waitForIdle(250, 5000)
@@ -226,7 +206,7 @@ class JourneyScreenTest {
                 assertEquals(if (impact == "full") android.view.View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
                     else android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE, card.liveRegion)
                 val action = if (paused) R.string.resume_description else R.string.pause_description
-                for (id in listOf(action, if (paused) R.string.maps else R.string.open_maps, R.string.finish_trip)) {
+                for (id in listOf(action, R.string.walk_map, R.string.finish_trip)) {
                     val name = context.getString(id)
                     assertTrue(name, root.findAccessibilityNodeInfosByText(name).any {
                         it.isClickable && it.contentDescription == name

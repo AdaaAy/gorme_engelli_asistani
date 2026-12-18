@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.Executors
 import kotlin.math.atan
@@ -34,7 +35,7 @@ internal data class JourneyState(val active: Boolean = false, val ready: Boolean
     val cloud: String = "", val review: String = "", val audioReady: Boolean = false,
     val frame: WalkFrame? = null, val visual: WalkVisual? = null,
     val cameraLost: Boolean = false, val cameraWarning: String = "", val delayNotice: String = "",
-    val freeWalk: Boolean = false, val mapsOpened: Boolean = false)
+    val freeWalk: Boolean = false)
 
 internal fun JourneyState.changeAnalysis(action: String): JourneyState {
     if (!active || !ready) return this
@@ -54,6 +55,8 @@ class JourneyService : Service(), LifecycleOwner {
     override fun onBind(intent: Intent?): IBinder? = null
     companion object {
         internal val state = MutableStateFlow(JourneyState())
+        internal val routeState = MutableStateFlow(RouteView())
+        const val ROUTE_RETRY = "tr.cevre.journey.ROUTE_RETRY"
         const val FREE_WALK = "freeWalk"
         const val START = "tr.cevre.journey.START"
         const val STOP = "tr.cevre.journey.STOP"
@@ -94,6 +97,16 @@ class JourneyService : Service(), LifecycleOwner {
     private var noticeVersion = 0
     @Volatile private var cloud: JourneyCloud? = null
     private var cloudStatus = ""
+    private val routeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var routeJob: Job? = null
+    private var routeProgress: RouteProgress? = null
+    private var routeDestination = ""
+    private var routeOrigin = ""
+    private var routeTransit = false
+    private var routeFailed = false
+    private var lastRouteSpeech = ""
+    private var routeMessage = ""
+    private var routeConfirmed = false
 
     override fun onCreate() {
         super.onCreate()
@@ -118,7 +131,6 @@ class JourneyService : Service(), LifecycleOwner {
                 main.removeCallbacks(expireVisual)
                 state.value = next
                 field?.event(if (paused) "paused" else "resumed")
-                MapContext.reset()
                 lastCameraState = ""
                 pendingWarning = ""
                 lastGood = clock()
@@ -127,6 +139,17 @@ class JourneyService : Service(), LifecycleOwner {
                 val message = getString(if (paused) R.string.walk_paused else R.string.analysis_resumed)
                 update(message)
                 narration?.system(message)
+            } else if (!isStarted) stopSelf()
+            ROUTE_RETRY -> if (isStarted && !ending && !state.value.freeWalk) {
+                routeJob?.cancel()
+                routeJob = null
+                routeProgress = null
+                routeFailed = false
+                routeConfirmed = false
+                routeOrigin = ""
+                routeMessage = ""
+                lastRouteSpeech = ""
+                routeState.value = RouteView()
             } else if (!isStarted) stopSelf()
             STOP -> if (isStarted) finishJourney(getString(R.string.trip_finished)) else stopSelf()
             else -> if (!isStarted) stopSelf()
@@ -166,10 +189,13 @@ class JourneyService : Service(), LifecycleOwner {
             state.value = JourneyState(active = true, freeWalk = free, message = "Kamera hazırlanıyor.")
             val model = Model.entries.first { it.id == intent.getStringExtra("model") }
             val intervalMs = intent.getIntExtra("intervalSeconds", 0).coerceIn(0, 30) * 1000L
-            MapContext.reset()
+            routeState.value = RouteView()
+            routeDestination = intent.getStringExtra("destination").orEmpty()
+            routeOrigin = intent.getStringExtra("origin").orEmpty()
+            routeTransit = intent.getBooleanExtra("transit", false)
             val log = FieldLog(this, model.id, intervalMs, intent.getBooleanExtra("transit", false))
             field = log
-            log.event("route", null, clock(), "context" to if (free) "free_walk" else MapContext.status(this))
+            log.event("route", null, clock(), "context" to if (free) "free_walk" else "in_app")
             val speaker = JourneyAudio(this, log, { base, now, age ->
                 val session = cloud
                 if (session == null) "STOPPED" else session.rejection(base, now, age)
@@ -197,7 +223,7 @@ class JourneyService : Service(), LifecycleOwner {
                     if (!state.value.cameraLost && state.value.cameraWarning.isBlank()) speaker.discard("CLOUD_DELAY")
                     state.value = state.value.copy(visual = null, delayNotice = text)
                 }
-            }) { MapContext.snapshot(this) }
+            }) { null }
             cloud?.start()
             heading.start(fine)
             lastGood = clock()
@@ -398,6 +424,7 @@ class JourneyService : Service(), LifecycleOwner {
                     narration?.system(warning)
                 } else if (age <= 3500) cloud?.checkHealth(now)
             }
+            updateRoute(now)
             narration?.check()
             val audio = narration?.status.orEmpty()
             if (state.value.audio != audio) state.value = state.value.copy(audio = audio, audioReady = narration?.ready == true)
@@ -406,6 +433,63 @@ class JourneyService : Service(), LifecycleOwner {
                 narration?.system("Deneme kaydı durdu. Çevre analizi sürüyor.")
             }
             main.postDelayed(this, 1000)
+        }
+    }
+
+    private fun updateRoute(now: Long) {
+        val journey = state.value
+        if (!journey.active || journey.freeWalk || ending || terminal) return
+        val position = heading.currentLocation()
+        val point = position?.routePosition(now)
+        val progress = routeProgress
+        if (progress == null) {
+            if (routeFailed || routeJob?.isActive == true) return
+            if (!BuildConfig.MAPS_AVAILABLE || BuildConfig.ROUTES_API_KEY.isBlank()) {
+                routeFailed = true
+                routeState.value = RouteView(status = R.string.route_keys_missing)
+                return
+            }
+            if (point == null && routeOrigin.isBlank()) {
+                routeState.value = RouteView(status = R.string.route_waiting)
+                return
+            }
+            routeState.value = RouteView(status = R.string.route_loading)
+            routeJob = routeScope.launch {
+                try {
+                    val route = RoutesClient(this@JourneyService).compute(routeOrigin, point, routeDestination, routeTransit)
+                    routeProgress = RouteProgress(route)
+                    routeState.value = RouteView(route, point)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    routeFailed = true
+                    routeState.value = RouteView(status = R.string.route_error)
+                }
+            }
+            return
+        }
+        val previous = routeState.value
+        val result = if (point == null) {
+            progress.invalidate()
+            previous.copy(position = null, instruction = "", status = R.string.route_waiting, finished = false)
+        } else progress.update(point, requireNotNull(position).elapsedRealtimeNanos)
+        routeState.value = result
+        if (result.stepIndex != previous.stepIndex) lastRouteSpeech = ""
+        routeConfirmed = result.status == R.string.route_active && journey.ready &&
+            (!journey.cameraLost && journey.cameraWarning.isBlank() && journey.delayNotice.isBlank() ||
+                result.route?.steps?.getOrNull(result.stepIndex)?.transit == true &&
+                journey.cameraWarning == getString(R.string.camera_riding))
+        routeMessage = if (result.finished) getString(R.string.route_arrived) else result.instruction
+        if (result.status != previous.status && result.status in listOf(R.string.route_off_route, R.string.route_waiting)) {
+            narration?.navigation(getString(result.status), { routeState.value.status == result.status })
+            lastRouteSpeech = ""
+        }
+        if (routeMessage.isNotBlank() && routeMessage != lastRouteSpeech &&
+            (routeConfirmed || result.finished)) {
+            val text = routeMessage
+            narration?.navigation(text, { routeMessage == text && (routeConfirmed || routeState.value.finished) }) {
+                if (routeMessage == text) lastRouteSpeech = text
+            }
         }
     }
 
@@ -424,7 +508,8 @@ class JourneyService : Service(), LifecycleOwner {
         ending = true
         main.removeCallbacks(expireFrame)
         main.removeCallbacks(expireVisual)
-        MapContext.reset()
+        routeScope.cancel()
+        routeState.value = RouteView()
         cloud?.close()
         narration?.close()
         if (isStarted) {

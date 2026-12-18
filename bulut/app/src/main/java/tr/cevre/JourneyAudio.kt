@@ -78,7 +78,7 @@ internal class JourneyAudio(
     private val voice = Voice(context, ::finished, ::started).apply { navigationAudio = true }
     private data class Utterance(
         val id: Int, val text: String, val enqueued: Long, val walk: WalkSpeech? = null,
-        var started: Boolean = false, var waitReason: String? = null
+        var started: Boolean = false, var waitReason: String? = null, val valid: (() -> Boolean)? = null, val delivered: (() -> Unit)? = null
     )
     private var nextId = 0
     private var queued: Utterance? = null
@@ -132,6 +132,14 @@ internal class JourneyAudio(
         check()
     }
 
+    // Route prompts share the same voice and yield to camera warnings.
+    fun navigation(text: String, valid: () -> Boolean, delivered: (() -> Unit)? = null): Boolean {
+        if (closed || !ready || running != null || queued != null || !valid()) return false
+        queued = Utterance(++nextId, text, clock(), valid = valid, delivered = delivered)
+        check()
+        return true
+    }
+
     fun check() {
         if (closed) return
         val now = clock()
@@ -142,11 +150,12 @@ internal class JourneyAudio(
         }
         val active = running
         active?.walk?.invalidAt(now, rejection)?.let { stopRunning(it) }
+        if (active?.valid?.invoke() == false) stopRunning("ROUTE_CHANGED")
         val entry = queued ?: return
         main.removeCallbacks(retry)
         val waited = now - entry.enqueued
         val invalid = entry.walk?.invalidAt(now, rejection)
-        if (invalid != null || (entry.walk == null && waited > 4000)) {
+        if (invalid != null || entry.valid?.invoke() == false || (entry.walk == null && waited > 4000)) {
             queued = null
             drop(entry, invalid ?: "EXPIRED")
             return
@@ -179,7 +188,11 @@ internal class JourneyAudio(
         val entry = running?.takeIf { it.id == notice.id } ?: return
         val item = entry.walk
         if (item == null) {
-            field.event("system_started", null, at, "text" to entry.text)
+            if (entry.valid?.invoke() == false) {
+                stopRunning("ROUTE_CHANGED")
+                return
+            }
+            if (entry.valid == null) field.event("system_started", null, at, "text" to entry.text)
         } else {
             val invalid = item.invalidAt(at, rejection)
             if (invalid != null) {
@@ -202,7 +215,8 @@ internal class JourneyAudio(
         val item = entry.walk
         val result = stopReason ?: if (!entry.started && end == AudioEnd.DONE) "NO_START" else end.name
         if (item == null) {
-            field.event("system_finished", null, at, "reason" to result)
+            if (entry.valid == null) field.event("system_finished", null, at, "reason" to result)
+            if (result == AudioEnd.DONE.name && entry.started) entry.delivered?.invoke()
         } else {
             val done = result == AudioEnd.DONE.name && item.proposal.current
             if (done) completedCount++

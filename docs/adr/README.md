@@ -21,3 +21,5 @@ Bekleyen kararlar: çıkarım motoru (LiteRT vs ONNX Runtime Mobile), nesne tesp
 (YOLO11n / YOLO26n / MobileNet SSD), harita sağlayıcısı (Google Routes vs Mapbox).
 
 [0008 · Bulut prototipi](0008-bulut.md)
+
+[0009 · Bulut prototipinde uygulama içi rota](0009-bulut-uygulama-ici-rota.md)

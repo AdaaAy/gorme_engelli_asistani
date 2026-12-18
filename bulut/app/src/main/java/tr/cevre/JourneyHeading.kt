@@ -65,6 +65,8 @@ internal class JourneyHeading(context: Context) : SensorEventListener, LocationL
     override fun onProviderEnabled(provider: String) {}
     @Deprecated("Android compatibility") override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
 
+    fun currentLocation(): Location? = fix?.location
+
     fun view(now: Long, horizontalFov: Double): TravelView {
         val position = fix ?: return TravelView()
         val loc = position.location

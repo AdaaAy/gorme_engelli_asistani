@@ -24,7 +24,12 @@ import androidx.core.view.*
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.*
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import android.location.LocationManager
+import android.location.LocationListener
+import android.location.Location
 
 internal fun journeyPermissions(freeWalk: Boolean, optionalAsked: Boolean, has: (String) -> Boolean) = buildList {
     if (!has(Manifest.permission.CAMERA)) add(Manifest.permission.CAMERA)
@@ -36,19 +41,6 @@ internal fun journeyPermissions(freeWalk: Boolean, optionalAsked: Boolean, has: 
     if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
         add(Manifest.permission.POST_NOTIFICATIONS)
     }
-}
-
-internal fun JourneyState.shouldOpenMaps(pending: Boolean) =
-    pending && active && ready && audioReady && !paused && !freeWalk && !mapsOpened
-
-internal fun directionsUri(destination: String, origin: String, transit: Boolean, navigate: Boolean): Uri {
-    val builder = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
-        .appendQueryParameter("api", "1")
-        .appendQueryParameter("destination", destination.trim())
-        .appendQueryParameter("travelmode", if (transit) "transit" else "walking")
-    if (origin.isNotBlank()) builder.appendQueryParameter("origin", origin.trim())
-    else if (navigate && !transit) builder.appendQueryParameter("dir_action", "navigate")
-    return builder.build()
 }
 
 class JourneyActivity : ComponentActivity() {
@@ -73,6 +65,7 @@ class JourneyActivity : ComponentActivity() {
         override fun handleOnBackPressed() { showPreview(false) }
     }
     private lateinit var camera: WalkingView
+    private lateinit var cameraPicture: FrameLayout
     private lateinit var frameLabel: TextView
     private lateinit var walkInfo: TextView
     private lateinit var summary: TextView
@@ -90,7 +83,14 @@ class JourneyActivity : ComponentActivity() {
     private val modelChoices = Model.entries
     private val modelLabels = listOf("Gemini 3.5 Flash-Lite", "Gemini 3.8 Flash", "Robotics ER 2", "Robotics ER 2 Live")
     private val selectedModel get() = modelChoices.firstOrNull { it.id == prefs.getString("model", null) } ?: Model.LITE
-    private var pendingMap = false
+    private lateinit var previewMap: JourneyMap
+    private lateinit var walkingMap: JourneyMap
+    private lateinit var routeDetails: TextView
+    private var previewJob: Job? = null
+    private var previewRoute = RouteView()
+    private val routePermission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        loadPreview()
+    }
     private var freeWalk = false
     private var starting = false
     private var askedCamera = false
@@ -123,7 +123,6 @@ class JourneyActivity : ComponentActivity() {
         replay = FieldReplay(this)
         // Version 0.7 unpacked the optional depth model into this disposable cache file.
         java.io.File(cacheDir, "depth-5ad16964.onnx").delete()
-        pendingMap = savedInstanceState?.getBoolean("pending") == true
         freeWalk = savedInstanceState?.getBoolean("freeWalk") == true
         askedCamera = prefs.getBoolean("askedCamera", false)
         onBackPressedDispatcher.addCallback(this, previewBack)
@@ -239,11 +238,13 @@ class JourneyActivity : ComponentActivity() {
         column = root
         preview = section()
         column = preview
-        cityHeader(mapHeight(420), back = true)
+        button(R.string.edit_destination) { showPreview(false) }
+        previewMap = JourneyMap(this, this)
+        column.addView(previewMap, LinearLayout.LayoutParams(-1, dp(mapHeight(420))))
         column = sheet()
         previewMode = label("").apply { badge() }
         previewName = heading(R.string.preview)
-        button(R.string.preview_maps) { openMap(navigate = false) }.leading(Symbol.Map)
+        button(R.string.preview_maps) { requestPreview() }.leading(Symbol.Map)
         label(getString(R.string.disclosure), AppStyle.caption).setTextColor(Leaf.green)
         previewInfo = label("").apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         button(R.string.start_trip, true) { prepare(free = false) }.leading(Symbol.Next, 26, Color.WHITE)
@@ -255,10 +256,12 @@ class JourneyActivity : ComponentActivity() {
         savedInstanceState?.getString("candidate")?.let(::reviewVoiceInput)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { JourneyService.state.collect { value ->
             if (value.active || value.message.isNotEmpty()) starting = false
-            if (!value.active && value.message.isNotEmpty() && !starting) pendingMap = false
             render()
-            if (value.shouldOpenMaps(pendingMap)) openMap()
         } } }
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) {
+            JourneyService.routeState.collect { render() }
+        } }
+        if (previewBack.isEnabled) loadPreview()
         render()
     }
     private fun buildWalkingScreen() {
@@ -295,6 +298,12 @@ class JourneyActivity : ComponentActivity() {
             leading(if (transit) Symbol.Bus else Symbol.Walk)
             (layoutParams as LinearLayout.LayoutParams).apply { marginStart = dp(14); marginEnd = dp(14) }
         }
+        walkingMap = JourneyMap(this, this, follow = true)
+        column.addView(walkingMap, LinearLayout.LayoutParams(-1, dp(mapHeight(230))))
+        routeDetails = label("").apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            badge()
+        }
         camera = WalkingView(this)
         val picture = FrameLayout(this).apply {
             addView(camera, FrameLayout.LayoutParams(-1, -1))
@@ -310,7 +319,8 @@ class JourneyActivity : ComponentActivity() {
             topMargin = dp(8)
             marginStart = dp(8)
         })
-        column.addView(picture, LinearLayout.LayoutParams(-1, dp(mapHeight(315))))
+        cameraPicture = picture
+        column.addView(picture, LinearLayout.LayoutParams(-1, dp(mapHeight(160))))
         column = sheet()
         status = label("", 22).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -318,7 +328,7 @@ class JourneyActivity : ComponentActivity() {
             badge()
         }
         pause = button(R.string.walk_pause, true) { command(JourneyService.PAUSE) }
-        maps = button(R.string.walk_map) { openMap() }.apply {
+        maps = button(R.string.walk_map) { command(JourneyService.ROUTE_RETRY) }.apply {
             leading(Symbol.Map)
         }
         stop = button(R.string.walk_finish) { command(JourneyService.STOP) }.apply {
@@ -387,7 +397,11 @@ class JourneyActivity : ComponentActivity() {
         target.clearFocus()
         previewBack.isEnabled = show
         info = ""
+        previewJob?.cancel()
+        previewRoute = RouteView()
+        previewMap.show(previewRoute)
         render()
+        if (show) loadPreview()
         screen.scrollTo(0, 0)
     }
 
@@ -442,7 +456,7 @@ class JourneyActivity : ComponentActivity() {
                 clipToOutline = true
             }
         }
-        val showExample = back && height > 250
+        val showExample = false
         frame.addView(CityIllustration(this, preview = showExample), FrameLayout.LayoutParams(-1, dp(height)))
         if (homeCard || back) {
             val control = ImageButton(this).apply {
@@ -559,7 +573,6 @@ class JourneyActivity : ComponentActivity() {
 
     private fun optionsDialog() = settingsMenu(R.string.options,
         R.string.change_origin to ::originDialog,
-        R.string.map_steps_settings to { MapContext.settings(this) },
         R.string.developer_settings to ::developerOptions)
 
     private fun developerOptions() = settingsMenu(R.string.developer_settings,
@@ -673,46 +686,90 @@ class JourneyActivity : ComponentActivity() {
         }
         getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(target.windowToken, 0)
         info = ""
+        previewJob?.cancel()
+        JourneyService.routeState.value = RouteView()
         JourneyService.state.value = JourneyState()
         starting = true
-        pendingMap = !freeWalk
         render()
         try { startForegroundService(Intent(this, JourneyService::class.java).setAction(JourneyService.START)
             .putExtra("model",selectedModel.id)
             .putExtra(JourneyService.FREE_WALK, freeWalk)
             .putExtra("transit", !freeWalk && transit)
+            .putExtra("destination", if (freeWalk) "" else lastTarget)
+            .putExtra("origin", if (freeWalk) "" else lastOrigin)
             .putExtra("intervalSeconds", intervalSeconds)) }
         catch (_: RuntimeException) {
-            starting = false; pendingMap = false; info = getString(R.string.camera_start_error); render()
+            starting = false; info = getString(R.string.camera_start_error); render()
         }
     }
-    private fun openMap(navigate: Boolean = true) {
-        pendingMap = false
-        val state = JourneyService.state.value
-        if (navigate && (!state.ready || state.freeWalk)) return
-        val destination = target.text.toString().trim()
-        if (destination.isEmpty()) return
-        info = ""
-        val route = Intent(Intent.ACTION_VIEW, directionsUri(destination, origin, transit, navigate))
-        val resume = if (navigate && state.mapsOpened) packageManager.getLaunchIntentForPackage(MAPS_PACKAGE) else null
-        when {
-            resume != null && launchMap(resume) -> Unit
-            launchMap(Intent(route).setPackage(MAPS_PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) -> {
-                if (navigate) JourneyService.state.value = state.copy(mapsOpened = true)
-            }
-            !launchMap(route) -> info = getString(R.string.maps_failed)
-        }
-        render()
+    private fun requestPreview() {
+        if (origin.isBlank() && !has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            routePermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        } else loadPreview()
     }
 
-    private fun launchMap(intent: Intent): Boolean = try {
-        startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
+    @android.annotation.SuppressLint("MissingPermission")
+    private suspend fun previewPosition(): com.google.android.gms.maps.model.LatLng? {
+        if (!has(Manifest.permission.ACCESS_FINE_LOCATION)) return null
+        val manager = getSystemService(LocationManager::class.java)
+        return withTimeoutOrNull(12000) {
+            suspendCancellableCoroutine { continuation ->
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        val point = location.routePosition(clock()) ?: return
+                        manager.removeUpdates(this)
+                        if (continuation.isActive) continuation.resume(point)
+                    }
+                    @Deprecated("Android compatibility") override fun onProviderEnabled(provider: String) = Unit
+                    override fun onProviderDisabled(provider: String) = Unit
+                    @Deprecated("Android compatibility")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+                }
+                continuation.invokeOnCancellation { runCatching { manager.removeUpdates(listener) } }
+                try {
+                    manager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, listener, Looper.getMainLooper())
+                } catch (_: Exception) {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+            }
+        }
     }
+
+    private fun loadPreview() {
+        previewJob?.cancel()
+        if (!previewBack.isEnabled) return
+        val destination = target.text.toString().trim()
+        val start = origin
+        val byTransit = transit
+        previewRoute = RouteView(status = R.string.route_loading)
+        render()
+        previewJob = lifecycleScope.launch {
+            previewRoute = try {
+                if (!BuildConfig.MAPS_AVAILABLE || BuildConfig.ROUTES_API_KEY.isBlank()) {
+                    RouteView(status = R.string.route_keys_missing)
+                } else {
+                    val point = if (start.isBlank()) previewPosition() else null
+                    if (point == null && start.isBlank()) RouteView(status = R.string.route_waiting)
+                    else RouteView(RoutesClient(this@JourneyActivity).compute(start, point, destination, byTransit), point, status = R.string.route_preview_ready)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                RouteView(status = R.string.route_error)
+            }
+            previewMap.show(previewRoute)
+            render()
+        }
+    }
+
+    private fun routeText(view: RouteView): String = listOfNotNull(
+        getString(view.status),
+        view.route?.let { getString(R.string.route_summary, it.meters, (it.seconds + 59) / 60) },
+        view.instruction.takeIf { it.isNotBlank() },
+        view.route?.steps?.filter { it.transit }?.joinToString("\n") { it.instruction }
+            ?.takeIf { view.status == R.string.route_preview_ready && it.isNotBlank() }
+    ).joinToString("\n")
+
     private fun command(action: String) { startService(Intent(this, JourneyService::class.java).setAction(action)) }
     private fun render() {
         val state = JourneyService.state.value
@@ -733,8 +790,8 @@ class JourneyActivity : ComponentActivity() {
             previewMode.text = if (origin.isEmpty()) getString(modeLabel())
                 else getString(R.string.trip_summary, getString(modeLabel()), getString(R.string.origin, origin))
             previewMode.leading(if (transit) Symbol.Bus else Symbol.Walk)
-            previewInfo.isVisible = info.isNotEmpty()
-            previewInfo.text = info
+            previewInfo.isVisible = true
+            previewInfo.text = routeText(previewRoute)
             return
         }
         if (!busy) {
@@ -754,9 +811,18 @@ class JourneyActivity : ComponentActivity() {
             summary.text = destination
             summary.leading(if (byBus) Symbol.Bus else Symbol.Walk)
         }
-        maps.isVisible = state.ready && !free
-        val mapLabel = getString(if (state.mapsOpened) R.string.maps else R.string.open_maps)
-        if (maps.contentDescription != mapLabel) maps.contentDescription = mapLabel
+        val route = JourneyService.routeState.value
+        walkingMap.isVisible = !free
+        val cameraHeight = dp(mapHeight(if (free) 315 else 160))
+        if (cameraPicture.layoutParams.height != cameraHeight) {
+            cameraPicture.layoutParams = cameraPicture.layoutParams.apply { height = cameraHeight }
+        }
+        routeDetails.isVisible = !free
+        walkingMap.show(route)
+        val routeText = routeText(route)
+        if (routeDetails.text.toString() != routeText) routeDetails.text = routeText
+        maps.isVisible = state.ready && !free && route.status in listOf(R.string.route_error, R.string.route_off_route, R.string.route_waiting)
+        maps.contentDescription = getString(R.string.walk_map)
         speechSettings.isVisible = state.active && state.audio.isNotEmpty() && !state.audioReady &&
             !state.audio.contains("hazırlanıyor")
         marker.isVisible = state.ready && !state.paused
@@ -793,7 +859,6 @@ class JourneyActivity : ComponentActivity() {
         if (confirmationBack.isEnabled) outState.putString("candidate", candidate.text.toString())
         outState.putBoolean("preview", previewBack.isEnabled)
         outState.putBoolean("freeWalk", freeWalk)
-        outState.putBoolean("pending", pendingMap)
         outState.putString("target", target.text.toString())
         outState.putString("origin", origin)
         outState.putBoolean("transit", transit)

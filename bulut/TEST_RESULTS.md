@@ -1,3 +1,11 @@
+# Uygulama içi rota geliştirme adayı • 18 Aralık 2026
+
+- Debug APK ve Android test APK derlendi. Maps'in geçişli Fragment sürümü 1.8.9 ile güncellendi; lint 0 hata, 84 uyarı ve 1 ipucu bildirdi.
+- 59 JVM testi geçti. Yeni rota testleri kodlanmış polyline çözümünü, ardışık GPS doğrulamasını ve rota dışı konumda ilerleme durdurmayı kontrol etti.
+- API 37 emülatöründe 15 standart Android testi geçti. Son bağımlılık güncellemesiyle tam koşuda bir ayarlar/geçmiş testi aralıklı olarak başarısız oldu; aynı APK ve testin ayrı koşusu geçti. Bir çevrimdışı test standart koşuda atlandı, daha sonra ağ kapalıyken ayrı çalıştırıldı ve geçti. Kamera hizmeti başlatma, çevrimdışı uyarı, duraklatma/sürdürme, bitirme ve başka harita uygulaması açılmaması doğrulandı.
+- 320 dp ve %200 yazı ölçeğinde ekran yerleşimi/dokunma alanı testi ayrıca geçti.
+- Örnek Routes API toplu taşıma yanıtı hat adı ve iki durak bilgisiyle ayrıştırıldı. Google Cloud anahtarları etkinleştirilmedi; gerçek harita döşemeleri, canlı rota, Türkçe navigasyon sesi ve fiziksel cihazda eş zamanlı kamera performansı henüz doğrulanmadı.
+
 # 0.11.1-rc1
 
 Paket `tr.cevre.asistan`, sürüm kodu 16. Yerel debug imzalı kurulum adayı `dist/cevre-asistani-0.11.1-rc1.apk`. APK v2 imzası doğrulandı. APK Git'e eklenmez.

@@ -11,17 +11,11 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-feature android:name="android.hardware.camera" android:required="true"/>
     <queries>
-        <package android:name="com.google.android.apps.maps"/>
         <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
     </queries>
     <application android:label="Çevre Asistanı" android:icon="@drawable/cevre" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/backup_rules"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
-        <service android:name=".MapContextListener" android:label="Çevre Asistanı · Haritalar adımları"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService"/>
-            </intent-filter>
-        </service>
+        <meta-data android:name="com.google.android.geo.API_KEY" android:value="${mapsApiKey}"/>
         <service android:name=".JourneyService" android:exported="false" android:foregroundServiceType="camera|location" android:stopWithTask="true"/>
         <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
         <activity android:name=".JourneyActivity" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
