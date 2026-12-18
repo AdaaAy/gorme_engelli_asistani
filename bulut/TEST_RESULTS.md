@@ -2,7 +2,7 @@
 
 - Routes API, doğru uygulama kimliği ve sertifika başlıklarıyla HTTP 200 döndürdü. Hatalı kimlik ve sertifika başlıklarıyla istek HTTP 403 olarak reddedildi.
 - Emülatörde Konak Meydanı → Konak İskelesi yaya rotası uygulama içinde gerçek harita ve yeşil güzergâh çizgisiyle görüntülendi (426 m, yaklaşık 6 dakika). Harita atfını örten panel boşluğu düzeltildi ve yeniden görsel olarak doğrulandı.
-- Anahtarlı debug APK derlendi, 59 birim testi geçti ve lint 0 hata bildirdi. Galaxy Tab A9+ (SM-X210) üzerinde kurulum başarılı; canlı cihaz denemesi için ağ bağlantısı ve tablette Gemini anahtarının yapılandırılması bekleniyor.
+- Anahtarlı debug APK derlendi, 59 birim testi geçti ve lint 0 hata bildirdi. Galaxy Tab A9+ (SM-X210) üzerinde kurulum, Wi-Fi ve konum izni sonrası canlı toplu taşıma güzergâhı ile hat ve biniş/iniş durağı bilgilerinin önizlemesi doğrulandı. Yolculuk başlatıldığında kamera kareleri alındı ve Gemini isteği gönderildi; servis KEY hatasıyla sonlandı. Geçerli Gemini anahtarıyla eş zamanlı kamera ve rota sesi, GPS adım takibi ve saha doğrulaması bekliyor.
 
 # Uygulama içi rota geliştirme adayı • 18 Aralık 2026
 
