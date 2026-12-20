@@ -63,3 +63,8 @@ wandb/
 # ===== Loglar =====
 *.log
 *.jsonl
+
+# Yerel gece eğitim ortamı ve ham deney çıktıları
+/.ml-venv/
+/ml/night-runs/
+/mobileclip2_b.ts

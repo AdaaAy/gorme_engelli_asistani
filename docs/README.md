@@ -84,3 +84,12 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 - Özelliği değiştiren PR'da ilgili satırı güncelle. Tamamlanan doğrulamaya bağlantı ver ve bekleyen cihaz denemesini belirt.
 - Mimari karar değiştiğinde ADR'ye bağlamı, seçenekleri, gerekçeyi ve sonuçları yaz.
 - Cihaz denemesinde cihazı, uygulama sürümünü, modeli, sahneyi, örnek sayısını ve sonucu kaydet. Ham kayıtları `benchmark/results/raw/`, paylaşılabilir özeti `benchmark/results/` altında tut.
+
+## Gece deneyleri
+
+21 Aralık 2026 tarihinde ayrı çalışma alanında kaynak YOLO26n ve YOLOE-26n
+checkpoint'leri korunarak kontrollü COCO fine-tuning deneyleri yürütüldü.
+[Eğitim ve denetim raporu](../benchmark/results/gece-model-deneyleri-2026-12-21.md)
+veri kapsamını, karşılaştırmaları, export doğrulamalarını ve eksik saha
+verisini içerir. Yeni modeller Android uygulamasına aktarılmadı. 32 hedef
+sınıfın özel etiketleri ve gerçek cihaz güvenlik ölçümleri bekliyor.
