@@ -1,0 +1,335 @@
+{
+  "schema": 1,
+  "status": "permission_required_no_dataset_access",
+  "source": "https://tetsuakibaba.jp/project/vidvip/",
+  "terms": "https://tetsuakibaba.jp/project/vidvip/terms_of_use.html",
+  "request_form": "https://forms.gle/mDZPquNswKEwhv3w8",
+  "public_repository_commit": "b3cfe8bac1cdefe0bba9a668d03fb6e86beb4d2b",
+  "public_label_sha256": "f66751c55ccc8b331518d3b9adb597761016ecd9af8cb495048739b1e67fb1db",
+  "public_chart_sha256": "273d6bd7d4543dd76bd220f74bdacdae3121727b9d7dc30474a3324476bb1cd0",
+  "terms_sha256": "1add2ff4d91619b5d2653e22036574abe71872999487fc771850c7b520133060",
+  "base_manifest_sha256": "67466d7864659cd02fa5f5f3c068e8248f246cebc35c4a7fda6df0771288b778",
+  "published_snapshot": "2023-04-24",
+  "published_images": 30471,
+  "published_boxes": 520098,
+  "proposed_target_version": "coco-wotr-rod-vidvip28-v1",
+  "mappings": [
+    {
+      "source_id": 0,
+      "source_name": "person",
+      "target_id": 0,
+      "target_name": "person",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 1,
+      "source_name": "bicycle",
+      "target_id": 1,
+      "target_name": "bicycle",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 2,
+      "source_name": "car",
+      "target_id": 2,
+      "target_name": "car",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 3,
+      "source_name": "motorbike",
+      "target_id": 3,
+      "target_name": "motorcycle",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 4,
+      "source_name": "bus",
+      "target_id": 4,
+      "target_name": "bus",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 5,
+      "source_name": "train",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 6,
+      "source_name": "truck",
+      "target_id": 5,
+      "target_name": "truck",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 7,
+      "source_name": "boat",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 8,
+      "source_name": "traffic_light",
+      "target_id": 6,
+      "target_name": "traffic light",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 9,
+      "source_name": "bicycler",
+      "target_id": null,
+      "target_name": null,
+      "status": "manual_review",
+      "review_note": "composite cyclist; verify person/bicycle as separate instances"
+    },
+    {
+      "source_id": 10,
+      "source_name": "braille_block",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 11,
+      "source_name": "guardrail",
+      "target_id": 23,
+      "target_name": "barrier",
+      "status": "manual_review",
+      "review_note": "physical barrier and pedestrian geometry"
+    },
+    {
+      "source_id": 12,
+      "source_name": "white_line",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 13,
+      "source_name": "crosswalk",
+      "target_id": 22,
+      "target_name": "crosswalk",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 14,
+      "source_name": "signal_button",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 15,
+      "source_name": "signal_red",
+      "target_id": 6,
+      "target_name": "traffic light",
+      "status": "manual_review",
+      "review_note": "verify full signal housing, not indicator only"
+    },
+    {
+      "source_id": 16,
+      "source_name": "signal_blue",
+      "target_id": 6,
+      "target_name": "traffic light",
+      "status": "manual_review",
+      "review_note": "verify full signal housing, not indicator only"
+    },
+    {
+      "source_id": 17,
+      "source_name": "stairs",
+      "target_id": 24,
+      "target_name": "stairs",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects",
+      "published_2023_box_count": 2801
+    },
+    {
+      "source_id": 18,
+      "source_name": "handrail",
+      "target_id": null,
+      "target_name": null,
+      "status": "manual_review",
+      "review_note": "distinct hand-held safety support; do not automatically map to barrier"
+    },
+    {
+      "source_id": 19,
+      "source_name": "steps",
+      "target_id": 24,
+      "target_name": "stairs",
+      "status": "manual_review",
+      "review_note": "group single steps into whole flights only when visually confirmed",
+      "published_2023_box_count": 68894
+    },
+    {
+      "source_id": 20,
+      "source_name": "faregates",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 21,
+      "source_name": "train_ticket_machine",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 22,
+      "source_name": "shrubs",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 23,
+      "source_name": "tree",
+      "target_id": 21,
+      "target_name": "tree",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 24,
+      "source_name": "vending_machine",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 25,
+      "source_name": "bathroom",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 26,
+      "source_name": "door",
+      "target_id": 26,
+      "target_name": "door",
+      "status": "new_target_candidate",
+      "review_note": "confirm target geometry and actual source label release",
+      "published_2023_box_count": 856
+    },
+    {
+      "source_id": 27,
+      "source_name": "elevator",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 28,
+      "source_name": "escalator",
+      "target_id": null,
+      "target_name": null,
+      "status": "manual_review",
+      "review_note": "not automatically stairs"
+    },
+    {
+      "source_id": 29,
+      "source_name": "bollard",
+      "target_id": 18,
+      "target_name": "bollard",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects",
+      "published_2023_box_count": 14534
+    },
+    {
+      "source_id": 30,
+      "source_name": "bus_stop_sign",
+      "target_id": 27,
+      "target_name": "bus stop sign",
+      "status": "new_target_candidate",
+      "review_note": "confirm target geometry and actual source label release",
+      "published_2023_box_count": 571
+    },
+    {
+      "source_id": 31,
+      "source_name": "pole",
+      "target_id": 17,
+      "target_name": "pole",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    },
+    {
+      "source_id": 32,
+      "source_name": "monument",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 33,
+      "source_name": "fence",
+      "target_id": 23,
+      "target_name": "barrier",
+      "status": "manual_review",
+      "review_note": "physical barrier; verify its extent"
+    },
+    {
+      "source_id": 34,
+      "source_name": "wall",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 35,
+      "source_name": "signboard",
+      "target_id": null,
+      "target_name": null,
+      "status": "manual_review",
+      "review_note": "generic sign; not automatically bus stop sign"
+    },
+    {
+      "source_id": 36,
+      "source_name": "flag",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 37,
+      "source_name": "postbox",
+      "target_id": null,
+      "target_name": null,
+      "status": "outside_target_scope",
+      "review_note": "keep source meaning; do not infer another target"
+    },
+    {
+      "source_id": 38,
+      "source_name": "safety-cone",
+      "target_id": 20,
+      "target_name": "traffic cone",
+      "status": "existing_target_candidate",
+      "review_note": "verify geometry and missing target objects"
+    }
+  ]
+}

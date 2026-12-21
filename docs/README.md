@@ -90,3 +90,5 @@ COCO17 veri hazırlama pilotu 531 eğitim ve 151 doğrulama görüntüsüyle tek
 WOTR kaynağının 13.928 görüntü XML etiketi denetlendi; COCO ile 23 sınıflı 837 görüntüden oluşan birleşik aday hazırlandı. Görsel etiket denetimi, lisans incelemesi ve saha testi bekliyor. [WOTR dağılımı ve birleştirme raporu](../benchmark/results/wotr-2026-12-21.md).
 
 ROD kaynağının 24.326 görüntü/etiket kaydı denetlendi; COCO+WOTR ile 26 sınıflı 1.090 görüntüden oluşan aday hazırlandı. Açık rögar sayısı sınırlı, nihai etiket ve lisans denetimi bekliyor. [ROD dağılımı ve eşleme raporu](../benchmark/results/rod-2026-12-21.md).
+
+VIDVIPo açık sınıf sözlüğü ve yayımlanmış dağılımı denetlendi. Kapı/durak tabelası aday ID'leri ve merdiven/yol babası eşlemeleri hazır; veri seti erişimi ve birleştirme izni bekleniyor. [VIDVIP inceleme raporu](../benchmark/results/vidvip-erisim-2026-12-21.md).
