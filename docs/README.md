@@ -84,3 +84,5 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 - Özelliği değiştiren PR'da ilgili satırı güncelle. Tamamlanan doğrulamaya bağlantı ver ve bekleyen cihaz denemesini belirt.
 - Mimari karar değiştiğinde ADR'ye bağlamı, seçenekleri, gerekçeyi ve sonuçları yaz.
 - Cihaz denemesinde cihazı, uygulama sürümünü, modeli, sahneyi, örnek sayısını ve sonucu kaydet. Ham kayıtları `benchmark/results/raw/`, paylaşılabilir özeti `benchmark/results/` altında tut.
+
+COCO17 veri hazırlama pilotu 531 eğitim ve 151 doğrulama görüntüsüyle teknik doğrulamadan geçti. Görsel etiket denetimi ve bağımsız saha testi bekliyor. [Dağılım ve ortam raporu](../benchmark/results/coco17-2026-12-21.md).
