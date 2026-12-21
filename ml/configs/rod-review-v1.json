@@ -1,0 +1,3888 @@
+{
+  "schema": 1,
+  "archive_sha256": "34c65addb78201453346c0c25c4be7591c128bd7f1f5951cb2cd0211bb6763c8",
+  "method": "single visual review of source contact sheets; nonselected manhole states not definitive negatives",
+  "sample_counts": {
+    "Stairs": {
+      "train": 60,
+      "val": 20,
+      "test": 20
+    },
+    "Guard rail": {
+      "train": 60,
+      "val": 20,
+      "test": 20
+    },
+    "Manhole": {
+      "train": 276,
+      "val": 84,
+      "test": 84
+    }
+  },
+  "decisions": {
+    "IMG_07765": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_02787": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18368": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_13622": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09375": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_08180": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07755": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_07581": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18519": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_03395": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_02792": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07587": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_09347": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09890": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18604": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_02789": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09078": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18516": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09359": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18546": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18371": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_02764": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_08267": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18435": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_08258": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_09320": {
+      "split": "train",
+      "actions": {
+        "Stairs": "unclear_geometry"
+      }
+    },
+    "IMG_18431": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07586": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18476": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07591": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18454": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18439": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18357": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07468": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18557": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18636": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07778": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18474": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07567": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18387": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18457": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09071": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_07542": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07473": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09885": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18383": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07569": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07754": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18551": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18460": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_08274": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18466": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18450": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09285": {
+      "split": "train",
+      "actions": {
+        "Stairs": "unclear_geometry"
+      }
+    },
+    "IMG_18360": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_07547": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_09050": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_18633": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_08275": {
+      "split": "train",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_18560": {
+      "split": "train",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_24102": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22401": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_21228": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_24128": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_23271": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22566": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22558": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22408": {
+      "split": "val",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_24127": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22398": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_24112": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_24078": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22392": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_24090": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_24047": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_21230": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_21229": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22393": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22545": {
+      "split": "val",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_22561": {
+      "split": "val",
+      "actions": {
+        "Stairs": "unclear_geometry"
+      }
+    },
+    "IMG_19920": {
+      "split": "test",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_19844": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20677": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20669": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20664": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_19990": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_19907": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20746": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_19872": {
+      "split": "test",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_20715": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_19846": {
+      "split": "test",
+      "actions": {
+        "Stairs": "merge_flight"
+      }
+    },
+    "IMG_19845": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_19873": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20662": {
+      "split": "test",
+      "actions": {
+        "Stairs": "unclear_geometry"
+      }
+    },
+    "IMG_20666": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20736": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20750": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20492": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20714": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_20663": {
+      "split": "test",
+      "actions": {
+        "Stairs": "accept"
+      }
+    },
+    "IMG_12475": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02300": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_01405": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_15319": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02984": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_02934": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_02909": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_02314": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_14565": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02295": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_12494": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10512": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02287": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_12450": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10323": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_01548": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_01444": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02290": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02905": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_02928": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_10449": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_12456": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_01411": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10536": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02857": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_14554": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_12480": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_14542": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10317": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02906": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_10362": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_12449": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02992": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_15598": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_00492": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_15442": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_15592": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02737": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_13352": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "vehicle_camera_view"
+      }
+    },
+    "IMG_07028": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "vehicle_camera_view"
+      }
+    },
+    "IMG_02724": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02903": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_15466": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_06146": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "vehicle_camera_view"
+      }
+    },
+    "IMG_09130": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02292": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_09097": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_15657": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_07030": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "vehicle_camera_view"
+      }
+    },
+    "IMG_12457": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02971": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_15595": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02249": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_14561": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10380": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10497": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02306": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_09127": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_02283": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_10521": {
+      "split": "train",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_23087": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_21126": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20957": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_23582": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_21300": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_21274": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_21270": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_21231": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_21125": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_23559": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_22658": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_21123": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_23070": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_22643": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20958": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_21269": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_21271": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_22653": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_23083": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_22660": {
+      "split": "val",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19329": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19310": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20299": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19382": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_19371": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_20509": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19323": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20507": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19321": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20079": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20490": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20070": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19320": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20073": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19993": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19238": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "wrong_lane_marking"
+      }
+    },
+    "IMG_19219": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20311": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_19328": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_20502": {
+      "split": "test",
+      "actions": {
+        "Guard rail": "accept"
+      }
+    },
+    "IMG_18903": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04481": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_02077": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_10759": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_07385": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07230": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04867": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_04308": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_12206": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_04057": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_18147": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11479": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_02663": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_02659": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_04169": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07209": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_07289": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_12075": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_18172": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_overlap_or_geometry"
+      }
+    },
+    "IMG_02230": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12313": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_06291": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11474": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07213": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11551": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_18143": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10770": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01361": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05265": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_11483": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10932": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_05173": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07196": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10922": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04165": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11124": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_04265": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11013": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_10944": {
+      "split": "train",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_18176": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_08904": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03406": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11572": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12184": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04621": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11118": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_03951": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12293": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10807": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18881": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18857": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11022": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12354": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06259": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03772": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03447": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07270": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10799": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03968": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04305": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11560": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18895": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_11084": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05272": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11095": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10976": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07179": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_08999": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03776": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18187": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18894": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_05440": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12179": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05273": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11578": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11122": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_09017": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18904": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12304": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07211": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10875": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03508": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07282": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10856": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03314": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_overlap_or_geometry"
+      }
+    },
+    "IMG_10838": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05122": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11785": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11248": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04314": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11759": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18902": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_12141": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01821": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12211": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11582": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18849": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11260": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_13527": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_11585": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11485": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06185": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03624": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04600": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04835": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11274": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05278": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04313": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05449": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12208": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12136": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04845": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11458": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18899": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_12191": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10808": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18687": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06282": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11276": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03768": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03499": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18855": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_03740": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06295": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05460": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10863": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10815": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04028": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12303": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04527": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18868": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04309": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11767": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_overlap_or_geometry"
+      }
+    },
+    "IMG_10978": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10975": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12322": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11595": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05462": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04839": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04035": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10943": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03501": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18885": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10800": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11243": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06292": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03799": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18140": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04617": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10865": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12134": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11157": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03415": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_12074": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11542": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04123": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11150": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04841": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04167": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_05279": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18685": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10899": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04605": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12336": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11564": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11724": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18875": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03308": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05235": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_00539": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_04596": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04834": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01529": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11079": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04741": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12330": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10774": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11765": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_overlap_or_geometry"
+      }
+    },
+    "IMG_11087": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11453": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11651": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18167": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18874": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04921": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07181": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11534": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_08901": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10923": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_02671": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_08898": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01368": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04613": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06181": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18153": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10969": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11532": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11594": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11127": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_11464": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04034": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11225": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10897": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06188": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04837": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18144": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04026": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04539": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10853": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11090": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04785": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_02794": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_11262": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11548": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04598": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12290": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12288": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07269": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07265": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05187": {
+      "split": "train",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_10827": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10801": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03510": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03488": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11808": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03381": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11141": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11506": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12201": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12119": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18871": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06155": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10755": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12307": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12129": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11272": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03489": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10874": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_06184": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01369": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_08802": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01380": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18878": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10894": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11459": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07332": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11593": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04833": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11476": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11242": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04838": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_08805": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03770": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11802": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03506": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12209": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05038": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_05447": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07187": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01141": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10935": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03780": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10859": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_04075": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_01363": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11806": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10864": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07185": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18175": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_07284": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03774": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10890": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_12306": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_10835": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_03783": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_18150": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_11143": {
+      "split": "train",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22880": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_21368": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_20953": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_23994": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21725": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_21678": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_21629": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21435": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_23756": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21358": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_23021": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_22775": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21219": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_22816": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22517": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20992": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20990": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21332": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21618": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21647": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22735": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22855": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20954": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22784": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21579": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_23058": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_22921": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_23049": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22442": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21626": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22699": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22815": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21727": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20915": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_24271": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21502": {
+      "split": "val",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_21075": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21998": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_24275": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_overlap_or_geometry"
+      }
+    },
+    "IMG_21505": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22736": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22380": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_23594": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_24276": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21369": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22731": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22926": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_22774": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_23013": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20951": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22785": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22715": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22876": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22381": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_23039": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22854": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22716": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22692": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21580": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21188": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21387": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21437": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22383": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21535": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21561": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22783": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22771": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21440": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22687": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22925": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_22780": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21806": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22875": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21597": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21206": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21105": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_22877": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21205": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21601": {
+      "split": "val",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_21570": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22028": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21807": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_21221": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_22801": {
+      "split": "val",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20185": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_19439": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_19279": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_20273": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_19605": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19567": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19556": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_19464": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20272": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19437": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_20208": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_20761": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20125": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_19433": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20157": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19886": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19284": {
+      "split": "test",
+      "actions": {
+        "Manhole": "closed_negative"
+      }
+    },
+    "IMG_19283": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19434": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19541": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_19558": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20114": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20160": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20799": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20132": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19523": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20265": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20199": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20246": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20480": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19840": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19549": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20097": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20156": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19606": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19222": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19363": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19733": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20491": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19502": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20126": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20096": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20291": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20651": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_19451": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20123": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20266": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20158": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20270": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19275": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20163": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20117": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20211": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20098": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20277": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20202": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20118": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20104": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19557": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19423": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_19466": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_overlap_or_geometry"
+      }
+    },
+    "IMG_19479": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20099": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19509": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20489": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_19526": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20496": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20155": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19480": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20102": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20161": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19717": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20288": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19559": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_20286": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19428": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_19366": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19427": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19560": {
+      "split": "test",
+      "actions": {
+        "Manhole": "open"
+      }
+    },
+    "IMG_20207": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19529": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19735": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19718": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    },
+    "IMG_19436": {
+      "split": "test",
+      "actions": {
+        "Manhole": "exclude_not_confirmed_open"
+      }
+    }
+  }
+}

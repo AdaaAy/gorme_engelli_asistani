@@ -88,3 +88,5 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 COCO17 veri hazırlama pilotu 531 eğitim ve 151 doğrulama görüntüsüyle teknik doğrulamadan geçti. Görsel etiket denetimi ve bağımsız saha testi bekliyor. [Dağılım ve ortam raporu](../benchmark/results/coco17-2026-12-21.md).
 
 WOTR kaynağının 13.928 görüntü XML etiketi denetlendi; COCO ile 23 sınıflı 837 görüntüden oluşan birleşik aday hazırlandı. Görsel etiket denetimi, lisans incelemesi ve saha testi bekliyor. [WOTR dağılımı ve birleştirme raporu](../benchmark/results/wotr-2026-12-21.md).
+
+ROD kaynağının 24.326 görüntü/etiket kaydı denetlendi; COCO+WOTR ile 26 sınıflı 1.090 görüntüden oluşan aday hazırlandı. Açık rögar sayısı sınırlı, nihai etiket ve lisans denetimi bekliyor. [ROD dağılımı ve eşleme raporu](../benchmark/results/rod-2026-12-21.md).
