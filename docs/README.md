@@ -86,3 +86,5 @@ tespit reddediliyor ve eşleşmeyen derinlik risk kararından çıkarılıyor.
 - Cihaz denemesinde cihazı, uygulama sürümünü, modeli, sahneyi, örnek sayısını ve sonucu kaydet. Ham kayıtları `benchmark/results/raw/`, paylaşılabilir özeti `benchmark/results/` altında tut.
 
 COCO17 veri hazırlama pilotu 531 eğitim ve 151 doğrulama görüntüsüyle teknik doğrulamadan geçti. Görsel etiket denetimi ve bağımsız saha testi bekliyor. [Dağılım ve ortam raporu](../benchmark/results/coco17-2026-12-21.md).
+
+WOTR kaynağının 13.928 görüntü XML etiketi denetlendi; COCO ile 23 sınıflı 837 görüntüden oluşan birleşik aday hazırlandı. Görsel etiket denetimi, lisans incelemesi ve saha testi bekliyor. [WOTR dağılımı ve birleştirme raporu](../benchmark/results/wotr-2026-12-21.md).

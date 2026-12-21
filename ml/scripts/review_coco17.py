@@ -65,8 +65,8 @@ def main():
             if index % 12 == 11 or index == len(records)-1:
                 sheet.save(review / f'{split}-{index//12:03d}.jpg', quality=90)
             review_rows.append((split, record['id'], ', '.join(sorted(classes)), 'pending', ''))
-        assert dict(image_counts) == data['image_counts']
-        assert dict(box_counts) == data['box_counts']
+        assert {name: image_counts[name] for name in names} == data['image_counts']
+        assert {name: box_counts[name] for name in names} == data['box_counts']
         summary[split] = {'images': len(records), 'boxes': sum(box_counts.values())}
     assert not list(root.rglob('*.part'))
     review_csv = review / 'review.csv'
