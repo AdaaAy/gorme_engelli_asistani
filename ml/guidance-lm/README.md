@@ -43,6 +43,18 @@ Colab için `colab-v3.ipynb` ve `guidance-colab-v3.zip` kullanılır. Google Dri
 
 V2 checkpoint'ini değiştirmeden yeni challenge üzerinde referans ölçümü almak için `evaluate --data ml/datasets/guidance-v3 --run ml/runs/guidance-colab-v2 --split challenge --reference-challenge` kullanılabilir.
 
+## Bağımsız görüntü pilotu
+
+Yerel veri alanı `ml/datasets/independent-v3/`. KartaView ve SANPO-Real için açık kaynak edinim betikleri `collect_independent.py` ve `collect_sanpo.py`. Mapillary için kendi istemci belirtecini yerel `MAPILLARY_TOKEN` ortam değişkenine ayarlayın; belirteç manifestlere yazılmaz. Fotoğraflar ve PNG video kareleri ham veri alanında kalır. Kaynaklara ve lisanslara [deney raporundan](../../benchmark/results/guidance-lm-independent-pilot-2026-12-22.md) ulaşabilirsiniz.
+
+```powershell
+python ml/guidance-lm/collect_independent.py --source kartaview --output ml/datasets/independent-v3
+python ml/guidance-lm/collect_sanpo.py --output ml/datasets/independent-v3 --sessions 10
+python ml/guidance-lm/evaluate_independent.py --data ml/datasets/independent-v3 --previous-text ml/datasets/guidance-v3 --prior-images "C:/Users/ada ay/Desktop/bitirme_projesi/ml/datasets/coco-wotr-rod26-v1" --run ml/runs/guidance-colab-v3 --output ml/runs/independent-v3
+```
+
+`visual-review.json` incelenmiş sahne betimlemelerini, `human-review.csv` bağımsız iki etiketçinin çalışma sayfasını içerir. Yeni görüntüler inceleme bekler. `evaluate_independent.py` tek kare ve güvenilmez/eksik mesafe koşulunda STOP_AND_SCAN hedefini ölçer. Bu deney YOLO tespit başarısını veya güvenli yürüyüşü kanıtlamaz. `requests` ve `Pillow` veri edinimi için, PyTorch ve tokenizers değerlendirme için gereklidir.
+
 ## 7 gün
 
 | Gün | Hedef |

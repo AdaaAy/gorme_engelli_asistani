@@ -109,3 +109,8 @@ boş gözlem, eksik bilgi ve doğrulanmış engel adını öğrenmeye yönelik v
 1.227 yeni sentetik senaryoda V3 karar hatasının sıfıra indiğini, tek karede
 nesne adı hatalarının sürdüğünü gösterir. Bağımsız gerçek saha testi, RiskAssessor
 karşılaştırması ve Android doğrulaması bekliyor.
+
+[Bağımsız gerçek görüntü pilotu](../benchmark/results/guidance-lm-independent-pilot-2026-12-22.md)
+İzmir KartaView ve SANPO-Real kaynaklarından 53 yaya karesinin ilk metinsel
+V2/V3 değerlendirmesini ve 25 araç perspektifli adayın ayrılmasını belgeler.
+İki insan etiketçi, doğrulanmış derinlik ve cihaz testleri bekleniyor.
