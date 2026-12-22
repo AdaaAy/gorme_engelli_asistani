@@ -114,3 +114,8 @@ karşılaştırması ve Android doğrulaması bekliyor.
 İzmir KartaView ve SANPO-Real kaynaklarından 53 yaya karesinin ilk metinsel
 V2/V3 değerlendirmesini ve 25 araç perspektifli adayın ayrılmasını belgeler.
 İki insan etiketçi, doğrulanmış derinlik ve cihaz testleri bekleniyor.
+
+[53 görüntünün ONNX algılama → V3 zinciri](../benchmark/results/guidance-lm-perception-v3-2026-12-22.md)
+YOLO26n ve YOLOE ile V3'ün belirsiz tek kare kararlarını, ayrıca 50 SANPO ZED
+referansına göre ciddi metrik derinlik sapmasını belgeler. Doğrulanmış metre,
+zamansal/rota etiketleri ve Android cihaz güvenlik ölçümleri bekliyor.

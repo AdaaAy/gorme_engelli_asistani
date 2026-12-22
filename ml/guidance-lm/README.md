@@ -55,6 +55,17 @@ python ml/guidance-lm/evaluate_independent.py --data ml/datasets/independent-v3 
 
 `visual-review.json` incelenmiş sahne betimlemelerini, `human-review.csv` bağımsız iki etiketçinin çalışma sayfasını içerir. Yeni görüntüler inceleme bekler. `evaluate_independent.py` tek kare ve güvenilmez/eksik mesafe koşulunda STOP_AND_SCAN hedefini ölçer. Bu deney YOLO tespit başarısını veya güvenli yürüyüşü kanıtlamaz. `requests` ve `Pillow` veri edinimi için, PyTorch ve tokenizers değerlendirme için gereklidir.
 
+## Aynı görüntülerde Android ONNX modelleri ve dil modeli
+
+`evaluate_perception.py` 53 dondurulmuş kareyi Android model manifestindeki YOLO26n, YOLOE-26n ve Depth Anything V2 ONNX ağırlıklarıyla işler. Tek karede güvenilir takip/mesafe/yol doğrulaması yapılmadığından model girdisi bu sınırı korur. `compare_sanpo_depth.py` 50 SANPO karesinin eşleşen ZED referanslarını indirip ayrı sayısal değerlendirme yapar. ONNX Runtime ve NumPy ek gereksinimlerdir.
+
+```powershell
+python ml/guidance-lm/evaluate_perception.py --data ml/datasets/independent-v3 --previous-text ml/datasets/guidance-v3 --assets "C:/Users/ada ay/Desktop/bitirme_projesi/android/model-assets" --model-manifest android/perception/src/main/assets/models.json --v3 ml/runs/guidance-colab-v3 --v2 ml/runs/guidance-colab-v2 --output ml/runs/independent-perception-v3-repeat
+python ml/guidance-lm/compare_sanpo_depth.py --data ml/datasets/independent-v3 --run ml/runs/independent-perception-v3-repeat
+```
+
+[Deney sonuçları](../../benchmark/results/guidance-lm-perception-v3-2026-12-22.md) algılama, derinlik karşılaştırması, V2/V3 ve masaüstü gecikmelerini içerir.
+
 ## 7 gün
 
 | Gün | Hedef |
