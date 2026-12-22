@@ -119,3 +119,7 @@ V2/V3 değerlendirmesini ve 25 araç perspektifli adayın ayrılmasını belgele
 YOLO26n ve YOLOE ile V3'ün belirsiz tek kare kararlarını, ayrıca 50 SANPO ZED
 referansına göre ciddi metrik derinlik sapmasını belgeler. Doğrulanmış metre,
 zamansal/rota etiketleri ve Android cihaz güvenlik ölçümleri bekliyor.
+
+## SANPO YOLO Colab pilotu
+
+[Altı sınıflı birleşik veri ve Colab eğitimi](../benchmark/results/sanpo-yolo-colab-pilot.md) hazırlandı. Kullanıcı GPU eğitimini Colab üzerinden başlatacak; etiket görsel denetimi ve cihaz doğrulaması bekliyor.
