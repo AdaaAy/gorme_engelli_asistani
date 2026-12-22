@@ -28,6 +28,21 @@ python ml/guidance-lm/train.py evaluate --data ml/datasets/guidance-v2 --run ml/
 
 Test seçilen checkpoint ile en sonda çalıştırılır. Karar doğruluğu, sınıf recall, tam mesaj eşleşmesi, EOS ve uyarı beklenen senaryolarda NO_HAZARD_DETECTED tahmini ölçülür. Bunlar kontrollü metin verisi ölçümleridir. Android false-safe rate veya P95 uyarı gecikmesi değildir. Android'in mevcut acil uyarı yolu ve RiskAssessor korunur.
 
+## V3 – boş gözlem ve doğru nesneye odaklanma
+
+V2 eğitim/doğrulama verileri korunur. Boş gözlem, eksik bilgi, farklı nesnelerin yanında doğrulanmış yol engeli ve tek karede merkezdeki gözlemi seçme örnekleri eklenir. Aynı yeni nesne kümesinin farklı sıralama ve engel seçimleri aynı yeni veri bölümünde kalır. V2 test dosyası birebir korunur; önceki hata analizi nedeniyle regresyon olarak değerlendirilir. Yeni challenge dosyası ayrı sentetik durum gruplarındandır ve gerçek saha doğrulaması yerine geçmez.
+
+```powershell
+python ml/guidance-lm/prepare_v3.py --base ml/datasets/guidance-v2 --output ml/datasets/guidance-v3
+python ml/guidance-lm/train.py train --data ml/datasets/guidance-v3 --run ml/runs/guidance-v3 --epochs 5 --batch 64
+python ml/guidance-lm/train.py evaluate --data ml/datasets/guidance-v3 --run ml/runs/guidance-v3 --split test
+python ml/guidance-lm/train.py evaluate --data ml/datasets/guidance-v3 --run ml/runs/guidance-v3 --split challenge
+```
+
+Colab için `colab-v3.ipynb` ve `guidance-colab-v3.zip` kullanılır. Google Drive'da `gorme-asistani/guidance-v3` ayrı bir klasördür. V3 tokenizer ve ağırlıkları sıfırdan eğitilir. Model seçimi doğrulama kaybına göre yapılır. Son iki değerlendirme hücresi dondurulmuş V2 regresyonu ve yeni challenge raporlarını ayrı üretir. Challenge'da beklenen nesne adı, doğrulanmış engel dışında başka nesne adı üretimi ve gözlemde bulunmayan nesne adı üretimi ayrıca sayılır.
+
+V2 checkpoint'ini değiştirmeden yeni challenge üzerinde referans ölçümü almak için `evaluate --data ml/datasets/guidance-v3 --run ml/runs/guidance-colab-v2 --split challenge --reference-challenge` kullanılabilir.
+
 ## 7 gün
 
 | Gün | Hedef |

@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -14,7 +15,7 @@ from torch.nn import functional as F
 from torch.utils.data import DataLoader
 from tokenizers import Tokenizer, models, pre_tokenizers, decoders, trainers
 from model import Config, GuidanceTransformer
-from prepare import ACTIONS
+from prepare import ACTIONS, NAMES
 
 SPECIAL = ["<PAD>", "<BOS>", "<ANSWER>", "<EOS>", "<UNK>"] + [f"<{a}>" for a in ACTIONS]
 
@@ -104,7 +105,10 @@ def train(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     args.run.mkdir(parents=True, exist_ok=True)
     train_rows, val_rows = read_rows(args.data, "train"), read_rows(args.data, "val")
-    dataset_hash = {s: file_hash(args.data / f"{s}.jsonl") for s in ("train", "val", "test")}
+    partitions = ["train", "val", "test"]
+    if (args.data / "challenge.jsonl").is_file():
+        partitions.append("challenge")
+    dataset_hash = {s: file_hash(args.data / f"{s}.jsonl") for s in partitions}
     last = args.run / "last.pt"
     tokenizer_path = args.run / "tokenizer.json"
     if args.resume:
@@ -186,7 +190,14 @@ def evaluate(args):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     state = torch.load(args.run / "best.pt", map_location="cpu", weights_only=False)
     tokenizer_path = args.run / "tokenizer.json"
-    if file_hash(tokenizer_path) != state["tokenizer_hash"] or file_hash(args.data / f"{args.split}.jsonl") != state["dataset_hash"][args.split]:
+    evaluation_hash = file_hash(args.data / f"{args.split}.jsonl")
+    expected_hash = state["dataset_hash"].get(args.split)
+    if args.reference_challenge:
+        if args.split != "challenge" or expected_hash is not None:
+            raise ValueError("Only a newly introduced challenge partition can be evaluated as an external reference")
+        manifest = json.loads((args.data / "manifest.json").read_text(encoding="utf-8"))
+        expected_hash = manifest["splits"]["challenge"]["sha256"]
+    if file_hash(tokenizer_path) != state["tokenizer_hash"] or evaluation_hash != expected_hash:
         raise ValueError("Evaluation data or tokenizer differs from checkpoint")
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
     model = GuidanceTransformer(Config(**state["config"])).to(device)
@@ -199,7 +210,11 @@ def evaluate(args):
     for row in rows:
         action, message, eos = generate(model, tokenizer, row, device)
         correct = action == f"<{row['action']}>"
-        for group in ("all", row["kind"], f"action:{row['action']}"):
+        groups = ["all", row["kind"], f"action:{row['action']}"]
+        if row.get("category"):
+            groups.append(f"category:{row['category']}")
+        mentioned = {name for name in NAMES if re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", message)}
+        for group in groups:
             c = counts[group]
             c["examples"] += 1
             c["correct_action"] += correct
@@ -207,11 +222,16 @@ def evaluate(args):
             c["completed"] += eos
             if row.get("mentioned_object"):
                 c["object_required"] += 1
-                c["object_mentioned"] += row["mentioned_object"] in message
+                c["object_mentioned"] += row["mentioned_object"] in mentioned
+                if row.get("category") == "verified_hazard":
+                    c["other_named_object"] += bool(mentioned - {row["mentioned_object"]})
+            if "observed_objects" in row:
+                c["grounding_checked"] += 1
+                c["unobserved_object_mentioned"] += bool(mentioned - set(row["observed_objects"]))
             if row["action"] != "NO_HAZARD_DETECTED":
                 c["warning_required"] += 1
                 c["no_hazard_on_warning"] += action == "<NO_HAZARD_DETECTED>"
-        results.append({"id": row["id"], "kind": row["kind"], "expected": row["action"],
+        results.append({"id": row["id"], "kind": row["kind"], "category": row.get("category"), "expected": row["action"],
                         "predicted": action, "message": message, "expected_message": row["message"], "eos": eos})
     report = {group: dict(c) for group, c in counts.items()}
     (args.run / f"evaluation-{args.split}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -232,6 +252,7 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--limit", type=int)
-    parser.add_argument("--split", choices=["val", "test"], default="test")
+    parser.add_argument("--split", choices=["val", "test", "challenge"], default="test")
+    parser.add_argument("--reference-challenge", action="store_true")
     args = parser.parse_args()
     train(args) if args.mode == "train" else evaluate(args)

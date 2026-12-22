@@ -102,3 +102,7 @@ sınıfın özel etiketleri ve gerçek cihaz güvenlik ölçümleri bekliyor.
 araştırma kapsamını açıklar. [Colab V2 sonuçları ve hata analizi](../benchmark/results/guidance-lm-colab-v2-2026-12-22.md)
 2.039 metinsel test senaryosunu ve boş gözlemlerdeki tehlikeli karar hatasını
 belgeler. Bağımsız gerçek sahne doğrulaması ve Android entegrasyonu bekliyor.
+
+[V3 veri ve pilot raporu](../benchmark/results/guidance-lm-v3-pilot-2026-12-22.md)
+boş gözlem, eksik bilgi ve doğrulanmış engel adını öğrenmeye yönelik veri genişletmesini içerir.
+Colab V3 eğitimi ve yeni challenge sonuçları bekleniyor.
