@@ -105,4 +105,7 @@ belgeler. Bağımsız gerçek sahne doğrulaması ve Android entegrasyonu bekliy
 
 [V3 veri ve pilot raporu](../benchmark/results/guidance-lm-v3-pilot-2026-12-22.md)
 boş gözlem, eksik bilgi ve doğrulanmış engel adını öğrenmeye yönelik veri genişletmesini içerir.
-Colab V3 eğitimi ve yeni challenge sonuçları bekleniyor.
+[Colab V3 ve V2 karşılaştırması](../benchmark/results/guidance-lm-colab-v3-2026-12-22.md)
+1.227 yeni sentetik senaryoda V3 karar hatasının sıfıra indiğini, tek karede
+nesne adı hatalarının sürdüğünü gösterir. Bağımsız gerçek saha testi, RiskAssessor
+karşılaştırması ve Android doğrulaması bekliyor.
