@@ -93,3 +93,11 @@ checkpoint'leri korunarak kontrollü COCO fine-tuning deneyleri yürütüldü.
 veri kapsamını, karşılaştırmaları, export doğrulamalarını ve eksik saha
 verisini içerir. Yeni modeller Android uygulamasına aktarılmadı. 32 hedef
 sınıfın özel etiketleri ve gerçek cihaz güvenlik ölçümleri bekliyor.
+
+## Özgün yönlendirme dil modeli
+
+26 sınıflı birleşik veri setinden türetilen sahneler ve sentetik senaryolarla
+4 katmanlı Transformer sıfırdan eğitildi. [Yedi günlük plan ve Colab çalıştırma](../ml/guidance-lm/README.md),
+[ADR 0010](adr/0010-goreve-ozel-dil-modeli-deneyi.md) ve [pilot raporu](../benchmark/results/guidance-lm-pilot-2026-12-22.md)
+araştırma kapsamını açıklar. Gerçek sahne güvenliği, bağımsız test, Colab GPU
+çalıştırması ve Android entegrasyonu bekliyor.

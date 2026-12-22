@@ -18,6 +18,7 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0007 | [ARCore ortak kamera ve mesafe](0007-arcore-ortak-kamera-ve-mesafe.md) | Uygulandı, cihaz doğrulaması bekliyor |
 | 0008 | [Deneysel durak takibi](0008-deneysel-durak-takibi.md) | Uygulandı, cihaz ve yolculuk doğrulaması bekliyor |
 | 0009 | [Robotics Live debug deneyi](0009-robotics-live-debug-deneyi.md) | Araştırma; cihaz ve servis doğrulaması bekliyor |
+| 0010 | [Göreve özel dil modeli deneyi](0010-goreve-ozel-dil-modeli-deneyi.md) | Araştırma; bağımsız saha doğrulaması bekliyor |
 
 Bekleyen kararlar: çıkarım motoru (LiteRT vs ONNX Runtime Mobile), nesne tespit modeli
 (YOLO11n / YOLO26n / MobileNet SSD), harita sağlayıcısı (Google Routes vs Mapbox).

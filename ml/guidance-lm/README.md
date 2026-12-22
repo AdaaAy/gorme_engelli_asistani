@@ -1,0 +1,43 @@
+# Görme Asistanı – yönlendirme dil modeli
+
+7 günlük araştırma prototipi. Model, yapılandırılmış sahne metninden karar tokenı ve Türkçe mesajı otoregresif olarak üretir. Ağırlıklar sıfırdan başlatılır. PyTorch, 4 katmanlı causal Transformer (128 boyut, 4 head, 512 FFN), ağırlığı paylaşılmış token embedding/çıkış, eğitim metinlerinden öğrenilen byte-level BPE (en fazla 2048 token).
+
+## Veri
+
+`prepare.py` 26 sınıflı COCO/WOTR/ROD manifesti ve YOLO etiketlerini okur; görüntü veya metrik derinlik üretmez. Kutu merkezi görüntü sol/merkez/sağ bölgesi olarak kodlanır. Tek kareden zamansal doğrulama veya geçilebilir alan çıkarılamadığı için bu örneklerde güvenli hedef STOP_AND_SCAN. Etiketlerin görsel incelemesi ve kaynak görüntü kullanım koşulları bekliyor. Sentetik örneklerde yol ilişkisi, yakınlık ve takip açıkça varsayımsal olarak tanımlanır. Yönlendirme komutu deneyin kapsamına dahil değildir.
+
+Sabit kaynak bölümleri korunur, aynı metinsel gözlem yalnızca bir bölümde tutulur (test > val > train). Sentetik girdiler benzersizdir; otomatik şablonların genelleme ölçümü sınırlıdır. Nihai doğrulama için ekip tarafından bağımsız etiketlenmiş gerçek video sahneleri gerekir.
+
+Depo kökünde:
+
+```powershell
+python ml/guidance-lm/prepare.py --source "C:/Users/ada ay/Desktop/bitirme_projesi/ml/datasets/coco-wotr-rod26-v1" --output ml/datasets/guidance-v2
+```
+
+## Colab ve yerel eğitim
+
+`colab.ipynb` dosyasını Colab'a yükleyin, GPU çalışma zamanını seçin ve hücreleri sırasıyla çalıştırın. Hazır zip dosyasında yalnız kod, metinsel senaryolar ve kaynak hash'lerini içeren manifest bulunur. Ağırlıklar ve gerçek görüntüler çalışma paketinde yer almaz. Drive'daki last.pt / best.pt her epoch sonunda güncellenir. Oturum kesilirse aynı run klasörü ve eğitim ayarlarıyla --resume kullanılır; son tamamlanmış epoch'tan devam edilir.
+
+Yerel kullanım:
+
+```powershell
+python -m pip install -r ml/guidance-lm/requirements.txt
+python ml/guidance-lm/train.py train --data ml/datasets/guidance-v2 --run ml/runs/guidance-v2
+python ml/guidance-lm/train.py evaluate --data ml/datasets/guidance-v2 --run ml/runs/guidance-v2
+```
+
+Test seçilen checkpoint ile en sonda çalıştırılır. Karar doğruluğu, sınıf recall, tam mesaj eşleşmesi, EOS ve uyarı beklenen senaryolarda NO_HAZARD_DETECTED tahmini ölçülür. Bunlar kontrollü metin verisi ölçümleridir. Android false-safe rate veya P95 uyarı gecikmesi değildir. Android'in mevcut acil uyarı yolu ve RiskAssessor korunur.
+
+## 7 gün
+
+| Gün | Hedef |
+|---|---|
+| 1 | Mevcut veri, kaynak split, güvenli senaryo, Colab pilotu |
+| 2 | Tokenizer ve Transformer pilotunu gözden geçir; tam eğitim |
+| 3 | Karar, mesaj ve belirsizlik hatalarını analiz et |
+| 4 | Bağımsız gerçek sahneleri çift etiketle; geliştirme örneklerini genişlet |
+| 5 | Val ile aday seç; bağımsız test ve mevcut kural referansını ölç |
+| 6 | ONNX CPU sayısal karşılaştırması, cihazda gölge çıkarım |
+| 7 | Sunum ve rapor; gerçek cihaz P95/false-safe doğrulaması ve sınırlamalar |
+
+Cihaz entegrasyonu önce deneysel/gölge modda yapılır. Serbest üretilen metinler doğrudan kritik anons olarak kullanılmaz. Güvenli yön önerisi için bağımsız geçilebilir alan doğrulaması gerekir.
