@@ -99,5 +99,6 @@ sınıfın özel etiketleri ve gerçek cihaz güvenlik ölçümleri bekliyor.
 26 sınıflı birleşik veri setinden türetilen sahneler ve sentetik senaryolarla
 4 katmanlı Transformer sıfırdan eğitildi. [Yedi günlük plan ve Colab çalıştırma](../ml/guidance-lm/README.md),
 [ADR 0010](adr/0010-goreve-ozel-dil-modeli-deneyi.md) ve [pilot raporu](../benchmark/results/guidance-lm-pilot-2026-12-22.md)
-araştırma kapsamını açıklar. Gerçek sahne güvenliği, bağımsız test, Colab GPU
-çalıştırması ve Android entegrasyonu bekliyor.
+araştırma kapsamını açıklar. [Colab V2 sonuçları ve hata analizi](../benchmark/results/guidance-lm-colab-v2-2026-12-22.md)
+2.039 metinsel test senaryosunu ve boş gözlemlerdeki tehlikeli karar hatasını
+belgeler. Bağımsız gerçek sahne doğrulaması ve Android entegrasyonu bekliyor.
