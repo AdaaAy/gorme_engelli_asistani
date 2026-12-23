@@ -125,3 +125,5 @@ zamansal/rota etiketleri ve Android cihaz güvenlik ölçümleri bekliyor.
 [Altı sınıflı birleşik veri ve Colab eğitimi](../benchmark/results/sanpo-yolo-colab-pilot.md) hazırlandı. Kullanıcı GPU eğitimini Colab üzerinden başlatacak; etiket görsel denetimi ve cihaz doğrulaması bekliyor.
 
 SANPO altı sınıflı YOLO pilotu için [Kaggle notebook ve checkpoint rehberi](../ml/guidance-lm/KAGGLE.md) eklendi. Colab sürümü korunur; Kaggle üzerinde GPU çalıştırması ve çıktıların yeniden eklenmesiyle uçtan uca devam doğrulaması bekliyor.
+
+SANPO altı sınıflı pilotun [Kaggle doğrulama incelemesi](../benchmark/results/sanpo-yolo-kaggle-val-review.md) kaydedildi: ağaç, direk ve trafik ışığında recall düşük; kaynak etiket denetimi öncelikli. 263 val görselinden 8 örnek gözle incelendi. Son test ve cihaz/saha ölçümü yapılmadı.
