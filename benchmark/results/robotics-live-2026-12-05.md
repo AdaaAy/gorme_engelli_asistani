@@ -3,6 +3,10 @@
 İnceleme tarihi: 5 Aralık 2026. Kaynak: kullanıcının paylaştığı
 `robotics-live-1796418935310.json` oturum raporu.
 
+İki ham oturum raporu yerelde `benchmark/results/raw/` altında tutulur ve
+Git tarafından yok sayılır. Paylaşılan ölçüm özeti bu belgededir; aşağıdaki
+dosya adları kaynak kimliğidir, depoda bulunan dosyalara bağlantı değildir.
+
 - Cihaz: Samsung SM-X210 (Galaxy Tab A9+).
 - Model: `gemini-robotics-er-2-streaming-preview`.
 - APK kaynak kaydı: `5be835ce92763e6e1367ea0e2e97ce879c2452de`, `sourceDirty=true`.

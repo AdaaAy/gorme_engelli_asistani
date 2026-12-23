@@ -1,6 +1,6 @@
 # Android Robotics Live deneyi
 
-Dal: `codex/robotics-live-deneme`.
+Deneyin kaynak dalı: `codex/robotics-live-deneme`.
 Model: `gemini-robotics-er-2-streaming-preview`.
 
 Bu ekran ana Android projesinin debug sürümündedir; `ml/vision-prototype`
@@ -17,15 +17,18 @@ Denemeyi sabit durarak yapın. Model çıktısı yanlış olabilir.
 ```
 
 APK: `android/app/build/outputs/apk/bitirme/debug/app-bitirme-debug.apk`.
-Telefonda uygulama listesindeki **Robotics Live · Bulut deneyi** simgesini açın.
-Aynı debug paketinde ana uygulamanın simgesi de bulunur. TÜBİTAK debug
-sürümünde de deney ekranı vardır; release sürümlerinde bulunmaz.
+Deneyin ayrı uygulama simgesi kaldırıldı; ana menüden de açılmaz.
+Debug deney ekranını ADB ile doğrudan açın. TÜBİTAK debug sürümünde de
+bulunur; release sürümlerinde bulunmaz.
 
-ADB ile doğrudan açmak için:
+Bitirme debug sürümü için:
 
 ```powershell
 adb shell am start -n com.gormeasistani/com.gormeasistani.robotics.RoboticsLiveActivity
 ```
+
+TÜBİTAK debug sürümünde komuttaki paket adını `com.gormeasistani.tubitak`
+olarak değiştirin; activity sınıfı aynı kalır.
 
 ## İlk deneme
 
