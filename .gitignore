@@ -12,6 +12,7 @@
 *.pyc
 __pycache__/
 /app/src/main/assets/models/*
+/app/src/debug/assets/objects/*.onnx
 /app/src/androidTest/assets/reference/
 /sanpo_colab/data/
 /sanpo_colab/*.pt

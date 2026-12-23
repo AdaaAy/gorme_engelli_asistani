@@ -1,0 +1,19 @@
+<resources>
+    <string name="object_experiment_title">V3 Nesne Deneyi</string>
+    <string name="object_experiment_explanation">Bir fotoğraf seçin. V3 nesne kutuları bu görüntü üzerinde gösterilir. Fotoğraf yüklenmez veya uygulama tarafından kaydedilmez.</string>
+    <string name="object_choose_photo">Fotoğraf seç ve nesneleri bul</string>
+    <string name="object_processing">Nesneler işleniyor…</string>
+    <string name="object_model_error">Fotoğraf veya V3 modeli açılamadı. V3 model dosyalarının bu Debug paketinde bulunduğunu ve doğrulandığını kontrol edin.</string>
+    <string name="object_selected_photo">Seçilen deney fotoğrafı</string>
+    <string name="object_result_count">%1$d nesne tespit edildi. Tespit bulunmaması alanın boş olduğunu göstermez.</string>
+    <string name="object_inference_time">Yalnız model çıkarımı: %1$d ms. Bu süre canlı uyarı gecikmesi değildir.</string>
+    <string name="object_detection_label">%1$s · yüzde %2$d model skoru</string>
+    <string name="object_overlay_description">Fotoğraf üzerinde %1$d nesne kutusu. Nesneler aşağıdaki listede okunabilir.</string>
+    <string name="object_no_guidance">Bu deney mesafe, yürünebilirlik veya yön önerisi üretmez. Semantik model oturumundan bağımsız çalışır.</string>
+    <string name="object_person">İnsan</string>
+    <string name="object_traffic_light">Trafik ışığı</string>
+    <string name="object_pole">Direk</string>
+    <string name="object_tree">Ağaç</string>
+    <string name="object_crosswalk">Yaya geçidi</string>
+    <string name="object_stairs">Merdiven</string>
+</resources>

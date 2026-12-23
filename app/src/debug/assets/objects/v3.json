@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "input_size": 640,
+  "layout": "xyxy_score_class",
+  "labels": [
+    "person",
+    "traffic light",
+    "pole",
+    "tree",
+    "crosswalk",
+    "stairs"
+  ],
+  "sha256": "89757d62481243d92f32e696f835bc4e47092bb71a8b90a9c4e2ac984d460c2d",
+  "source_sha256": "df84e3c9f559b86db0821a0fc4f2a7a0eb7675f504634d77cc6663c654c31526",
+  "source_run": "expanded-human-v3",
+  "threshold": 0.25,
+  "input_shape": [
+    1,
+    3,
+    640,
+    640
+  ],
+  "output_shape": [
+    1,
+    300,
+    6
+  ],
+  "ultralytics_version": "8.4.189",
+  "opset": 17,
+  "inference_head": "one2many-nms",
+  "iou": 0.7
+}
