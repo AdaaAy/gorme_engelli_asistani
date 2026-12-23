@@ -93,4 +93,9 @@
     <string name="ocr_export_success">Sonuç dosyası kaydedildi.</string>
     <string name="ocr_export_failed">Dosya kaydedilemedi. Yeniden deneyin.</string>
     <string name="ocr_export_help">Ekrandan çıkmadan önce sonuçları dışa aktarın. Dosya okunan metinleri içerir; seçilen fotoğraflar ve dosya adresleri eklenmez. Aynı fotoğrafı yalnız bir kez değerlendirin.</string>
+    <string name="main_tools_show">Teknik araçları göster</string>
+    <string name="main_tools_hide">Teknik araçları gizle</string>
+    <string name="obstacle_warning_title">Engel uyarısı</string>
+    <string name="obstacle_warning_stop">Uyarıyı durdur</string>
+    <string name="obstacle_warning_started">Engel uyarısı başladı.</string>
 </resources>
