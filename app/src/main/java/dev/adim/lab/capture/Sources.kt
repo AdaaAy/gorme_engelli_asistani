@@ -1,0 +1,295 @@
+package dev.adim.lab.capture
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.media.Image
+import android.util.Size
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
+import com.google.ar.core.Config
+import com.google.ar.core.Anchor
+import com.google.ar.core.Pose
+import com.google.ar.core.Frame
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import com.google.ar.core.exceptions.NotYetAvailableException
+import dev.adim.core.*
+import dev.adim.lab.model.now
+import java.io.Closeable
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val captured: Long?,
+                  val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList())
+
+interface Sink {
+    val monocular:Boolean get()=false
+    fun odometryLost() {}
+    fun anchorChanged(session:Int) {}
+    fun odometry(pose:Odom) {}
+    fun frame(f: Sample)
+    fun cloud(data:Cloud,arrival:Long,captured:Long?)
+    fun tracking(ok:Boolean, reason:String)
+    fun wantRgb(start:Long):Boolean
+    fun status(text: String)
+    fun fail(e: Throwable)
+    fun cameraTick()
+}
+
+private fun Bitmap.oriented(degrees: Int): Bitmap {
+    if (degrees == 0) return this
+    return Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply {
+        postRotate(degrees.toFloat())
+    }, false)
+}
+
+// CameraX allows a segmentation-only test even without Google Play Services for AR.
+class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val alive = AtomicBoolean(true)
+    private var provider: ProcessCameraProvider? = null
+    @Suppress("DEPRECATION")
+    private val analysis = ImageAnalysis.Builder()
+        .setTargetResolution(Size(640,480))
+        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .build()
+    init {
+        val future = ProcessCameraProvider.getInstance(ctx)
+        future.addListener({
+            if (!alive.get()) return@addListener
+            try {
+                val p = future.get()
+                provider = p
+                val camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
+                val realtime = isRealtime(camera.cameraInfo)
+                var last = 0L
+                analysis.setAnalyzer(worker) { image ->
+                    try {
+                        val start = now()
+                        if (!alive.get()) return@setAnalyzer
+                        sink.cameraTick()
+                        if (start - last < 80_000_000 || !sink.wantRgb(start)) return@setAnalyzer
+                        last = start
+                        val stamp = image.imageInfo.timestamp
+                        val bmp = image.toBitmap().oriented(image.imageInfo.rotationDegrees)
+                        sink.frame(Sample(bmp, stamp, start, capture(stamp, start, realtime)))
+                    } catch (e: Exception) {
+                        if (alive.get()) sink.fail(e)
+                    } finally { image.close() }
+                }
+                sink.status("RGB  •  Derinlik kapalı")
+            } catch (e: Exception) { sink.fail(e) }
+        }, ContextCompat.getMainExecutor(ctx))
+    }
+    @androidx.annotation.OptIn(androidx.camera.camera2.interop.ExperimentalCamera2Interop::class)
+    private fun isRealtime(info: androidx.camera.core.CameraInfo) =
+        androidx.camera.camera2.interop.Camera2CameraInfo.from(info)
+            .getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
+            CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+    override fun close() {
+        alive.set(false)
+        analysis.clearAnalyzer()
+        provider?.unbind(analysis)
+        worker.shutdown()
+    }
+}
+
+private fun capture(stamp: Long, start: Long, realtime: Boolean) =
+    stamp.takeIf { realtime && start-it in 0L..5_000_000_000L }
+
+class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable {
+    private val alive = AtomicBoolean(true)
+    private val converter = Executors.newSingleThreadExecutor()
+    private val converting = AtomicBoolean()
+    private var anchor:Anchor?=null
+    private var epoch=0
+    private var lastDepthStamp=0L
+    private val thread = Thread(::read, "adim-raw-depth").apply { start() }
+
+    private fun read() {
+        var session: Session? = null
+        var resumed = false
+        try {
+            val s = Session(ctx)
+            session = s
+            check(sink.monocular || s.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)) {
+                "Raw Depth desteklenmiyor. RGB modunu seçin."
+            }
+            val props = ctx.getSystemService(CameraManager::class.java)
+                .getCameraCharacteristics(s.cameraConfig.cameraId)
+            val degrees = props[CameraCharacteristics.SENSOR_ORIENTATION] ?: 90
+            val realtime = props[CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE] ==
+                CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+            s.configure(Config(s).apply {
+                depthMode = if(sink.monocular) Config.DepthMode.DISABLED else Config.DepthMode.RAW_DEPTH_ONLY
+                textureUpdateMode = Config.TextureUpdateMode.EXPOSE_HARDWARE_BUFFER
+                planeFindingMode = Config.PlaneFindingMode.DISABLED
+                lightEstimationMode = Config.LightEstimationMode.DISABLED
+                focusMode = Config.FocusMode.AUTO
+                updateMode = Config.UpdateMode.BLOCKING
+            })
+            if (!alive.get()) return
+            s.resume()
+            resumed = true
+            var lastRgb = 0L
+            var lastStamp = 0L
+            var tracking: Boolean? = null
+            while (alive.get()) {
+                val f = s.update()
+                if (f.timestamp == 0L || lastStamp == f.timestamp) continue
+                lastStamp = f.timestamp
+                val start = now()
+                sink.cameraTick()
+                val cam=f.camera
+                val cameraPose=cam.pose
+                val trackingCamera = cam.trackingState == TrackingState.TRACKING
+                if(!trackingCamera && tracking!=false) sink.odometryLost()
+                if(trackingCamera) {
+                    val back=cameraPose.zAxis
+                    if(kotlin.math.hypot(back[0],back[2])>.60f)
+                        sink.odometry(Odom(cameraPose.tx().toDouble(),-cameraPose.tz().toDouble(),
+                            Math.toDegrees(kotlin.math.atan2(-back[0].toDouble(),back[2].toDouble())),
+                            capture(f.androidCameraTimestamp,start,realtime) ?: start))
+                }
+                val relative = anchor?.pose?.inverse()?.compose(cameraPose)
+                val replace = !trackingCamera || anchor?.trackingState!=TrackingState.TRACKING ||
+                        (relative!=null && kotlin.math.hypot(relative.tx(),relative.tz())>6f)
+                if (replace) {
+                    if (anchor!=null) {
+                        anchor?.detach()
+                        anchor=null
+                        tracking=null
+                        sink.tracking(false,"Konum referansı yenileniyor")
+                    }
+                    if (trackingCamera) {
+                        anchor=s.createAnchor(Pose.makeTranslation(cameraPose.tx(),cameraPose.ty(),cameraPose.tz()))
+                        epoch++
+                        sink.anchorChanged(epoch)
+                    }
+                }
+                val ok=trackingCamera && anchor?.trackingState==TrackingState.TRACKING
+                if (tracking != ok) {
+                    tracking = ok
+                    sink.tracking(ok,if(ok) "VIO · Derinlik bekleniyor" else "Takip yok · ${cam.trackingFailureReason}")
+                }
+                val view = if (ok) {
+                    val m=FloatArray(16)
+                    anchor!!.pose.inverse().compose(cameraPose).toMatrix(m,0)
+                    View(m,epoch)
+                } else null
+                if (!sink.monocular && view!=null) readDepth(f,view,start,capture(f.androidCameraTimestamp,start,realtime))
+                if (start-lastRgb<80_000_000L || converting.get() || !sink.wantRgb(start)) continue
+                try {
+                    val intr=cam.imageIntrinsics
+                    val center=intr.principalPoint
+                    val focal=intr.focalLength
+                    val dims=intr.imageDimensions
+                    val lens=view?.let { Lens(it,Calibration(focal[0],focal[1],center[0],center[1]),dims[0],dims[1],degrees) }
+                    val ts=f.timestamp
+                    val samples=if(sink.monocular && view!=null) sparse(f,cameraPose.inverse()) else emptyList()
+                    val img=f.acquireCameraImage()
+                    lastRgb=start
+                    converting.set(true)
+                    converter.execute {
+                        try {
+                            img.use {
+                                if (alive.get()) sink.frame(Sample(img.rgb().oriented(degrees),img.timestamp,
+                                    start,capture(img.timestamp,start,realtime),lens,ts,samples))
+                            }
+                        } catch (e:Exception) {
+                            if (alive.get()) sink.fail(e)
+                        } finally { converting.set(false) }
+                    }
+                } catch (_: NotYetAvailableException) { /* no RGB, keep measuring depth */ }
+            }
+        } catch (e: Exception) {
+            if (alive.get()) sink.fail(e)
+        } catch (e: LinkageError) {
+            if (alive.get()) sink.fail(e)
+        } finally {
+            converter.shutdown()
+            converter.awaitTermination(1,java.util.concurrent.TimeUnit.SECONDS)
+            anchor?.detach()
+            if (resumed) runCatching { session?.pause() }
+            session?.close()
+        }
+    }
+    // ARCore features in the current optical frame. Positive depth means forward.
+    private fun sparse(frame:Frame,inverse:Pose):List<Point> = frame.acquirePointCloud().use { pc ->
+        if(frame.timestamp-pc.timestamp !in 0L..250_000_000L) return@use emptyList()
+        val b=pc.points
+        val xyz=FloatArray(3)
+        val local=FloatArray(3)
+        buildList {
+            while(b.remaining()>=4 && size<1200) {
+                b.get(xyz)
+                if(b.get() !in .5f..1f) continue
+                inverse.transformPoint(xyz,0,local,0)
+                if(-local[2] in .25f..10f) add(Point(local[0],local[1],-local[2]))
+            }
+        }
+    }
+    private fun readDepth(frame: Frame,view:View,start:Long,cameraTime:Long?) {
+        try {
+            frame.acquireRawDepthImage16Bits().use { z ->
+                val offset=frame.timestamp-z.timestamp
+                if (z.timestamp<=lastDepthStamp || offset !in -25_000_000L..250_000_000L) return
+                frame.acquireRawDepthConfidenceImage().use { conf ->
+                    if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) return
+                    // Raw depth is registered to texture coordinates, not the rotated preview.
+                    val intrinsics = frame.camera.textureIntrinsics
+                    val dims = intrinsics.imageDimensions
+                    val sx = z.width.toFloat()/dims[0]
+                    val sy = z.height.toFloat()/dims[1]
+                    val focal = intrinsics.focalLength
+                    val center = intrinsics.principalPoint
+                    val k = Calibration(focal[0]*sx, focal[1]*sy, center[0]*sx, center[1]*sy)
+                    lastDepthStamp=z.timestamp
+                    val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view)
+                    sink.cloud(data,start,cameraTime?.minus(offset))
+                }
+            }
+        } catch (_: NotYetAvailableException) { /* a missing measurement is not free space */ }
+    }
+    override fun close() { alive.set(false) }
+}
+
+private fun Image.Plane.plane() = Plane(buffer,rowStride,pixelStride)
+
+fun Bitmap.quality():Quality {
+    var lo=255; var hi=0; var sum=0; var diff=0
+    for (row in 0 until 12) {
+        var before=0
+        for (col in 0 until 16) {
+            val rgb=getPixel((2*col+1)*width/32,(2*row+1)*height/24)
+            val y=(77*(rgb ushr 16 and 255)+150*(rgb ushr 8 and 255)+29*(rgb and 255)) ushr 8
+            lo=minOf(lo,y); hi=maxOf(hi,y)
+            if (col>0) diff+=kotlin.math.abs(y-before)
+            before=y; sum+=y
+        }
+    }
+    return Quality(sum/192,hi-lo,diff/180)
+}
+
+private fun Image.rgb(): Bitmap {
+    val y = planes[0].plane()
+    val u = planes[1].plane()
+    val v = planes[2].plane()
+    val pixels = IntArray(width*height)
+    for (j in 0 until height) for (i in 0 until width) {
+        val yy = 298 * ((y.buf[y.index(i,j)].toInt() and 255) - 16).coerceAtLeast(0)
+        val uu = (u.buf[u.index(i/2,j/2)].toInt() and 255) - 128
+        val vv = (v.buf[v.index(i/2,j/2)].toInt() and 255) - 128
+        val r = ((yy + 409*vv + 128) shr 8).coerceIn(0,255)
+        val g = ((yy - 100*uu - 208*vv + 128) shr 8).coerceIn(0,255)
+        val b = ((yy + 516*uu + 128) shr 8).coerceIn(0,255)
+        pixels[j*width+i] = (255 shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888)
+}

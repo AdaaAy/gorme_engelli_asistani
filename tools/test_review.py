@@ -1,0 +1,172 @@
+import io
+import json
+import tarfile
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+from PIL import Image
+from review import counts, summary, pull, MODELS, observer_report, import_archive, direction_report, camera_response
+
+
+class TestReview(unittest.TestCase):
+    def test_audio_and_mono_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            with zipfile.ZipFile(root/'exp.zip','w') as z:
+                a='1234567890123-aaaaaa'
+                b='1234567890124-bbbbbb'
+                for run,source in ((a,'AUDIO'),(b,'AR_DAV2')):
+                    z.writestr(run+'/meta.json',json.dumps(dict(id=run,device='sample',source=source)))
+                    z.writestr(run+'/done','1\nSAVED')
+                z.writestr(a+'/tuning.csv','stage,target_deg,normalized_error\nBASE,90,.7\nTUNED,90,.3\nBASE,-60,.1\n')
+                z.writestr(b+'/mono.csv','state,compute_ms\nOK,120\nSPARSE,0\nSTALE,500\n')
+                z.writestr(b+'/surfaces.csv','other,road,sidewalk,plain,striped,curb,cut,terrain,cover\n50,10,20,2,3,4,5,3,3\n')
+                z.writestr(b+'/events.csv','time_ns,event\n1,observer_help\n2,observer_undo\n3,observer_contact\n')
+            text=summary(import_archive(root/'exp.zip',root/'result')).read_text(encoding='utf8')
+            self.assertIn('1 karşılaştırma çifti',text)
+            self.assertIn('önerilen 0.300',text)
+            self.assertIn('1 ölçekli sonuç',text)
+            self.assertIn('STALE 1',text)
+            self.assertIn('Temas 1',text)
+            self.assertIn('yardım isteği 0',text)
+            self.assertIn('bordür %4.00',text)
+
+    def test_extended_route_counts_transitions(self):
+        from review import experiments
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'guidance.csv').write_text(
+                'sensor_ns,paired,route,correction_m,refresh\n1,20,OFF,0,REQUEST\n2,20,OFF,0,REQUEST\n3,21,FOLLOW,-2.4,UPDATED\n')
+            lines=[]
+            experiments(root,lines)
+            self.assertIn('İstek 1, güncelleme 1',' '.join(lines))
+            self.assertIn('2.40 m',' '.join(lines))
+
+    def test_camera_alignment_crosses_180_and_rejects_anchor_change(self):
+        data=[dict(time_ns=i*100000000,anchor='2',local_yaw_deg=str(yaw),guide_deg='24' if i==0 else '',
+                   route='LOCAL',risk='OBSERVE') for i,yaw in enumerate([175,179,-161,-162,-162])]
+        signal=[dict(event='direction_request',time_ns='10000000',decision_ns='0')]
+        self.assertEqual(camera_response(data,signal),(1,[190.0]))
+        data[2]['anchor']='3'
+        self.assertEqual(camera_response(data,signal),(1,[]))
+
+    def test_direction_report_separates_silence_and_blocked(self):
+        data=[dict(time_ns=i*100000000,guide_deg=a,risk='OBSERVE',route='LOCAL',hold='' if a else 'DATA')
+              for i,a in enumerate(['','-12','12','','','-18','','','0','','','',''])]
+        events=[dict(time_ns=i*100000000,event='mark_'+label)
+                for i,label in [(0,'left'),(5,'end'),(6,'blocked'),(12,'end')]]
+        lines=[]
+        direction_report(data,events,lines)
+        self.assertIn('2/4 (%50.00)',' '.join(lines))
+        lines=[]
+        direction_report(data,[],lines)
+        self.assertIn('referansı yok',' '.join(lines))
+
+    def test_metric_zip_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp)
+            source='1234567890123-aaccee'
+            result='1234567890153-aaccee'
+            with zipfile.ZipFile(tmp/'report.zip','w') as z:
+                for run,kind in [(source,'ARCORE'),(result,'REPLAY')]:
+                    meta=dict(source=kind,device='fixture',id=run,clip=source if kind=='REPLAY' else None)
+                    z.writestr(run+'/meta.json',json.dumps(meta))
+                    z.writestr(run+'/done','1\nINCOMPLETE')
+            output=import_archive(tmp/'report.zip',tmp/'imports')
+            report=summary(output).read_text(encoding='utf8')
+            self.assertIn(source,report)
+            self.assertIn(result,report)
+            self.assertIn('Maske dosyası yok',report)
+            self.assertIn('Yarım kalan oturum',report)
+
+    def test_zip_excludes_incomplete_or_non_metric_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp=Path(tmp)
+            run='1234567890123-aaccee'
+            for extra in [None,'../frames.csv','rgb/0001.jpg','unknown.csv','PP/0001.pgm']:
+                with zipfile.ZipFile(tmp/'report.zip','w') as z:
+                    z.writestr(run+'/meta.json',json.dumps(dict(id=run,source='ARCORE')))
+                    if extra:
+                        z.writestr(run+'/done','0')
+                        z.writestr(run+'/'+extra,'0')
+                with self.assertRaises(ValueError):
+                    import_archive(tmp/'report.zip',tmp/'imports')
+            self.assertFalse((tmp/'imports').exists())
+
+    def test_observer_windows(self):
+        events=[dict(time_ns=t,event=kind) for t,kind in [
+            (0,'mark_target'),(1000000000,'mark_end'),(1200000000,'mark_control'),
+            (2200000000,'mark_end'),(2300000000,'mark_target'),(3500000000,'mark_end')]]
+        scene=[dict(time_ns=n*100000000,risk='URGENT' if n==15 else 'OBSERVE') for n in range(23)]
+        lines=[]
+        observer_report(scene,events,lines)
+        report=' '.join(lines)
+        self.assertIn('Kaçırma adayı',report)
+        self.assertIn('Olası yanlış alarm',report)
+        self.assertIn('300.00',report)
+        self.assertIn('Eksik veri',report)
+
+    def test_spatial_timings_keep_physical_latency_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            run=root/'1234567890123-aaccee'
+            run.mkdir()
+            (run/'meta.json').write_text(json.dumps(dict(source="ARCORE",device="test")))
+            (run/'done').touch()
+            (run/'events.csv').write_text("time_ns,event\n100,risk_URGENT\n200,risk_STALE\n")
+            (run/'signals.csv').write_text("time_ns,event,decision_ns\n12000000,dispatch,1000000\n")
+            (run/'scene.csv').write_text("height_m,fused,held,conflict,stairs,compute_ms,camera_ms,speed_mps,candidate_deg\n1.25,true,false,false,false,4,,0.8,0\n")
+            text=summary(root).read_text(encoding='utf8')
+            self.assertIn('P95 — ms',text)
+            self.assertIn('11.00',text)
+            self.assertIn('URGENT',text)
+            self.assertIn('100.00',text)
+
+    def test_ignore_unannotated(self):
+        gt = np.array([[0,1,2,2,3]])
+        p = np.array([[2,2,1,2,2]])
+        self.assertEqual(counts(gt,p).tolist(),[1,1,1,2,4])
+
+    def test_unlabelled_clip_gets_no_accuracy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            run=root/'1234567890123-aaccee'
+            clip=root/'1234567890122-bbccdd'
+            run.mkdir()
+            clip.mkdir()
+            (clip/'clip.csv').write_text("index\n1\n")
+            (run/'meta.json').write_text(json.dumps(dict(source="REPLAY",clip=clip.name,device="test")))
+            (run/'done').touch()
+            (run/'frames.csv').write_text('warmup,model,backend,pre_ms,infer_ms,post_ms,total_ms,age_ms\n1,PID,T,2,100,3,105,\n0,PID,T,1,2,3,6,\n')
+            for m in MODELS:
+                (run/m).mkdir()
+                Image.fromarray(np.ones((2,2),np.uint8)).save(run/m/"0001.pgm")
+            text=summary(root).read_text(encoding='utf8')
+            self.assertIn("Referans yok",text)
+            self.assertIn("6.00",text)
+            self.assertNotIn("105.00",text)
+            self.assertNotIn("IoU",text)
+
+    def test_metrics_pull_does_not_request_photos(self):
+        stream=io.BytesIO()
+        with tarfile.open(fileobj=stream,mode='w') as t:
+            t.addfile(tarfile.TarInfo('done'))
+        with tempfile.TemporaryDirectory() as tmp, patch('subprocess.check_output') as call:
+            call.side_effect=['1234567890123-aaccee','done rgb depth.csv',stream.getvalue()]
+            pull(Path(tmp))
+            self.assertNotIn("rgb",call.call_args.args[0])
+            self.assertTrue((Path(tmp)/'1234567890123-aaccee'/'done').is_file())
+
+    def test_partial_run_not_in_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'1234567890123-aaccee').mkdir()
+            self.assertNotIn('aaccee',summary(root).read_text(encoding='utf8'))
+
+
+if __name__=='__main__':
+    unittest.main()

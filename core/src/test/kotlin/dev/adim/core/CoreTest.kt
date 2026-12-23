@@ -1,0 +1,83 @@
+package dev.adim.core
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.test.*
+
+class CoreTest {
+    @Test fun modelClassesAreNotInterchangeable() {
+        assertEquals(1.toByte(), Model.PP.surface(6))
+        assertEquals(2.toByte(), Model.PP.surface(11))
+        assertEquals(0.toByte(), Model.PP.surface(0))
+        for (m in listOf(Model.PID,Model.YOLO)) {
+            assertEquals(1.toByte(),m.surface(0))
+            assertEquals(2.toByte(),m.surface(1))
+            assertEquals(0.toByte(),m.surface(11))
+        }
+    }
+    @Test fun stripSidePadding() {
+        val f = Fit(2,4,4)
+        val result = f.unpack(ByteArray(16) { (it%4).toByte() },4)
+        assertEquals(128,result.width)
+        assertEquals(256,result.height)
+        assertEquals(setOf<Byte>(1,2),result.data.toSet())
+    }
+    @Test fun stripTopPaddingAtLowResolution() {
+        val f = Fit(640,320,1024)
+        val result = f.unpack(ByteArray(128*128) { (it/128).toByte() },128)
+        assertEquals(32.toByte(),result.data.first())
+        assertEquals(95.toByte(),result.data.last())
+    }
+    @Test fun missingMeasurementsAreNotZero() {
+        assertNull(percentile(emptyList(),.95))
+        assertEquals(19.0,percentile((20 downTo 1).map { it.toDouble() },.95))
+        val mask = Mask(2,1,byteArrayOf(2,1))
+        assertNull(mask.change(null))
+        assertEquals(.5,mask.change(Mask(2,1,byteArrayOf(1,1))))
+    }
+
+    private val detector = Corridor()
+    private val pose = FloatArray(16) { if(it%5==0) 1f else 0f }
+    private fun read(t: Long,confidence: Int=220, mm: Int=1100,
+                     centerY: Float=4f,centerX: Float=4f): DepthEvidence? {
+        val depth = ByteBuffer.allocate(256).order(ByteOrder.LITTLE_ENDIAN)
+        val conf = ByteBuffer.allocate(256)
+        depth.position(3)
+        conf.position(1)
+        repeat(8) { y -> repeat(8) { x ->
+            depth.putShort(3+y*26+x*3,mm.toShort())
+            conf.put(1+y*20+x*2,confidence.toByte())
+        } }
+        return detector.update(t,8,8,Plane(depth,26,3),Plane(conf,20,2),
+            Calibration(16f,16f,centerX,centerY),pose)
+    }
+    @Test fun signedBytesAndStridesAndTwoFreshFrames() {
+        assertNull(read(100)!!.distanceM)
+        assertNull(read(100))
+        assertNull(read(99))
+        val d = read(200)!!
+        assertEquals(1.0,d.coverage)
+        assertEquals(1.15f,d.distanceM!!,.001f)
+    }
+    @Test fun zeroOrLowConfidenceCannotConfirm() {
+        assertEquals(0.0,read(1,127)!!.coverage)
+        assertNull(read(2,mm=0)!!.distanceM)
+        assertNull(read(3)!!.distanceM)
+    }
+    @Test fun discontinuityClearsHistory() {
+        read(1)
+        assertNull(read(500_000_000)!!.distanceM)
+        detector.reset()
+        assertNull(read(501_000_000)!!.distanceM)
+    }
+    @Test fun excludeGroundAndLateralObjects() {
+        assertEquals(0,read(100,centerY=-20f)!!.points)
+        assertEquals(0,read(200,centerX=-20f)!!.points)
+    }
+    @Test fun tiltDoesNotImplyPassage() {
+        pose[10]=0f
+        val d=read(100)!!
+        assertNull(d.distanceM)
+        assertEquals(0,d.points)
+    }
+}
