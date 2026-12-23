@@ -22,6 +22,13 @@ etiketlerinden 200 eğitim / 50 doğrulama görüntülü YOLO pilotu hazırlar.
 80 sınıfın kimlikleri, kaynak/lisans bilgileri ve sınıf dağılımı kaydedilir.
 Bu adım eğitim veya Android entegrasyonu değildir.
 
+## Eğitim çalışma planı
+
+[Literatür ve 32 sınıflı veri seti eşlemesi](../docs/engel-tanima-literatur-analizi.md)
+ile [aşamalı veri hazırlama ve eğitim planı](../docs/model-egitimi-calisma-plani.md)
+G07/G08 çalışmalarına rehberlik eder. Kaynak denetimleri, eğitim ve cihaz
+doğrulaması henüz tamamlanmadı.
+
 ## Planlanan klasörler
 
 ```

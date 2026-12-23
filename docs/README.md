@@ -38,7 +38,7 @@ Kapalı hesapta model çıkarımı P95'i 153,9 ms'den 96,7 ms'ye düştü.
 Ses isteği P95'inde iyileşme doğrulanmadı. Az ses örneği, kaydedilmeyen model
 ve sahne koşulları ile ölçülmemiş false-safe rate değerlendirmeyi sınırlıyor.
 
-G01 deney kaydı JSONL v2 ile standartlaştırıldı. Cihaz/derleme/model/kamera
+**G01 durumu: cihaz doğrulaması bekliyor.** Deney kaydı JSONL v2 ile standartlaştırıldı. Cihaz/derleme/model/kamera
 bağlamı oturum başında, sahne koşulları debug deney dosyasından kaydediliyor.
 Karar kimliği, StopAndScan ve anons filtresi nedenleri ile başarısız, yarım kalan
 ve eşleşmeyen olay sayaçları eklendi. Karar kimliği akışa teslimden önce
@@ -47,6 +47,13 @@ atanıyor; iptalde ses katmanına ulaşmayan kararlar da raporlanıyor. Derinlik
 kurulum ve rapor alanlarını açıklar. Yeni biçimin iki cihazda CameraX/ARCore
 Logcat doğrulaması ve gerçek sahne ölçümleri bekliyor. Gecikme veya false-safe
 rate iyileşmesi iddiası yoktur.
+
+G02 için [hedef sınıflar ve etiketleme rehberi taslağı](../benchmark/etiketleme-rehberi.md)
+hazırlandı. Kullanıcı mevcut listeden 31 sınıf seçti; durak tabelası ve kabini
+ayrı hedefler olarak kararlaştırıldı (toplam 32 eğitim sınıfı). Mevcut model
+kimlikleri ve uygulama eşlemesi kaydedildi. Etiket tanımları, örnek görüntüler
+ve iki kişinin bağımsız etiketleme karşılaştırması
+bekliyor. Taslak, model veya uygulama davranışını değiştirmez.
 
 Android ana menüsünden Engel uyarısı seçilince kamera izni kontrol edilir ve
 mevcut cihaz içi algılama açılır. Durdurma düğmesi ve sistem geri hareketi
@@ -79,6 +86,11 @@ akışının çalıştığı görüldü. İlk kontrolde bazı kareler 250 ms sı
 Piksel okuma maliyetini azaltan düzenleme yapıldı. Bilinen mesafelerle
 sayısal doğruluk, yaşam döngüsü geçişleri ve false-safe rate kontrolü bekliyor.
 
+- [Engel tanıma literatür analizi ve 32 sınıfın veri seti eşlemesi](engel-tanima-literatur-analizi.md)
+- [Mobilio makalesi: uygulanabilir yöntemler, mevcut eksikler ve B planı](mobilio-makale-ve-b-plani.md)
+- [Mobilio GitHub deposu: dosya bazında katkılar, güvenlik farkları ve pilot sırası](mobilio-github-incelemesi.md)
+- [Mobilio ve segmentasyon: kısa ekip konuşma notu](mobilio-segmentasyon-konusma-notu.md)
+- [Aşamalı veri hazırlama ve model eğitimi çalışma planı](model-egitimi-calisma-plani.md)
 - [Kurulum ve ilk çalıştırma](../README.md)
 - [Geliştirme görevleri ve önerilen iş bölümü](gelistirme-ve-dogrulama-plani.md)
 - [Mimari karar kayıtları](adr/README.md)
