@@ -85,6 +85,7 @@ class KaggleNotebookTest(unittest.TestCase):
 
     def test_colab_checkpoint_is_copied_and_resumed_with_new_paths(self):
         source = self.checkpoint()
+        self.env["RESUME_CHECKPOINT"] = str(source)
         exec(self.code(3), self.env)
         self.assertEqual(self.env["last"].read_bytes(), source.read_bytes())
         self.assertTrue((self.env["RUN"] / "results.csv").exists())
@@ -96,7 +97,8 @@ class KaggleNotebookTest(unittest.TestCase):
         self.assertEqual(source.read_bytes(), b"fake checkpoint")
 
     def test_finished_checkpoint_never_starts_new_training(self):
-        self.checkpoint()
+        source = self.checkpoint()
+        self.env["RESUME_CHECKPOINT"] = str(source)
         exec(self.code(3), self.env)
         calls = self.run_training({"epoch": -1, "optimizer": None, "train_args": {"epochs": 20}})
         self.assertEqual(calls, [])
@@ -112,6 +114,7 @@ class KaggleNotebookTest(unittest.TestCase):
 
     def test_changed_dataset_is_rejected_before_resume(self):
         source = self.checkpoint()
+        self.env["RESUME_CHECKPOINT"] = str(source)
         (source.parent.parent / "kaggle-run.json").write_text(json.dumps({"archive_sha256": "different"}))
         with self.assertRaises(AssertionError):
             exec(self.code(3), self.env)
@@ -136,7 +139,8 @@ class KaggleNotebookTest(unittest.TestCase):
         exec(self.code(3), self.env)
         expected = self.env["data_hash"]
         source = self.unpack_input()
-        self.checkpoint()
+        checkpoint = self.checkpoint()
+        self.env["RESUME_CHECKPOINT"] = str(checkpoint)
         (self.input / "previous" / "pilot" / "kaggle-run.json").write_text(json.dumps({"dataset_sha256": expected}))
         self.env["DATA_DIR"] = str(source)
         exec(self.code(3), self.env)
@@ -147,10 +151,18 @@ class KaggleNotebookTest(unittest.TestCase):
         source = self.unpack_input()
         before = self.env["dataset_sha256"](source)
         checkpoint = self.checkpoint()
+        self.env["RESUME_CHECKPOINT"] = str(checkpoint)
         (checkpoint.parent.parent / "kaggle-run.json").write_text(json.dumps({"dataset_sha256": before}))
         (source / "images/train/a.jpg").write_bytes(b"changed image")
         with self.assertRaises(AssertionError):
             exec(self.code(3), self.env)
+
+    def test_unrelated_input_checkpoint_is_not_automatically_selected(self):
+        self.checkpoint()
+        exec(self.code(3), self.env)
+        self.assertIsNone(self.env["resume_source"])
+        self.assertFalse(self.env["last"].exists())
+        self.assertEqual(len(self.run_training()), 1)
 
     def test_archive_cannot_write_outside_data_directory(self):
         archive = self.input / "unsafe.zip"
