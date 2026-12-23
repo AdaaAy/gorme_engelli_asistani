@@ -28,7 +28,7 @@ class KaggleNotebookTest(unittest.TestCase):
                         hashlib=hashlib, platform=platform, INPUT=self.input,
                         WORK=self.work, ROOT=self.work / "sanpo-yolo",
                         RUN=self.work / "yolo-sanpo-six" / "pilot",
-                        ARCHIVE_PATH="", RESUME_CHECKPOINT="")
+                        DATA_DIR="", ARCHIVE_PATH="", RESUME_CHECKPOINT="")
         exec(self.code(2), self.env)
         with zipfile.ZipFile(self.input / "sanpo-yolo-colab.zip", "w") as z:
             z.writestr("manifest.json", json.dumps({"classes": CLASSES}))
@@ -113,6 +113,42 @@ class KaggleNotebookTest(unittest.TestCase):
     def test_changed_dataset_is_rejected_before_resume(self):
         source = self.checkpoint()
         (source.parent.parent / "kaggle-run.json").write_text(json.dumps({"archive_sha256": "different"}))
+        with self.assertRaises(AssertionError):
+            exec(self.code(3), self.env)
+
+    def unpack_input(self):
+        archive = self.input / "sanpo-yolo-colab.zip"
+        source = self.input / "datasets" / "adaaayy" / "sanpo-yolo"
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(source)
+        archive.unlink()
+        return source
+
+    def test_unpacked_kaggle_dataset_is_automatically_copied(self):
+        source = self.unpack_input()
+        exec(self.code(3), self.env)
+        self.assertIsNone(self.env["archive_hash"])
+        self.assertTrue(self.env["config"].is_file())
+        self.assertFalse((source / "dataset.yaml").exists())
+        self.assertEqual(len(self.run_training()), 1)
+
+    def test_zip_and_unpacked_data_have_identical_resume_hash(self):
+        exec(self.code(3), self.env)
+        expected = self.env["data_hash"]
+        source = self.unpack_input()
+        self.checkpoint()
+        (self.input / "previous" / "pilot" / "kaggle-run.json").write_text(json.dumps({"dataset_sha256": expected}))
+        self.env["DATA_DIR"] = str(source)
+        exec(self.code(3), self.env)
+        self.assertEqual(self.env["data_hash"], expected)
+        self.assertEqual(len(self.run_training({"epoch": 4, "optimizer": {}, "train_args": {"epochs": 20}})), 1)
+
+    def test_changed_image_is_rejected_when_resuming_unpacked_data(self):
+        source = self.unpack_input()
+        before = self.env["dataset_sha256"](source)
+        checkpoint = self.checkpoint()
+        (checkpoint.parent.parent / "kaggle-run.json").write_text(json.dumps({"dataset_sha256": before}))
+        (source / "images/train/a.jpg").write_bytes(b"changed image")
         with self.assertRaises(AssertionError):
             exec(self.code(3), self.env)
 
