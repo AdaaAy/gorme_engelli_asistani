@@ -1,0 +1,6 @@
+Sagar M. Waghmare et al., SANPO: A Scene Understanding Accessibility and Human Navigation Dataset, WACV. https://github.com/google-research-datasets/sanpo_dataset
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+SANPO-Real, chest left, HUMAN_ANNOTATED only. Official train subset. RGB resized (long edge 512) and JPEG Q95. Red channel semantic masks resized by nearest neighbor, mapped by prepare.py LUT. Ignore 0 and 17 -> 255.
+PIDNet, Jiacong Xu et al. MIT, see LICENSE. https://github.com/XuJiacong/PIDNet/tree/4c158cf24ce432f0a8cb43364fae38d93cee0dc3/models
+pidnet.py relative import adapted for standalone use.
+Cityscapes pretrained PIDNet-S weights for research: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/pidnet/v2/PIDNet_S_Cityscapes_val.pt

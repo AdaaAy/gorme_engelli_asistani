@@ -14,3 +14,13 @@ gradlew text eol=lf
 # karar verildiğinde (benchmark sonrası) `git lfs install` çalıştırıp şu satırları açın:
 # *.tflite filter=lfs diff=lfs merge=lfs -text
 # *.onnx   filter=lfs diff=lfs merge=lfs -text
+
+# Adım Lab deney dosyaları
+/gradlew text eol=lf
+/sanpo_colab/frames.csv -text
+/sanpo_colab/train.py -text
+/sanpo_colab/prepare.py -text
+/sanpo_colab/pidnet.py -text
+/sanpo_colab/model_utils.py -text
+/sanpo_colab/LICENSE -text
+/sanpo_colab/KAYNAK.txt -text

@@ -1,0 +1,143 @@
+package dev.adim.core
+
+import java.nio.ByteOrder
+import kotlin.math.*
+
+/** Local gravity-aligned coordinates relative to the active AR anchor. Distances in metres. */
+data class Point(val x: Float, val y: Float, val z: Float)
+class View(matrix: FloatArray, val session: Int) {
+    private val pose=matrix.copyOf()
+    fun matrix()=pose.copyOf()
+    internal operator fun get(index:Int)=pose[index]
+    init { require(pose.size == 16 && pose.all { it.isFinite() }) }
+    val origin = Point(pose[12],pose[13],pose[14])
+    val horizon = hypot(pose[8],pose[10])
+    val fx = -pose[8]/horizon.coerceAtLeast(.001f)
+    val fz = -pose[10]/horizon.coerceAtLeast(.001f)
+    fun ahead(dx: Float,dz: Float) = dx*fx + dz*fz
+    fun right(dx: Float,dz: Float) = -dx*fz + dz*fx
+    fun world(x: Float,y: Float,z: Float) = Point(
+        origin.x + pose[0]*x + pose[4]*y - pose[8]*z,
+        origin.y + pose[1]*x + pose[5]*y - pose[9]*z,
+        origin.z + pose[2]*x + pose[6]*y - pose[10]*z)
+}
+
+/** Reproject a measured point into the CPU image that actually produced the mask. */
+data class Lens(val view: View, val k: Calibration, val width: Int, val height: Int, val rotation: Int) {
+    fun label(p: Point, mask: Mask): Int {
+        val a = view
+        val dx=p.x-a[12]
+        val dy=p.y-a[13]
+        val dz=p.z-a[14]
+        val depth = -(dx*a[8]+dy*a[9]+dz*a[10])
+        if (depth < .15f) return 0
+        val u = (k.cx + k.fx*(dx*a[0]+dy*a[1]+dz*a[2])/depth)/width
+        val v = (k.cy - k.fy*(dx*a[4]+dy*a[5]+dz*a[6])/depth)/height
+        if (u !in 0f..<1f || v !in 0f..<1f) return 0
+        val x = when(rotation) { 90 -> 1-v; 180 -> 1-u; 270 -> v; else -> u }
+        val y = when(rotation) { 90 -> u; 180 -> 1-v; 270 -> 1-u; else -> v }
+        val i = (x*mask.width).toInt().coerceIn(0,mask.width-1)
+        val j = (y*mask.height).toInt().coerceIn(0,mask.height-1)
+        return mask.data[j*mask.width+i].toInt()
+    }
+}
+
+data class Semantics(val lens: Lens, val mask: Mask, val captureNs: Long, val arrivalNs: Long) {
+    fun aligned(view: View, stamp: Long, clock: Long): Boolean {
+        val a = lens.view
+        val delta = hypot(a.origin.x-view.origin.x,a.origin.z-view.origin.z)
+        return a.session == view.session && stamp-captureNs in -25_000_000L..300_000_000L &&
+            clock-arrivalNs in 0L..300_000_000L && delta<.45f && abs(a.origin.y-view.origin.y)<.25f &&
+            a.fx*view.fx+a.fz*view.fz>.94f
+    }
+}
+
+data class Cloud(val stamp: Long,val view: View,val points: List<Point>,val coverage: Float)
+object DepthProjector {
+    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): Cloud {
+        require(k.fx>0 && k.fy>0 && w>0 && h>0)
+        val data = depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val inc = ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
+        val points = ArrayList<Point>(min(w*h,22000))
+        var centre = 0
+        var observed = 0
+        fun distance(x:Int,y:Int):Int {
+            if ((conf.buf[conf.index(x,y)].toInt() and 255) < 128) return 0
+            return data.getShort(depth.index(x,y)).toInt() and 65535
+        }
+        for (v in 0 until h step inc) for (u in 0 until w step inc) {
+            val middle=u in w/4 until 3*w/4 && v in h/4 until 3*h/4
+            if (middle) centre++
+            val mm=distance(u,v)
+            if (mm !in 200..6000) continue
+            val tolerance = max(65,mm/20)
+            if (!(u>0 && abs(distance(u-1,v)-mm)<tolerance ||
+                    u+1<w && abs(distance(u+1,v)-mm)<tolerance ||
+                    v>0 && abs(distance(u,v-1)-mm)<tolerance ||
+                    v+1<h && abs(distance(u,v+1)-mm)<tolerance)) continue
+            if (middle) observed++
+            val z = mm*.001f
+            points.add(view.world((u-k.cx)*z/k.fx,(k.cy-v)*z/k.fy,z))
+        }
+        return Cloud(stamp,view,points,observed.toFloat()/centre.coerceAtLeast(1))
+    }
+}
+
+data class Ground(val a: Float,val b: Float,val c: Float,val support: Float) {
+    fun level(p: Point) = a*p.x + b*p.z + c
+    fun height(p: Point) = p.y-level(p)
+    val slopeDegrees get() = Math.toDegrees(atan(hypot(a,b)).toDouble()).toFloat()
+}
+
+/** Deterministic, slope-constrained RANSAC. A single row of points cannot establish a plane. */
+object GroundFit {
+    fun find(cloud: Cloud, prior: Ground?): Ground? {
+        val o=cloud.view.origin
+        val samples=ArrayList<Point>()
+        val stride=max(1,cloud.points.size/1300)
+        for (i in cloud.points.indices step stride) {
+            val p=cloud.points[i]
+            if (o.y-p.y in .58f..2.3f && hypot(p.x-o.x,p.z-o.z) in .4f..4.5f) samples.add(p)
+        }
+        if (samples.size<24) return null
+        var best: Ground? = null
+        var bestScore=0f
+        fun consider(g: Ground) {
+            if (hypot(g.a,g.b)>.28f || g.height(o) !in .8f..1.85f) return
+            if (prior!=null && abs(g.level(o)-prior.level(o))>.25f) return
+            var count=0
+            var score=0f
+            var near=10f
+            var far=0f
+            var left=10f
+            var right=-10f
+            for (p in samples) {
+                val residual=abs(g.height(p))
+                if (residual>.055f) continue
+                val d=cloud.view.ahead(p.x-o.x,p.z-o.z)
+                val x=cloud.view.right(p.x-o.x,p.z-o.z)
+                near=min(near,d); far=max(far,d); left=min(left,x); right=max(right,x)
+                count++
+                score+=(1f-residual*7f) / max(1f,d)
+            }
+            val support=count.toFloat()/samples.size
+            if (count<20 || support<.28f || far-near<.65f || right-left<.45f) return
+            if (prior!=null) score*=1f-abs(prior.level(o)-g.level(o))*1.8f
+            if (score>bestScore) { bestScore=score; best=g.copy(support=support) }
+        }
+        val random=kotlin.random.Random(724)
+        repeat(72) {
+            val p=samples.random(random)
+            val q=samples.random(random)
+            val r=samples.random(random)
+            val ux=q.x-p.x; val uz=q.z-p.z; val uy=q.y-p.y
+            val vx=r.x-p.x; val vz=r.z-p.z; val vy=r.y-p.y
+            val det=ux*vz-vx*uz
+            if(abs(det)<.08f) return@repeat
+            val a=(uy*vz-vy*uz)/det
+            val b=(vy*ux-uy*vx)/det
+            consider(Ground(a,b,p.y-a*p.x-b*p.z,0f))
+        }
+        return best
+    }
+}

@@ -68,3 +68,10 @@ cd ml && python -m venv .venv && .venv/Scripts/activate && pip install -r requir
 ## Çalışma akışı
 
 `main` korunur. Her iş bir branch'te yapılır (`feature/...`, `ml/...`, `docs/...`), PR ile birleştirilir.
+
+## Adım Lab araştırma projesi
+
+Ekip arkadaşının bağımsız deney projesi depo kökündeki `app/`, `core/`,
+`sanpo_colab/` ve `tools/` klasörlerinde bulunur. Kurulum, model sonuçları ve
+saha sınırları için [Adım Lab rehberine](ADIM_LAB.md) bakın. Ana toplu taşıma
+uygulaması `android/` altında kalır; iki uygulama arasında entegrasyon yapılmadı.

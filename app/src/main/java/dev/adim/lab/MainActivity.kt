@@ -1,0 +1,67 @@
+package dev.adim.lab
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.ar.core.ArCoreApk
+import dev.adim.core.Model
+
+class MainActivity : ComponentActivity() {
+    private val lab by lazy { Lab(this) }
+    private var pending: (() -> Unit)? = null
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val action = pending
+        pending = null
+        if (ok) action?.invoke() else lab.message("Kamera izni gerekli. İzinleri uygulama ayarlarından yönetebilirsiniz.")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { Dashboard(lab,::startLive) }
+    }
+
+    private fun startLive(model: Model?, ar: Boolean, gpu: Boolean, record: Boolean, options:FieldOptions) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pending = { startLive(model,ar,gpu,record,options) }
+            permission.launch(Manifest.permission.CAMERA)
+            return
+        }
+        if (ar) {
+            try {
+                val service = ArCoreApk.getInstance()
+                if (service.checkAvailability(this) == ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE) {
+                    lab.message("Bu cihazda ARCore desteği görünmüyor. RGB modunu kullanın.")
+                    return
+                }
+                if (service.requestInstall(this,true) == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
+                    lab.message("Google Play AR hizmeti hazır olduğunda testi yeniden başlatın.")
+                    return
+                }
+            } catch (e: Exception) {
+                lab.message("ARCore açılamadı · ${e.javaClass.simpleName}. RGB modu kullanılabilir.")
+                return
+            }
+        }
+        lab.start(model,ar,gpu,record,options=options)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        lab.resume()
+    }
+
+    override fun onStop() {
+        lab.pause()
+        super.onStop()
+    }
+    override fun onDestroy() {
+        lab.destroy()
+        super.onDestroy()
+    }
+}

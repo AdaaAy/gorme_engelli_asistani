@@ -6,6 +6,13 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Ekip arkadaşının Adım Lab 0.5 araştırma projesi ve SANPO/PIDNet eğitim
+dosyaları depoya alındı. [Deney rehberi](../ADIM_LAB.md) ve
+[mimari açıklaması](MIMARI.md) ayrı uygulamanın kurulumunu anlatır.
+Ana uygulama `android/` altında, deney uygulaması kökteki `app/` ve `core/`
+altındadır; ana uygulamaya model veya davranış entegrasyonu yapılmadı.
+Bu birleştirmede derleme ve cihaz doğrulaması yapılmadı.
+
 Robotics Live için yalnızca debug APK'da ayrı kamera deneyi eklendi.
 [Kurulum ve kullanım](robotics-live.md), [karar ve sınırlar](adr/0009-robotics-live-debug-deneyi.md).
 Bulut deneyi ana algılama ve ses akışına bağlı değildir. İlk tablet denemesinde
