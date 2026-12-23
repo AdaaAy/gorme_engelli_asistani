@@ -22,6 +22,9 @@ import com.gormeasistani.perception.frame.ReplayFrameSource
 import com.gormeasistani.perception.risk.RiskAssessor
 import com.gormeasistani.perception.testFrame
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
@@ -64,7 +67,7 @@ class PerceptionPipelineTest {
         detector: FakeDetector = emptyDetector,
         depth: FakeDepthProvider? = null,
         assessor: RiskAssessor = FakeAssessor(),
-        latency: InMemoryLatencyRecorder = InMemoryLatencyRecorder(),
+        latency: com.gormeasistani.core.metrics.LatencyRecorder = InMemoryLatencyRecorder(),
     ) = PerceptionPipeline(source, detector, depth, assessor, clock, maxAge, latency, errors::add)
 
     @Test
@@ -73,7 +76,7 @@ class PerceptionPipelineTest {
 
         val result = pipeline(assessor = assessor).guidance().toList()
 
-        assertEquals(listOf<Guidance>(Guidance.StopAndScan(1_000, Reason.POOR_VISIBILITY)), result)
+        assertEquals(listOf<Guidance>(Guidance.StopAndScan(1_000, Reason.POOR_VISIBILITY, decisionId = "1")), result)
         assertEquals(1, assessor.resetCount)
     }
 
@@ -246,6 +249,91 @@ class PerceptionPipelineTest {
         pipeline(assessor = assessor, depth = FakeDepthProvider { constantDepth(1.0, frameTs = 2_000) })
             .guidance().toList()
         assertNull(assessor.receivedDepth.single())
+    }
+
+    @Test
+    fun bufferedDecisionsRemainRecordedWhenConsumerIsCancelled() = runTest {
+        val lines = mutableListOf<String>()
+        val recorder = com.gormeasistani.core.metrics.JsonlLatencyRecorder("cancelled", lines::add)
+        val source = ReplayFrameSource(listOf(testFrame(1_000), testFrame(2_000)))
+        val job = launch {
+            pipeline(source = source, latency = recorder).guidance()
+                .buffer(kotlinx.coroutines.channels.Channel.UNLIMITED)
+                .collect { awaitCancellation() }
+        }
+        testScheduler.runCurrent()
+        job.cancelAndJoin()
+        val produced = lines.filter { it.contains("\"stage\":\"GUIDANCE_EMITTED\"") }
+        assertEquals(2, produced.size)
+        assertTrue(produced[0].contains("\"decision_id\":\"1\""))
+        assertTrue(produced[1].contains("\"decision_id\":\"2\""))
+        assertTrue(lines.none { it.contains("DECISION_EVALUATED") })
+    }
+
+    @Test
+    fun replayAndAttachedDepthExceptionsAreRecordedAgainstTheirFrame() = runTest {
+        for (attached in listOf(false, true)) {
+            val lines = mutableListOf<String>()
+            val recorder = com.gormeasistani.core.metrics.JsonlLatencyRecorder("depth", lines::add)
+            val subject = pipeline(latency = recorder,
+                depth = FakeDepthProvider { throw IllegalStateException("depth failed") })
+            if (attached) subject.liveGuidance(700.milliseconds, depthWithFrame = true).toList()
+            else subject.guidance().toList()
+            val failure = lines.single { it.contains("ANALYSIS_FAILED") }
+            assertTrue(failure.contains("\"frame_ts_ns\":1000"))
+            assertTrue(failure.contains("DEPTH_ESTIMATION_EXCEPTION"))
+            assertTrue(failure.contains("fake-depth"))
+        }
+    }
+
+    @Test
+    fun backgroundDepthExceptionIsRecorded() = kotlinx.coroutines.runBlocking {
+        val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val recorder = com.gormeasistani.core.metrics.JsonlLatencyRecorder("background", lines::add)
+        val failed = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val source = object : FrameSource {
+            override val frames = flow {
+                while (true) {
+                    emit(testFrame(1_000))
+                    delay(10)
+                }
+            }
+        }
+        val detector = FakeDetector {
+            detectionResult(it.timestampNs, obstacle(ObstacleClass.PERSON, .9f))
+        }
+        val subject = pipeline(source = source, detector = detector, latency = recorder,
+            depth = FakeDepthProvider { throw IllegalStateException("depth failed") })
+        val job = launch {
+            subject.liveGuidance(1.milliseconds, onDepth = {
+                if (it == PerceptionPipeline.DepthStatus.FAILED) failed.complete(Unit)
+            }).collect { }
+        }
+        try {
+            kotlinx.coroutines.withTimeout(5_000) { failed.await() }
+        } finally {
+            job.cancelAndJoin()
+        }
+        assertTrue(lines.any { it.contains("ANALYSIS_FAILED") &&
+            it.contains("DEPTH_ESTIMATION_EXCEPTION") && it.contains("\"frame_ts_ns\":1000") })
+    }
+
+    @Test
+    fun nullDepthIsRecordedAndCancellationIsNotReportedAsFailure() = runTest {
+        val lines = mutableListOf<String>()
+        val recorder = com.gormeasistani.core.metrics.JsonlLatencyRecorder("depth", lines::add)
+        pipeline(depth = FakeDepthProvider { null }, latency = recorder).guidance().toList()
+        assertTrue(lines.single { it.contains("ANALYSIS_FAILED") }.contains("DEPTH_ESTIMATE_UNAVAILABLE"))
+        lines.clear()
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val job = launch {
+            pipeline(depth = FakeDepthProvider { entered.complete(Unit); awaitCancellation() },
+                latency = recorder).guidance().collect { }
+        }
+        entered.await()
+        job.cancelAndJoin()
+        assertTrue(lines.none { it.contains("ANALYSIS_FAILED") })
+        assertTrue(errors.isEmpty())
     }
 
     @Test(expected = IllegalArgumentException::class)

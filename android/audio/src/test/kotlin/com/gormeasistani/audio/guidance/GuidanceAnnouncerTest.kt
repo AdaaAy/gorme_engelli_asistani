@@ -36,6 +36,49 @@ class GuidanceAnnouncerTest {
         Guidance.Warn(frameTs, level, direction, Meters(1.0))
 
     @Test
+    fun recordsSeparateDecisionsAndExplicitNonFrameInterruption() {
+        data class Recorded(val frame: Long?, val stage: PipelineStage, val details: Map<String, String>)
+        val events = mutableListOf<Recorded>()
+        val recorder = object : com.gormeasistani.core.metrics.LatencyRecorder {
+            override fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long) = Unit
+            override fun recordEvent(frameTimestampNs: Long?, stage: PipelineStage, timeNs: Long,
+                                     details: Map<String, String>) {
+                events += Recorded(frameTimestampNs, stage, details)
+            }
+        }
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 3.seconds), clock, recorder)
+        subject.announce(Guidance.StopAndScan(1, Reason.LOW_CONFIDENCE))
+        subject.announce(Guidance.StopAndScan(1, Reason.DEPTH_UNAVAILABLE))
+        subject.announce(Guidance.StopAndScan(99, Reason.CAMERA_UNAVAILABLE, frameBased = false))
+        val decisions = events.filter { it.stage == PipelineStage.DECISION_EVALUATED }
+        assertEquals(listOf("1", "2", "3"), decisions.map { it.details["decision_id"] })
+        assertEquals(listOf(1L, 1L, null), decisions.map { it.frame })
+        assertEquals("NON_FRAME", decisions.last().details["event_source"])
+        assertEquals("CAMERA_UNAVAILABLE", decisions.last().details["stop_reason"])
+        val suppressed = events.single { it.stage == PipelineStage.AUDIO_SUPPRESSED }
+        assertEquals("2", suppressed.details["decision_id"])
+        assertEquals("STOP_REPEAT_INTERVAL", suppressed.details["filter_reason"])
+    }
+
+    @Test
+    fun preservesProducerDecisionIdThroughAudioOutcome() {
+        val lines = mutableListOf<String>()
+        val recorder = com.gormeasistani.core.metrics.JsonlLatencyRecorder("shared", lines::add)
+        val decisions = com.gormeasistani.core.metrics.GuidanceEvents(recorder, clock)
+        decisions.emitted(Guidance.Clear(0)) // Ses katmanına teslim edilmeyen önceki karar.
+        val produced = decisions.emitted(warn(Risk.CRITICAL, frameTs = 7))
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 3.seconds), clock, recorder, decisions)
+        subject.announce(produced)
+        assertEquals("2", produced.decisionId)
+        assertEquals(2, lines.count { it.contains("GUIDANCE_EMITTED") })
+        for (stage in listOf("DECISION_EVALUATED", "AUDIO_REQUESTED")) {
+            assertTrue(lines.single { it.contains(stage) }.contains("\"decision_id\":\"2\""))
+        }
+    }
+
+    @Test
     fun cueIsPlayedBeforeSpeech() {
         announcer.announce(warn(Risk.MEDIUM))
 
@@ -167,6 +210,40 @@ class GuidanceAnnouncerTest {
         assertTrue(latency.durationsMs(
             PipelineStage.FRAME_ANALYSIS_STARTED, PipelineStage.AUDIO_REQUESTED,
         ).isEmpty())
+    }
+
+    @Test
+    fun newCriticalObstacle_interruptsSpeechDuringLiveCooldown() {
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 6.seconds, 4.seconds, 15.seconds), clock, latency)
+        subject.announce(warn(Risk.MEDIUM))
+        speech.isSpeaking = true
+        nowNs = 1.seconds.inWholeNanoseconds
+
+        subject.announce(warn(Risk.CRITICAL, frameTs = 1))
+
+        assertEquals(listOf("cue:OBSTACLE_AHEAD", "speak:NORMAL",
+            "cue:STOP", "speak:CRITICAL"), log.events)
+    }
+
+    @Test
+    fun liveStopReminder_survivesReasonChangesAndSpeech() {
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 6.seconds, 4.seconds, 15.seconds), clock, latency)
+        subject.announce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED))
+        speech.isSpeaking = true
+        nowNs = 1.seconds.inWholeNanoseconds
+        subject.announce(Guidance.StopAndScan(1, Reason.CAMERA_UNAVAILABLE))
+        speech.isSpeaking = false
+        nowNs = 14.seconds.inWholeNanoseconds
+        subject.announce(Guidance.StopAndScan(2, Reason.DEPTH_UNAVAILABLE))
+        assertEquals(listOf("cue:STOP_AND_SCAN", "speak:CRITICAL"), log.events)
+
+        nowNs = 15.seconds.inWholeNanoseconds
+        subject.announce(Guidance.StopAndScan(3, Reason.DEPTH_UNAVAILABLE))
+
+        assertEquals(listOf("cue:STOP_AND_SCAN", "speak:CRITICAL",
+            "cue:STOP_AND_SCAN", "speak:CRITICAL"), log.events)
     }
 
     @Test

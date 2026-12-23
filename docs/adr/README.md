@@ -16,6 +16,8 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0005 | [Mobil model karşılaştırma prototipi](0005-mobil-model-karsilastirma-prototipi.md) | Araştırma |
 | 0006 | [Ana APK'da ONNX algılama](0006-ana-apk-onnx-algilama.md) | Uygulandı, cihaz doğrulaması bekliyor |
 | 0007 | [ARCore ortak kamera ve mesafe](0007-arcore-ortak-kamera-ve-mesafe.md) | Uygulandı, cihaz doğrulaması bekliyor |
+| 0008 | [Deneysel durak takibi](0008-deneysel-durak-takibi.md) | Uygulandı, cihaz ve yolculuk doğrulaması bekliyor |
+| 0009 | [Robotics Live debug deneyi](0009-robotics-live-debug-deneyi.md) | Araştırma; cihaz ve servis doğrulaması bekliyor |
 
 Bekleyen kararlar: çıkarım motoru (LiteRT vs ONNX Runtime Mobile), nesne tespit modeli
 (YOLO11n / YOLO26n / MobileNet SSD), harita sağlayıcısı (Google Routes vs Mapbox).

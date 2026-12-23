@@ -1,21 +1,285 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "LatencyEvent",
-  "description": "Cihazda benchmark modunda her satıra bir olay yazılır (JSONL). run_id ve frame_ts_ns aynı kareye ait olayları ilişkilendirir.",
+  "description": "JSONL v1/v2: kare olayları run_id/frame_ts_ns, kararlar run_id/decision_id ile ilişkilendirilir. Kare dışı olaylarda frame_ts_ns null.",
   "type": "object",
-  "required": ["run_id", "frame_ts_ns", "stage", "t_ns"],
+  "required": [
+    "run_id",
+    "frame_ts_ns",
+    "stage",
+    "t_ns"
+  ],
   "properties": {
-    "run_id": { "type": "string" },
-    "frame_ts_ns": { "type": "integer", "description": "Analiz callback başlangıcındaki monoton zaman ve kare kimliği (Frame.timestampNs)" },
+    "run_id": {
+      "type": "string"
+    },
+    "frame_ts_ns": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Analiz callback başlangıcındaki monoton zaman ve kare kimliği (Frame.timestampNs)"
+    },
     "stage": {
       "type": "string",
-      "enum": ["CAMERA_FRAME_AVAILABLE", "FRAME_ANALYSIS_STARTED", "FRAME_READY", "DETECTION_STARTED", "MODEL_INFERENCE_STARTED", "MODEL_INFERENCE_FINISHED", "INFERENCE_DONE", "GUIDANCE_EMITTED", "AUDIO_REQUESTED", "AUDIO_SUPPRESSED", "AUDIO_UNAVAILABLE"],
+      "enum": [
+        "CAMERA_FRAME_AVAILABLE",
+        "FRAME_ANALYSIS_STARTED",
+        "FRAME_READY",
+        "DETECTION_STARTED",
+        "MODEL_INFERENCE_STARTED",
+        "MODEL_INFERENCE_FINISHED",
+        "INFERENCE_DONE",
+        "GUIDANCE_EMITTED",
+        "AUDIO_REQUESTED",
+        "AUDIO_SUPPRESSED",
+        "AUDIO_UNAVAILABLE",
+        "SESSION_STARTED",
+        "SESSION_ENDED",
+        "ANALYSIS_FAILED",
+        "DECISION_EVALUATED"
+      ],
       "description": "Kotlin PipelineStage enum'u ile aynı"
     },
-    "t_ns": { "type": "integer", "description": "Olayın monoton zamanı (System.nanoTime)" },
-    "guidance": { "type": "string", "enum": ["WARN", "STOP_AND_SCAN", "CLEAR"] },
-    "engine": { "type": "string" },
-    "detector_model": { "type": "string" },
-    "depth_model": { "type": "string" }
-  }
+    "t_ns": {
+      "type": "integer",
+      "description": "Olayın monoton zamanı (System.nanoTime)"
+    },
+    "guidance": {
+      "type": "string",
+      "enum": [
+        "WARN",
+        "STOP_AND_SCAN",
+        "CLEAR"
+      ]
+    },
+    "engine": {
+      "type": "string"
+    },
+    "detector_model": {
+      "type": "string"
+    },
+    "depth_model": {
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 2
+    },
+    "decision_id": {
+      "type": "string"
+    },
+    "event_source": {
+      "type": "string"
+    },
+    "stop_reason": {
+      "type": "string"
+    },
+    "risk": {
+      "type": "string"
+    },
+    "direction": {
+      "type": "string"
+    },
+    "filter_reason": {
+      "type": "string"
+    },
+    "failure_reason": {
+      "type": "string"
+    },
+    "audio_channel": {
+      "type": "string"
+    },
+    "device_model": {
+      "type": "string"
+    },
+    "android_version": {
+      "type": "string"
+    },
+    "commit": {
+      "type": "string"
+    },
+    "source_dirty": {
+      "type": "string"
+    },
+    "apk_version": {
+      "type": "string"
+    },
+    "camera_source": {
+      "type": "string"
+    },
+    "detector_sha256": {
+      "type": "string"
+    },
+    "detector_input_shape": {
+      "type": "string"
+    },
+    "depth_sha256": {
+      "type": "string"
+    },
+    "depth_input_shape": {
+      "type": "string"
+    },
+    "scene_id": {
+      "type": "string"
+    },
+    "lighting": {
+      "type": "string"
+    },
+    "camera_height_cm": {
+      "type": "string"
+    },
+    "image_orientation": {
+      "type": "string"
+    },
+    "distance_m": {
+      "type": "string"
+    },
+    "thermal_state": {
+      "type": "string"
+    },
+    "depth_provider": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "stage": {
+            "const": "SESSION_STARTED"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "schema_version",
+          "device_model",
+          "android_version",
+          "commit",
+          "source_dirty",
+          "apk_version",
+          "engine",
+          "camera_source",
+          "detector_model",
+          "detector_sha256",
+          "detector_input_shape",
+          "depth_model",
+          "scene_id",
+          "lighting",
+          "camera_height_cm",
+          "image_orientation",
+          "distance_m",
+          "thermal_state"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": 2
+          },
+          "stage": {
+            "enum": [
+              "DECISION_EVALUATED",
+              "AUDIO_REQUESTED",
+              "AUDIO_SUPPRESSED",
+              "AUDIO_UNAVAILABLE",
+              "GUIDANCE_EMITTED"
+            ]
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "decision_id",
+          "guidance",
+          "event_source"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": 2
+          },
+          "stage": {
+            "const": "AUDIO_SUPPRESSED"
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "filter_reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": 2
+          },
+          "stage": {
+            "const": "AUDIO_UNAVAILABLE"
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "failure_reason"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": 2
+          },
+          "stage": {
+            "const": "AUDIO_REQUESTED"
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "audio_channel"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "schema_version": {
+            "const": 2
+          },
+          "stage": {
+            "const": "ANALYSIS_FAILED"
+          }
+        },
+        "required": [
+          "schema_version"
+        ]
+      },
+      "then": {
+        "required": [
+          "failure_reason"
+        ]
+      }
+    }
+  ]
 }

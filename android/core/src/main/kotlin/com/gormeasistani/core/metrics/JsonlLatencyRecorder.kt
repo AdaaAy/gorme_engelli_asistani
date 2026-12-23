@@ -21,6 +21,14 @@ class JsonlLatencyRecorder(
         )
     }
 
+    override fun recordEvent(frameTimestampNs: Long?, stage: PipelineStage, timeNs: Long,
+                             details: Map<String, String>) {
+        val context = details.toSortedMap().entries.joinToString("") { (key, value) ->
+            ",\"${escape(key)}\":\"${escape(value)}\""
+        }
+        writeLine("""{"schema_version":2,"run_id":"$escapedRunId","frame_ts_ns":$frameTimestampNs,"stage":"${stage.name}","t_ns":$timeNs$context}""")
+    }
+
     private fun escape(text: String): String = buildString {
         for (c in text) {
             when (c) {
@@ -29,7 +37,7 @@ class JsonlLatencyRecorder(
                 '\n' -> append("\\n")
                 '\r' -> append("\\r")
                 '\t' -> append("\\t")
-                else -> append(c)
+                else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
             }
         }
     }

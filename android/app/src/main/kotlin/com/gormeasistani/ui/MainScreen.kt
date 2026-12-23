@@ -2,9 +2,12 @@ package com.gormeasistani.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
@@ -28,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -55,14 +60,48 @@ import com.gormeasistani.perception.arcore.ArCoreDepthProbeView
 import com.gormeasistani.perception.arcore.DepthProbeState
 import com.gormeasistani.core.safety.Guidance
 
-/**
- * İskelet ekranı: kamera önizlemesi + TTS testi + ARCore derinlik desteği bilgisi.
- * Compose'da UI, durumun (state) bir fonksiyonudur; React'teki function component gibi
- * düşünebilirsin. `remember` ≈ useState/useRef, `LaunchedEffect` ≈ useEffect.
- */
 @Composable
 fun MainScreen(container: AppContainer) {
+    var obstacleScreenOpen by rememberSaveable { mutableStateOf(false) }
+    if (obstacleScreenOpen) {
+        ObstacleWarningScreen(container, onStop = { obstacleScreenOpen = false })
+        return
+    }
+
+    Scaffold { innerPadding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(innerPadding)
+                .verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.semantics { heading() },
+            )
+            Button(
+                onClick = { obstacleScreenOpen = true },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.obstacle_warning_title),
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ObstacleWarningScreen(container: AppContainer, onStop: () -> Unit) {
+    BackHandler(onBack = onStop)
     val context = LocalContext.current
+    var showPhotoOcr by rememberSaveable { mutableStateOf(false) }
+    if (BuildConfig.DEBUG && showPhotoOcr) {
+        BackHandler { showPhotoOcr = false }
+        PhotoOcrScreen(container, onBack = { showPhotoOcr = false })
+        return
+    }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -96,9 +135,12 @@ fun MainScreen(container: AppContainer) {
     // (CameraSession kamerayı bırakır), geri dönünce yeniden bağlanır.
     var showDepthProbe by remember { mutableStateOf(false) }
     if (showDepthProbe) {
+        BackHandler { showDepthProbe = false }
         DepthProbeScreen(container, onBack = { showDepthProbe = false })
         return
     }
+
+    var showTools by rememberSaveable { mutableStateOf(false) }
 
     Scaffold { innerPadding ->
         Column(
@@ -113,7 +155,14 @@ fun MainScreen(container: AppContainer) {
                 contentAlignment = Alignment.Center,
             ) {
                 if (hasCameraPermission) {
-                    CameraPreview(container, extendedDetector, depthComputationEnabled, arCoreAvailability, Modifier.fillMaxSize())
+                    if (arCoreAvailability == null) {
+                        Text(stringResource(R.string.perception_loading))
+                    } else {
+                        CameraPreview(
+                            container, extendedDetector, depthComputationEnabled,
+                            arCoreAvailability, showTools, Modifier.fillMaxSize(),
+                        )
+                    }
                 } else {
                     PermissionPrompt(
                         onRequest = { permissionLauncher.launch(Manifest.permission.CAMERA) },
@@ -126,67 +175,101 @@ fun MainScreen(container: AppContainer) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = when (val s = speechState) {
-                        SpeechState.Initializing -> stringResource(R.string.tts_initializing)
-                        SpeechState.Ready -> stringResource(R.string.tts_ready)
-                        is SpeechState.Error -> s.message
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
+                    text = stringResource(R.string.obstacle_warning_title),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.semantics { heading() },
                 )
-                Text(
-                    text = when (val a = arCoreAvailability) {
-                        null -> stringResource(R.string.arcore_checking)
-                        Availability.Supported -> stringResource(R.string.arcore_supported)
-                        is Availability.Unsupported -> stringResource(R.string.arcore_unsupported, a.reason)
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-
-                val hello = stringResource(R.string.tts_hello)
-                if (BuildConfig.DEBUG && hasCameraPermission) {
-                    Button(
-                        onClick = { depthComputationEnabled = !depthComputationEnabled },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(if (depthComputationEnabled) R.string.perception_depth_computation_on
-                            else R.string.perception_depth_computation_off))
-                    }
-                }
-                if (hasCameraPermission) {
-                    Button(
-                        onClick = { extendedDetector = !extendedDetector },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(if (extendedDetector) R.string.perception_model_extended
-                            else R.string.perception_model_baseline))
-                    }
-                }
                 Button(
-                    onClick = { container.speech.speak(hello, SpeechPriority.CRITICAL) },
-                    enabled = speechState is SpeechState.Ready,
-                    // Büyük dokunma alanı: hedefi görmeden bulmak kolay olsun.
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 72.dp),
+                    onClick = onStop,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.tts_test_button),
+                        text = stringResource(R.string.obstacle_warning_stop),
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
-
-                // Test yalnızca ARCore derinliği destekleyen cihazda gösterilir.
-                if (arCoreAvailability == Availability.Supported) {
-                    Button(
-                        onClick = { showDepthProbe = true },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 72.dp),
+                OutlinedButton(
+                    onClick = { showTools = !showTools },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(if (showTools) R.string.main_tools_hide else R.string.main_tools_show))
+                }
+                if (showTools) {
+                    Column(
+                        modifier = Modifier.heightIn(max = 240.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.depth_probe_open_button),
-                            style = MaterialTheme.typography.titleLarge,
+                            text = when (val s = speechState) {
+                                SpeechState.Initializing -> stringResource(R.string.tts_initializing)
+                                SpeechState.Ready -> stringResource(R.string.tts_ready)
+                                is SpeechState.Error -> s.message
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
                         )
+                        Text(
+                            text = when (val a = arCoreAvailability) {
+                                null -> stringResource(R.string.arcore_checking)
+                                Availability.Supported -> stringResource(R.string.arcore_supported)
+                                is Availability.Unsupported -> stringResource(R.string.arcore_unsupported, a.reason)
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+
+                        val hello = stringResource(R.string.tts_hello)
+                        if (BuildConfig.DEBUG) {
+                            Button(
+                                onClick = { showPhotoOcr = true },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.ocr_open)) }
+                        }
+                        if (BuildConfig.DEBUG && hasCameraPermission) {
+                            Button(
+                                onClick = { depthComputationEnabled = !depthComputationEnabled },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                Text(stringResource(if (depthComputationEnabled) R.string.perception_depth_computation_on
+                                    else R.string.perception_depth_computation_off))
+                            }
+                        }
+                        if (hasCameraPermission) {
+                            Button(
+                                onClick = { extendedDetector = !extendedDetector },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            ) {
+                                Text(stringResource(if (extendedDetector) R.string.perception_model_extended
+                                    else R.string.perception_model_baseline))
+                            }
+                        }
+                        Button(
+                            onClick = { container.speech.speak(hello, SpeechPriority.CRITICAL) },
+                            enabled = speechState is SpeechState.Ready,
+                            // Büyük dokunma alanı: hedefi görmeden bulmak kolay olsun.
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 72.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.tts_test_button),
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                        }
+
+                        // Test yalnızca ARCore derinliği destekleyen cihazda gösterilir.
+                        if (arCoreAvailability == Availability.Supported) {
+                            Button(
+                                onClick = { showDepthProbe = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 72.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.depth_probe_open_button),
+                                    style = MaterialTheme.typography.titleLarge,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -200,6 +283,7 @@ private fun CameraPreview(
     extendedDetector: Boolean,
     depthComputationEnabled: Boolean,
     arCoreAvailability: Availability?,
+    showDiagnostics: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -264,6 +348,17 @@ private fun CameraPreview(
         }
     }
 
+    val speechState by container.speech.state.collectAsStateWithLifecycle()
+    val startedMessage = stringResource(R.string.obstacle_warning_started)
+    var announcedStart by remember { mutableStateOf(false) }
+    val canAnnounceStart = guidance is Guidance.Clear && speechState is SpeechState.Ready
+    LaunchedEffect(canAnnounceStart) {
+        if (canAnnounceStart && !announcedStart) {
+            announcedStart = true
+            container.speech.speak(startedMessage, SpeechPriority.NORMAL)
+        }
+    }
+
     val description = stringResource(R.string.camera_preview_description)
     Box(modifier) {
         arCoreView?.let { view ->
@@ -292,35 +387,37 @@ private fun CameraPreview(
                     com.gormeasistani.audio.guidance.ResourceGuidanceMessages(context)
                 }
                 Text(current?.let(messages::describe) ?: stringResource(status))
-                surfaceRequest?.resolution?.let {
-                    Text(stringResource(R.string.perception_preview_resolution, it.width, it.height))
-                }
-                detectionSummary?.let { detected ->
-                    Text(stringResource(R.string.perception_detection_summary, detected.size))
-                    if (detected.isNotEmpty()) {
-                        LazyColumn(Modifier.heightIn(max = 96.dp)) {
-                            items(detected, key = { it.id }) { item ->
-                                val label = when (item.label) {
-                                    "chair" -> stringResource(R.string.perception_label_chair)
-                                    "person" -> stringResource(R.string.perception_label_person)
-                                    "bottle" -> stringResource(R.string.perception_label_bottle)
-                                    else -> item.label
+                if (showDiagnostics) {
+                    surfaceRequest?.resolution?.let {
+                        Text(stringResource(R.string.perception_preview_resolution, it.width, it.height))
+                    }
+                    detectionSummary?.let { detected ->
+                        Text(stringResource(R.string.perception_detection_summary, detected.size))
+                        if (detected.isNotEmpty()) {
+                            LazyColumn(Modifier.heightIn(max = 96.dp)) {
+                                items(detected, key = { it.id }) { item ->
+                                    val label = when (item.label) {
+                                        "chair" -> stringResource(R.string.perception_label_chair)
+                                        "person" -> stringResource(R.string.perception_label_person)
+                                        "bottle" -> stringResource(R.string.perception_label_bottle)
+                                        else -> item.label
+                                    }
+                                    Text(stringResource(R.string.perception_detection_item, label,
+                                        item.confidence))
                                 }
-                                Text(stringResource(R.string.perception_detection_item, label,
-                                    item.confidence))
                             }
                         }
                     }
+                    val depthText = if (!depthComputationEnabled) R.string.perception_depth_disabled else when (depthStatus) {
+                        null -> R.string.perception_depth_waiting
+                        DepthStatus.FAILED -> R.string.perception_depth_failed
+                        DepthStatus.STALE -> R.string.perception_depth_stale
+                        DepthStatus.FRAME_CHANGED -> R.string.perception_depth_frame_changed
+                        DepthStatus.NO_RELIABLE_DISTANCE -> R.string.perception_depth_unreliable
+                        DepthStatus.ACCEPTED -> R.string.perception_depth_accepted
+                    }
+                    Text(stringResource(depthText))
                 }
-                val depthText = if (!depthComputationEnabled) R.string.perception_depth_disabled else when (depthStatus) {
-                    null -> R.string.perception_depth_waiting
-                    DepthStatus.FAILED -> R.string.perception_depth_failed
-                    DepthStatus.STALE -> R.string.perception_depth_stale
-                    DepthStatus.FRAME_CHANGED -> R.string.perception_depth_frame_changed
-                    DepthStatus.NO_RELIABLE_DISTANCE -> R.string.perception_depth_unreliable
-                    DepthStatus.ACCEPTED -> R.string.perception_depth_accepted
-                }
-                Text(stringResource(depthText))
             }
         }
     }

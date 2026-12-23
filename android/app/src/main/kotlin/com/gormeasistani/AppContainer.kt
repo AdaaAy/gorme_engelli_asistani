@@ -9,7 +9,9 @@ import com.gormeasistani.audio.SoundPoolCuePlayer
 import com.gormeasistani.audio.guidance.AnnouncementGate
 import com.gormeasistani.audio.guidance.GuidanceAnnouncer
 import com.gormeasistani.audio.guidance.ResourceGuidanceMessages
+import com.gormeasistani.core.metrics.GuidanceEvents
 import com.gormeasistani.core.metrics.JsonlLatencyRecorder
+import com.gormeasistani.core.metrics.PipelineStage
 import com.gormeasistani.core.metrics.LatencyRecorder
 import com.gormeasistani.core.metrics.NoOpLatencyRecorder
 import com.gormeasistani.core.model.Meters
@@ -56,10 +58,22 @@ class AppContainer(context: Context) {
      */
     val transitEnabled: Boolean = BuildConfig.TRANSIT_ENABLED
 
+    // Android Location.elapsedRealtimeNanos ile aynı saat tabanı kullanılmalıdır.
+    val transitClock = MonotonicClock { android.os.SystemClock.elapsedRealtimeNanos() }
+    val transitRoute by lazy {
+        check(transitEnabled)
+        com.gormeasistani.transit.Bundled619Route(appContext).load()
+    }
+    val transitLocation by lazy {
+        check(transitEnabled)
+        com.gormeasistani.transit.PhoneTransitLocation(appContext)
+    }
+
     /** Gecikme ölçümü ve kare zaman damgaları için tek ortak saat. */
     val clock: MonotonicClock = SystemMonotonicClock
 
     val speech: SpeechOutput by lazy { AndroidTtsSpeaker(appContext) }
+    val photoTextReader by lazy { com.gormeasistani.perception.ocr.PhotoTextReader(appContext) }
 
     /** Yalnızca destekleyen cihazda kullanılır; önce `availability()` sorulmalı. */
     val arCoreDepth: DepthProvider by lazy { ArCoreDepthProvider(appContext) }
@@ -86,10 +100,14 @@ class AppContainer(context: Context) {
                 depthComputationEnabled -> "on"
                 else -> "off"
             }
-            JsonlLatencyRecorder("${UUID.randomUUID()}-depth-$depthMode") { Log.i("PerceptionLatency", it) }
+            JsonlLatencyRecorder("${UUID.randomUUID()}-depth-$depthMode") { Log.i("PerceptionLatency", it) }.also {
+                it.recordEvent(null, PipelineStage.SESSION_STARTED, clock.nowNanos(),
+                    benchmarkSession(appContext, source, extendedDetector, depthComputationEnabled))
+            }
         } else {
             NoOpLatencyRecorder
         }
+        val decisions = GuidanceEvents(latency, clock)
         val camera = source as? CameraSession
         val arCore = source as? ArCoreFrameSource
         val cues = SoundPoolCuePlayer(appContext, mapOf(
@@ -99,7 +117,7 @@ class AppContainer(context: Context) {
         val announcer = GuidanceAnnouncer(
             cues, speech, ResourceGuidanceMessages(appContext),
             AnnouncementGate(clock, repeatInterval = 6.seconds, minimumGap = 4.seconds,
-                stopRepeatInterval = 15.seconds), clock, latency,
+                stopRepeatInterval = 15.seconds), clock, latency, decisions,
         )
         try {
             camera?.startLatencyRecording(latency)
@@ -110,6 +128,8 @@ class AppContainer(context: Context) {
                         OnnxMetricDepth(appContext)
                     } catch (error: Exception) {
                         logPerceptionError(error)
+                        latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                            mapOf("failure_reason" to "DEPTH_INITIALIZATION_FAILED"))
                         null
                     }
                     depth.use {
@@ -122,6 +142,7 @@ class AppContainer(context: Context) {
                         emitAll(PerceptionPipeline(
                             source, detector, depth, TemporalRiskAssessor(thresholds),
                             clock, 250.milliseconds, latency = latency, onError = ::logPerceptionError,
+                            decisions = decisions,
                         ).liveGuidance(
                             700.milliseconds, onDetection, onDepth,
                             // ONNX metre tahminlerinin doğrulaması bekliyor.
@@ -132,13 +153,16 @@ class AppContainer(context: Context) {
                 }
             }.catch { error ->
                 logPerceptionError(error)
-                emit(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.PIPELINE_STALLED))
+                latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                    mapOf("failure_reason" to "PIPELINE_EXCEPTION"))
+                emit(decisions.emitted(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.PIPELINE_STALLED, frameBased = false)))
             }.flowOn(Dispatchers.Default).collect {
                 onGuidance(it)
                 announcer.announce(it)
             }
             awaitCancellation()
         } finally {
+            latency.recordEvent(null, PipelineStage.SESSION_ENDED, clock.nowNanos())
             camera?.stopLatencyRecording(latency)
             arCore?.stopLatencyRecording(latency)
             speech.stop()

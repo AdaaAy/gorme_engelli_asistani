@@ -11,6 +11,12 @@ interface LatencyRecorder {
      * @param timeNs Aşamanın gerçekleştiği monoton zaman.
      */
     fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long)
+
+    /** Ek bağlamı desteklemeyen canlı istatistik kayıtçıları aşamayı toplamaya devam eder. */
+    fun recordEvent(frameTimestampNs: Long?, stage: PipelineStage, timeNs: Long,
+                    details: Map<String, String> = emptyMap()) {
+        frameTimestampNs?.let { record(it, stage, timeNs) }
+    }
 }
 
 /** Ölçüm istenmediğinde kullanılır; hiçbir şey yapmaz. */
@@ -22,5 +28,10 @@ object NoOpLatencyRecorder : LatencyRecorder {
 class CompositeLatencyRecorder(private val recorders: List<LatencyRecorder>) : LatencyRecorder {
     override fun record(frameTimestampNs: Long, stage: PipelineStage, timeNs: Long) {
         recorders.forEach { it.record(frameTimestampNs, stage, timeNs) }
+    }
+
+    override fun recordEvent(frameTimestampNs: Long?, stage: PipelineStage, timeNs: Long,
+                             details: Map<String, String>) {
+        recorders.forEach { it.recordEvent(frameTimestampNs, stage, timeNs, details) }
     }
 }
