@@ -64,6 +64,13 @@ incelemesi ve cihazda false-safe rate / P95 doğrulaması bekliyor.
 doğrulama görüntüsü hazırlandı; tüm görüntü/etiket kontrolleri geçti.
 Eğitimde 75, doğrulamada 58 sınıfın örneği var; kapsam henüz yeterli değil.
 
+G10 için kullanıcıyla kararlaştırılan altı risk/anons senaryosu
+[senaryo tablosunda](../benchmark/g10-risk-ve-ses-senaryolari.md) kaydedildi.
+Push öncesi yerel doğrulamada audio modülünde 34, perception modülünde 43
+JVM testi geçti (toplam 77); Bitirme ve TÜBİTAK Debug Kotlin derlemeleri
+başarılı. Gerçek ses, TalkBack ve etiketli sahne ölçümleri bekliyor. Güven eşiği altındaki çıktıların
+yok sayılması, belirsizlik bandından ayrı bir durum olarak belgelendi.
+
 ARCore görüntü ve nesne mesafesi ana algılama akışına bağlandı.
 Destek sorgusu başarılı cihazda derinlik seçeneği açıkken ortak ARCore akışı
 kullanılır. Diğer durumda CameraX seçilir. [ADR 0007](adr/0007-arcore-ortak-kamera-ve-mesafe.md)

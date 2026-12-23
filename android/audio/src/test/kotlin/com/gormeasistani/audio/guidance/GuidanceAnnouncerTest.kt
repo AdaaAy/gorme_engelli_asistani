@@ -213,6 +213,40 @@ class GuidanceAnnouncerTest {
     }
 
     @Test
+    fun newCriticalObstacle_interruptsSpeechDuringLiveCooldown() {
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 6.seconds, 4.seconds, 15.seconds), clock, latency)
+        subject.announce(warn(Risk.MEDIUM))
+        speech.isSpeaking = true
+        nowNs = 1.seconds.inWholeNanoseconds
+
+        subject.announce(warn(Risk.CRITICAL, frameTs = 1))
+
+        assertEquals(listOf("cue:OBSTACLE_AHEAD", "speak:NORMAL",
+            "cue:STOP", "speak:CRITICAL"), log.events)
+    }
+
+    @Test
+    fun liveStopReminder_survivesReasonChangesAndSpeech() {
+        val subject = GuidanceAnnouncer(cues, speech, { "mesaj" },
+            AnnouncementGate(clock, 6.seconds, 4.seconds, 15.seconds), clock, latency)
+        subject.announce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED))
+        speech.isSpeaking = true
+        nowNs = 1.seconds.inWholeNanoseconds
+        subject.announce(Guidance.StopAndScan(1, Reason.CAMERA_UNAVAILABLE))
+        speech.isSpeaking = false
+        nowNs = 14.seconds.inWholeNanoseconds
+        subject.announce(Guidance.StopAndScan(2, Reason.DEPTH_UNAVAILABLE))
+        assertEquals(listOf("cue:STOP_AND_SCAN", "speak:CRITICAL"), log.events)
+
+        nowNs = 15.seconds.inWholeNanoseconds
+        subject.announce(Guidance.StopAndScan(3, Reason.DEPTH_UNAVAILABLE))
+
+        assertEquals(listOf("cue:STOP_AND_SCAN", "speak:CRITICAL",
+            "cue:STOP_AND_SCAN", "speak:CRITICAL"), log.events)
+    }
+
+    @Test
     fun recoveryDuringSpeech_allowsTheNextInterruption() {
         announcer.announce(Guidance.StopAndScan(0, Reason.PIPELINE_STALLED))
         speech.isSpeaking = true
