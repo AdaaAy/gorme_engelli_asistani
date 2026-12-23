@@ -23,6 +23,24 @@ Nihai ONNX SHA-256:
 Model ağırlıkları ve kaynak görüntüler Git'e eklenmedi. Manifest ve
 [export kontrol kaydı](v3-export-parity-2026-12-24.json) sürümleniyor.
 
+## Release dağıtımı
+
+[V3 entegrasyon ön sürümü](https://github.com/AdaaAy/gorme_engelli_asistani/releases/tag/v3-objects-preview-2026-12-24)
+özel depoda yayımlandı; taslak değildir ve latest olarak işaretlenmedi.
+Kaynak commit: `22c0609fc34d9c4cb4f41b3c8120310b84365a9e` (PR #32).
+
+Asset'ler: `v3-objects-preview-2026-12-24.zip` (8.778.259 bayt) ve
+`SHA256SUMS.txt`. ZIP içinde `objects/v3.onnx`, `objects/v3.json`,
+`README.md`, `export-verification.json` ve dosya hash listesi var.
+PyTorch checkpoint'i ve veri görüntüleri dağıtım paketine alınmadı.
+
+ZIP SHA-256:
+`efb6d3da1625d7fb816e58dc176da8cac5c8f4d8feeb54ba238465e36132c313`.
+Yüklenen ZIP GitHub'dan yeniden indirildi; arşiv CRC'si, ZIP SHA-256 değeri,
+tüm iç dosyaların hash'leri ve ONNX/manifest eşleşmesi doğrulandı.
+Yayımlama sonrası iki asset'in uploaded durumunda olduğu kontrol edildi.
+Bu dağıtım yeni eğitim veya yeni model performans ölçümü değildir.
+
 ## Çalıştırılan kontroller
 
 | Kontrol | Sonuç | Sınırı |

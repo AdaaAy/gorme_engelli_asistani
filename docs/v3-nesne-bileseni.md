@@ -38,6 +38,23 @@ Sonraki canlı entegrasyon bu arayüzün arkasına eklenmelidir. Görkem'in
 
 ## V3 modelini hazırlama
 
+### Hazır entegrasyon paketi
+
+Doğrulanan ONNX ve manifest [GitHub Release ön sürümünde](https://github.com/AdaaAy/gorme_engelli_asistani/releases/tag/v3-objects-preview-2026-12-24)
+paylaşıldı. `v3-objects-preview-2026-12-24.zip` dosyasını indirin. Bu özel
+depoya erişimi olan ekip üyeleri indirebilir.
+
+[PR #32](https://github.com/AdaaAy/gorme_engelli_asistani/pull/32) kodunu aldıktan
+sonra ZIP içindeki `objects/` dizinini `app/src/debug/assets/objects/` olarak
+kopyalayın. `v3.onnx` ile `v3.json` birlikte kullanılmalıdır. Semantik
+`models/` dizinine kopyalamayın. ZIP ayrıca kurulum notu, export kontrol kaydı
+ve hash listesi içerir. Model ağırlığı Git geçmişinde bulunmaz.
+
+ZIP SHA-256:
+`efb6d3da1625d7fb816e58dc176da8cac5c8f4d8feeb54ba238465e36132c313`.
+
+### Checkpoint'ten yeniden üretme
+
 Bu çalışma açıkça seçilen `last (1).pt` dosyasını kullandı. Checkpoint'te
 `expanded-human-v3` koşu adı, `sanpo-yolo-v3/dataset.yaml` yolu ve aşağıdaki
 altı sınıf doğrulandı. Checkpoint epoch alanı `-1`; dosyadan son epoch veya
