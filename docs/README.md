@@ -123,3 +123,5 @@ zamansal/rota etiketleri ve Android cihaz güvenlik ölçümleri bekliyor.
 ## SANPO YOLO Colab pilotu
 
 [Altı sınıflı birleşik veri ve Colab eğitimi](../benchmark/results/sanpo-yolo-colab-pilot.md) hazırlandı. Kullanıcı GPU eğitimini Colab üzerinden başlatacak; etiket görsel denetimi ve cihaz doğrulaması bekliyor.
+
+SANPO altı sınıflı YOLO pilotu için [Kaggle notebook ve checkpoint rehberi](../ml/guidance-lm/KAGGLE.md) eklendi. Colab sürümü korunur; Kaggle üzerinde GPU çalıştırması ve çıktıların yeniden eklenmesiyle uçtan uca devam doğrulaması bekliyor.

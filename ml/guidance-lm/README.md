@@ -79,3 +79,10 @@ python ml/guidance-lm/compare_sanpo_depth.py --data ml/datasets/independent-v3 -
 | 7 | Sunum ve rapor; gerçek cihaz P95/false-safe doğrulaması ve sınırlamalar |
 
 Cihaz entegrasyonu önce deneysel/gölge modda yapılır. Serbest üretilen metinler doğrudan kritik anons olarak kullanılmaz. Güvenli yön önerisi için bağımsız geçilebilir alan doğrulaması gerekir.
+
+## SANPO YOLO pilotu: Kaggle
+
+Colab sürümünü değiştirmeyen `kaggle-yolo-sanpo.ipynb` ve
+[kısa çalıştırma rehberi](KAGGLE.md) hazırlandı. Kaggle input/output yolları,
+Colab veya önceki Kaggle checkpoint'inden devam ve tamamlanmış eğitim kontrolü
+içerir. Gerçek Kaggle GPU doğrulaması bekliyor.
