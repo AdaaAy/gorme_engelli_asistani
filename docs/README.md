@@ -6,6 +6,13 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+İki uygulamanın [derleme ve entegrasyon karşılaştırması](../benchmark/results/iki-uygulama-karsilastirmasi-2026-12-24.md)
+tamamlandı. İki Debug APK üretildi; ana projede seçilen 112 JVM testi,
+Adım Lab'da 76 JVM ve 12 rapor testi başarılı. Semantik yüzey + V3 nesne
+tespiti önceliğinde Adım Lab daha az taşıma işi gerektiren adaydır; iki model
+henüz birlikte çalıştırılmadı. Cihaz, P95 gecikme ve false-safe rate
+doğrulaması bekliyor. Uygulama tabanı bu incelemeyle değiştirilmedi.
+
 Ekip arkadaşının Adım Lab 0.5 araştırma projesi ve SANPO/PIDNet eğitim
 dosyaları depoya alındı. [Deney rehberi](../ADIM_LAB.md) ve
 [mimari açıklaması](MIMARI.md) ayrı uygulamanın kurulumunu anlatır.
