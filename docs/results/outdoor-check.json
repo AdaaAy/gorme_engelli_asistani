@@ -1,0 +1,34 @@
+{
+  "model": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf",
+  "revision": "fd2c22027eaf20374204f14099b8341e1925ad39",
+  "checkpoint_sha256": "ad065c77a7421ca55159a1f0db9433397a607690f2d76bb8a6fc54b1be7a3124",
+  "sha256": "8e05ec3c3d5663d53328bfc91c2c1a350f3796a981302715a749c13c0ee4add4",
+  "device": "CPU",
+  "comparison": "PyTorch FP32 to ONNX half weights. No ground truth.",
+  "frames": [
+    {
+      "frame": "0001.jpg",
+      "mean_relative": 8.774628804530948e-05,
+      "p95_relative": 0.00025513628497719765,
+      "max_relative": 0.0006226332043297589
+    },
+    {
+      "frame": "0002.jpg",
+      "mean_relative": 9.125038195634261e-05,
+      "p95_relative": 0.00025435342104174197,
+      "max_relative": 0.0005824258551001549
+    },
+    {
+      "frame": "0003.jpg",
+      "mean_relative": 5.9886020608246326e-05,
+      "p95_relative": 0.00018475265824235976,
+      "max_relative": 0.001082651549950242
+    },
+    {
+      "frame": "0004.jpg",
+      "mean_relative": 0.00013892735296394676,
+      "p95_relative": 0.00027175620198249817,
+      "max_relative": 0.001131412573158741
+    }
+  ]
+}

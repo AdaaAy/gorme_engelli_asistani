@@ -1,0 +1,66 @@
+[
+  {
+    "file": "0001.jpg",
+    "counts": {
+      "other": 46841,
+      "road": 30441,
+      "sidewalk": 996,
+      "plain_crossing": 0,
+      "striped_crossing": 66339,
+      "curb": 1843,
+      "curb_cut": 0,
+      "terrain": 0,
+      "cover": 996
+    },
+    "road_as_sidewalk": 0.006654591834315599,
+    "sidewalk_recall": 0.2276246142174865
+  },
+  {
+    "file": "0002.jpg",
+    "counts": {
+      "other": 141375,
+      "road": 5726,
+      "sidewalk": 0,
+      "plain_crossing": 0,
+      "striped_crossing": 0,
+      "curb": 355,
+      "curb_cut": 0,
+      "terrain": 0,
+      "cover": 0
+    },
+    "road_as_sidewalk": 0.0,
+    "sidewalk_recall": 0.0
+  },
+  {
+    "file": "0003.jpg",
+    "counts": {
+      "other": 64001,
+      "road": 19906,
+      "sidewalk": 60195,
+      "plain_crossing": 0,
+      "striped_crossing": 74,
+      "curb": 3280,
+      "curb_cut": 0,
+      "terrain": 0,
+      "cover": 0
+    },
+    "road_as_sidewalk": 0.0,
+    "sidewalk_recall": 0.7543280336630166
+  },
+  {
+    "file": "0004.jpg",
+    "counts": {
+      "other": 49148,
+      "road": 65063,
+      "sidewalk": 18503,
+      "plain_crossing": 0,
+      "striped_crossing": 6503,
+      "curb": 4601,
+      "curb_cut": 726,
+      "terrain": 2783,
+      "cover": 129
+    },
+    "road_as_sidewalk": 0.0,
+    "sidewalk_recall": 0.7555306293653562
+  }
+]
