@@ -6,6 +6,16 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+SANPO altı sınıflı YOLO veri seti, 1.400 eğitim / 200 doğrulama SANPO karesine
+genişletildi. Yeni 1.558 kare, 122 farklı resmî train oturumundan ve yalnız
+insan anotasyonlarından seçildi. Belirsiz instance kimlikli ve %1 üzeri
+etiketlenmemiş alan içeren yeni kareler dışlandı. Birleşik veri 2.151 train /
+447 val / 92 test; V2 dosyaları ve son test korundu, eski val ayrıca donduruldu.
+[Seçim ve doğrulama kaydı](../benchmark/results/sanpo-expanded-v3.md),
+[Kaggle V3 kullanım adımları](../ml/guidance-lm/KAGGLE-SANPO-V3.md).
+2.690 görüntü/etiket kontrolü ve gerçek veriyle notebook hazırlığı geçti.
+Görsel inceleme örneklemdir; Kaggle GPU eğitimi ve cihaz doğrulaması bekliyor.
+
 Robotics Live için yalnızca debug APK'da ayrı kamera deneyi eklendi.
 [Kurulum ve kullanım](robotics-live.md), [karar ve sınırlar](adr/0009-robotics-live-debug-deneyi.md).
 Bulut deneyi ana algılama ve ses akışına bağlı değildir. İlk tablet denemesinde

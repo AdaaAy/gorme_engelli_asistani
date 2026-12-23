@@ -16,17 +16,28 @@ def mask_boxes(mask):
     boxes = []
     for source_id, class_id in SANPO.items():
         semantic = mask[:, :, 0] == source_id
-        for instance_id in np.unique(instances[semantic]).tolist():
-            region = semantic & (instances == instance_id)
-            ys, xs = np.where(region)
-            if len(xs) < MIN_PIXELS:
+        # Group coordinates once instead of scanning the full frame per instance.
+        # This preserves instance IDs, ordering and exact extrema at full resolution.
+        ys, xs = np.where(semantic)
+        if not len(xs):
+            continue
+        values = instances[ys, xs]
+        order = np.argsort(values, kind="stable")
+        ids, starts, counts = np.unique(values[order], return_index=True, return_counts=True)
+        x_min = np.minimum.reduceat(xs[order], starts)
+        x_max = np.maximum.reduceat(xs[order], starts)
+        y_min = np.minimum.reduceat(ys[order], starts)
+        y_max = np.maximum.reduceat(ys[order], starts)
+        for n, instance_id in enumerate(ids.tolist()):
+            pixels = int(counts[n])
+            if pixels < MIN_PIXELS:
                 continue
             if source_id in (24, 28) and instance_id == 0:
-                raise AmbiguousInstanceError(f"class={source_id}, instance_id=0, pixels={len(xs)}")
+                raise AmbiguousInstanceError(f"class={source_id}, instance_id=0, pixels={pixels}")
             boxes.append(dict(class_id=class_id, source_id=source_id,
                               instance_id=instance_id,
-                              xyxy=[int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1],
-                              pixels=len(xs)))
+                              xyxy=[int(x_min[n]), int(y_min[n]), int(x_max[n]) + 1, int(y_max[n]) + 1],
+                              pixels=pixels))
     return boxes
 
 
