@@ -20,12 +20,15 @@ def package(data, weights, output):
  groups={s:{r["session"] for r in manifest["provenance"] if r["source"]=="SANPO-Real" and r["split"]==s} for s in ("train","val","test")}
  if groups["train"] & groups["val"] or groups["test"]:raise ValueError("SANPO source split overlap")
  jobs.extend([data/"manifest.json",data/"dataset.yaml",data/"base-source-manifest.json"])
+ for optional in (data/"audit",data/"reference"):
+  if optional.is_dir():jobs.extend(sorted(p for p in optional.rglob("*") if p.is_file()))
+ if (data/"README.txt").is_file():jobs.append(data/"README.txt")
  with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED) as archive:
   for file in jobs:archive.write(file,file.relative_to(data).as_posix())
   archive.write(weights,"yolo26n.pt")
  with zipfile.ZipFile(output) as archive:
   if archive.testzip():raise ValueError("Broken archive")
- summary={"counts":counts,"sanpo_sessions":{k:sorted(v) for k,v in groups.items()},"bytes":output.stat().st_size,"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"review":"source label audit pending; six-class research pilot"}
+ summary={"counts":counts,"sanpo_sessions":{k:sorted(v) for k,v in groups.items()},"bytes":output.stat().st_size,"sha256":hashlib.sha256(output.read_bytes()).hexdigest(),"label_policy":manifest.get("label_policy","original-six-class-pilot"),"excluded_frames":len(manifest.get("excluded",[])),"review":manifest.get("note","source label audit pending; six-class research pilot")}
  (data/"package-verification.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
  print(json.dumps(summary,indent=2))
 

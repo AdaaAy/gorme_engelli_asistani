@@ -86,3 +86,7 @@ Colab sürümünü değiştirmeyen `kaggle-yolo-sanpo.ipynb` ve
 [kısa çalıştırma rehberi](KAGGLE.md) hazırlandı. Kaggle input/output yolları,
 Colab veya önceki Kaggle checkpoint'inden devam ve tamamlanmış eğitim kontrolü
 içerir. Gerçek Kaggle GPU doğrulaması bekliyor.
+
+## SANPO etiket temizliği v2
+
+`rebuild_sanpo_labels.py` tüm kaynak maskeleri denetler, instance_id=0 direk/ağaç grupları olan kareleri bütünüyle dışlar; kalan instance kutularını korur. [Denetim kaydı](../../benchmark/results/sanpo-label-audit-v2.md). Kaggle için `kaggle-yolo-sanpo-v2.ipynb` ve `sanpo-yolo-kaggle-v2.zip` kullanılır: 785 train / 255 val / 92 test. Önceki best.pt aynı yeni val üzerinde referans olarak değerlendirilir; yeni eğitim orijinal hazır YOLO26n ağırlığından başlar. V1 checkpoint'inden devam edilmez. GPU doğrulaması ve başarım karşılaştırması bekliyor.

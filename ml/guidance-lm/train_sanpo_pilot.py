@@ -3,13 +3,12 @@ import argparse, concurrent.futures, hashlib, io, json, random, shutil
 from pathlib import Path
 import requests, numpy as np
 from PIL import Image
-from ultralytics import YOLO
+from sanpo_boxes import AmbiguousInstanceError, yolo_lines
 
 ROOT="sanpo_dataset/v0/sanpo-real/"
 URL="https://storage.googleapis.com/gresearch/"
 LIST="https://storage.googleapis.com/storage/v1/b/gresearch/o"
 CLASSES=["person","traffic light","pole","tree","crosswalk","stairs"]
-SANPO={12:0,23:1,24:2,28:3,5:4,15:5}
 BASE={0:0,6:1,17:2,21:3,22:4,24:5}
 
 def get(url,**kwargs):
@@ -32,6 +31,7 @@ def prepare(args):
   (out/"images"/split).mkdir(parents=True);(out/"labels"/split).mkdir(parents=True)
  manifest=json.loads((args.base/"manifest.json").read_text(encoding="utf-8"))
  provenance=[]
+ excluded=[]
  for split,entries in manifest["splits"].items():
   for row in entries["images"]:
    name=Path(row["file"]).stem
@@ -68,20 +68,19 @@ def prepare(args):
    imgpath=download((out/"images"/split/(stem+".png"),URL+rgbname))
    mask=np.asarray(Image.open(maskpath).convert("RGB"));w,h=Image.open(imgpath).size
    if mask.shape[:2]!=(h,w):raise ValueError("Mask mismatch")
-   instances=mask[:,:,1].astype(np.int32)*256+mask[:,:,2]
-   lines=[]
-   for source_id,class_id in SANPO.items():
-    labels=np.unique(instances[mask[:,:,0]==source_id])
-    for instance in labels:
-     region=(mask[:,:,0]==source_id)&(instances==instance)
-     ys,xs=np.where(region)
-     if len(xs)<20:continue
-     x1,x2=xs.min(),xs.max()+1;y1,y2=ys.min(),ys.max()+1
-     lines.append(f"{class_id} {(x1+x2)/2/w:.8f} {(y1+y2)/2/h:.8f} {(x2-x1)/w:.8f} {(y2-y1)/h:.8f}")
+   try:
+    lines=yolo_lines(mask)
+   except AmbiguousInstanceError as error:
+    # Remove the entire frame from detector data, not just its ambiguous boxes.
+    quarantine=out/"excluded-images";quarantine.mkdir(exist_ok=True)
+    imgpath.rename(quarantine/imgpath.name)
+    excluded.append({"id":stem,"source":"SANPO-Real","split":split,"session":session,
+                     "camera":camera,"reason":str(error),"mask_url":URL+maskname})
+    continue
    (out/"labels"/split/(stem+".txt")).write_text("\n".join(lines),encoding="utf-8")
    provenance.append({"id":stem,"source":"SANPO-Real","split":split,"session":session,"camera":camera,"rgb_url":URL+rgbname,"mask_url":URL+maskname,"license":"CC BY 4.0","boxes":len(lines)})
    print("prepared",split,stem,len(lines),flush=True)
- (out/"manifest.json").write_text(json.dumps({"classes":CLASSES,"provenance":provenance,"note":"Pilot source annotation reviews pending; six common classes only. SANPO official test excluded."},indent=2),encoding="utf-8")
+ (out/"manifest.json").write_text(json.dumps({"classes":CLASSES,"provenance":provenance,"excluded":excluded,"label_policy":"exclude-zero-id-pole-tree-v2","note":"Pilot source annotation reviews pending; six common classes only. SANPO official test excluded."},indent=2),encoding="utf-8")
  config=out/"dataset.yaml"
  config.write_text("path: "+json.dumps(str(out.resolve()))+"\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n"+"".join(f"  {i}: {json.dumps(c)}\n" for i,c in enumerate(CLASSES)),encoding="utf-8")
  return config
@@ -91,5 +90,6 @@ if __name__=="__main__":
  for x in ("base","output","weights","runs"):p.add_argument("--"+x,type=Path,required=True)
  a=p.parse_args()
  config=prepare(a)
+ from ultralytics import YOLO
  model=YOLO(str(a.weights))
  model.train(data=str(config),epochs=5,imgsz=320,batch=2,device=0,workers=0,seed=42,amp=False,project=str(a.runs),name="sanpo-pilot",patience=5,plots=False)
