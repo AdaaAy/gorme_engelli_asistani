@@ -28,7 +28,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val captured: Long?,
                   val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList())
 
+data class DepthDiagnostic(val time:Long,val frame:Long=0,val depth:Long?=null,
+    val status:String,val tracking:String="",val rawSupported:Boolean?=null,
+    val automaticSupported:Boolean?=null,val counts:DepthCounts?=null)
+
 interface Sink {
+    fun depthDiagnostic(value:DepthDiagnostic) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
     fun anchorChanged(session:Int) {}
@@ -118,7 +123,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
         try {
             val s = Session(ctx)
             session = s
-            check(sink.monocular || s.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)) {
+            val rawSupported=s.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)
+            val automaticSupported=s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+            sink.depthDiagnostic(DepthDiagnostic(now(),status="SUPPORT",rawSupported=rawSupported,
+                automaticSupported=automaticSupported))
+            check(sink.monocular || rawSupported) {
                 "Raw Depth desteklenmiyor. RGB modunu seçin."
             }
             val props = ctx.getSystemService(CameraManager::class.java)
@@ -176,6 +185,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 val ok=trackingCamera && anchor?.trackingState==TrackingState.TRACKING
                 if (tracking != ok) {
                     tracking = ok
+                    sink.depthDiagnostic(DepthDiagnostic(start,f.timestamp,status="TRACKING",
+                        tracking="${cam.trackingState}:${cam.trackingFailureReason}"))
                     sink.tracking(ok,if(ok) "VIO · Derinlik bekleniyor" else "Takip yok · ${cam.trackingFailureReason}")
                 }
                 val view = if (ok) {
@@ -239,9 +250,16 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
         try {
             frame.acquireRawDepthImage16Bits().use { z ->
                 val offset=frame.timestamp-z.timestamp
-                if (z.timestamp<=lastDepthStamp || offset !in -25_000_000L..250_000_000L) return
+                if (z.timestamp<=lastDepthStamp || offset !in -25_000_000L..250_000_000L) {
+                    sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,z.timestamp,
+                        if(z.timestamp<=lastDepthStamp) "DUPLICATE_DEPTH" else "DEPTH_AGE_MISMATCH"))
+                    return
+                }
                 frame.acquireRawDepthConfidenceImage().use { conf ->
-                    if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) return
+                    if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) {
+                        sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,z.timestamp,"CONFIDENCE_MISMATCH"))
+                        return
+                    }
                     // Raw depth is registered to texture coordinates, not the rotated preview.
                     val intrinsics = frame.camera.textureIntrinsics
                     val dims = intrinsics.imageDimensions
@@ -251,11 +269,14 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val center = intrinsics.principalPoint
                     val k = Calibration(focal[0]*sx, focal[1]*sy, center[0]*sx, center[1]*sy)
                     lastDepthStamp=z.timestamp
-                    val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view)
-                    sink.cloud(data,start,cameraTime?.minus(offset))
+                    val result=DepthProjector.inspect(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view)
+                    sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,z.timestamp,result.counts.status,counts=result.counts))
+                    sink.cloud(result.cloud,start,cameraTime?.minus(offset))
                 }
             }
-        } catch (_: NotYetAvailableException) { /* a missing measurement is not free space */ }
+        } catch (_: NotYetAvailableException) {
+            sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,status="NOT_YET_AVAILABLE"))
+        }
     }
     override fun close() { alive.set(false) }
 }

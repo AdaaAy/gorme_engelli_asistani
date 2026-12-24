@@ -53,14 +53,31 @@ data class Semantics(val lens: Lens, val mask: Mask, val captureNs: Long, val ar
 }
 
 data class Cloud(val stamp: Long,val view: View,val points: List<Point>,val coverage: Float)
+data class DepthCounts(val sampled:Int,val nonzero:Int,val inRange:Int,val confident:Int,val retained:Int) {
+    val status get()=when {
+        nonzero==0 -> "ZERO_DEPTH"
+        inRange==0 -> "OUT_OF_RANGE"
+        confident==0 -> "LOW_CONFIDENCE"
+        retained==0 -> "NEIGHBOR_FILTERED"
+        else -> "VALID_POINTS"
+    }
+}
+data class DepthProjection(val cloud:Cloud,val counts:DepthCounts)
 object DepthProjector {
-    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): Cloud {
+    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): Cloud =
+        inspect(stamp,w,h,depth,conf,k,view).cloud
+
+    fun inspect(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): DepthProjection {
         require(k.fx>0 && k.fy>0 && w>0 && h>0)
         val data = depth.buf.order(ByteOrder.LITTLE_ENDIAN)
         val inc = ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
         val points = ArrayList<Point>(min(w*h,22000))
         var centre = 0
         var observed = 0
+        var sampled=0
+        var nonzero=0
+        var inRange=0
+        var confident=0
         fun distance(x:Int,y:Int):Int {
             if ((conf.buf[conf.index(x,y)].toInt() and 255) < 128) return 0
             return data.getShort(depth.index(x,y)).toInt() and 65535
@@ -68,8 +85,13 @@ object DepthProjector {
         for (v in 0 until h step inc) for (u in 0 until w step inc) {
             val middle=u in w/4 until 3*w/4 && v in h/4 until 3*h/4
             if (middle) centre++
-            val mm=distance(u,v)
+            sampled++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm>0) nonzero++
             if (mm !in 200..6000) continue
+            inRange++
+            if((conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
+            confident++
             val tolerance = max(65,mm/20)
             if (!(u>0 && abs(distance(u-1,v)-mm)<tolerance ||
                     u+1<w && abs(distance(u+1,v)-mm)<tolerance ||
@@ -79,7 +101,8 @@ object DepthProjector {
             val z = mm*.001f
             points.add(view.world((u-k.cx)*z/k.fx,(k.cy-v)*z/k.fy,z))
         }
-        return Cloud(stamp,view,points,observed.toFloat()/centre.coerceAtLeast(1))
+        return DepthProjection(Cloud(stamp,view,points,observed.toFloat()/centre.coerceAtLeast(1)),
+            DepthCounts(sampled,nonzero,inRange,confident,points.size))
     }
 }
 

@@ -36,11 +36,12 @@ data class Ui(
     val health: Health? = null, val depth: DepthEvidence? = null, val depthAt: Long = 0,
     val measuredAt: Long = 0, val results: List<Result> = emptyList(),
     val scene:Scene?=null,val feedback:String?=null,val quality:Quality?=null,
-    val accessible:Boolean=false,val interval:Long=130,val width:Float=.84f,
+    val accessible:Boolean=false,val interval:Long=80,val width:Float=.84f,
     val marker:String?=null,val saving:Boolean=false,val written:String?=null,
     val incidents:List<String> = emptyList(),
     val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
-    val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null
+    val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
+    val route:RouteHint=RouteHint()
 )
 
 private fun Mask.overlay(): Bitmap {
@@ -162,13 +163,19 @@ class Lab(private val activity: ComponentActivity,
         var lastDepth = 0
         var lastCount = 0
         @Volatile var lastSubmitted=0L
-        @Volatile var period=130_000_000L
+        @Volatile var period=80_000_000L
         @Volatile var thermal=0
         @Volatile var average=0.0
         var lastQuality=0L
         var observer:Observation?=null
 
         inline fun show(transform: (Ui)->Ui) = ui.update { if (alive.get()) transform(it) else it }
+        override fun depthDiagnostic(value:DepthDiagnostic) {
+            val c=value.counts
+            log.row("depth_diagnostics",listOf(value.time,value.frame,value.depth,value.status,value.tracking,
+                value.rawSupported,value.automaticSupported,c?.sampled,c?.nonzero,c?.inRange,c?.confident,c?.retained)
+                .joinToString(","){it?.toString() ?: ""})
+        }
         override fun status(text: String) {
             log.row("events","${now()},$text")
             show { it.copy(status=text, depth=null) }
@@ -235,7 +242,8 @@ class Lab(private val activity: ComponentActivity,
                     val a=scene.alert
                     val d=DepthEvidence(scene.stamp,scene.coverage.toDouble(),a.distance,scene.points,a.message)
                     show { it.copy(depth=d,depthAt=t,scene=scene,hasDepth=it.hasDepth || scene.points>0) }
-                },{ text -> show { it.copy(feedback=text) } },{ show { it.copy(calibrated=false) } })
+                },{ text -> show { it.copy(feedback=text) } },{ show { it.copy(calibrated=false) } },
+                    routeRender={ route -> show { it.copy(route=route) } })
             }
             sampler.scheduleWithFixedDelay({ if (alive.get()) sampleHealth() },1,1,TimeUnit.SECONDS)
             if (options.quickCapture) {
@@ -252,6 +260,7 @@ class Lab(private val activity: ComponentActivity,
                 source=depthSource(this)
                 sampler.scheduleWithFixedDelay({ observer?.watchdog() },500,125,TimeUnit.MILLISECONDS)
             }
+            if(options.route!=null) sampler.scheduleWithFixedDelay({ observer?.routeTick() },500,500,TimeUnit.MILLISECONDS)
             inference.execute {
                 try {
                     if (!alive.get()) return@execute
@@ -354,9 +363,9 @@ class Lab(private val activity: ComponentActivity,
                         val age = f.captured?.let { ms(done-it) }
                         average=if (average==0.0) p.total else average*.8+p.total*.2
                         period=intervalNs(thermal,average)
-                        if(f.lens!=null && ui.value.quality?.issue==null && (age ?: delivery)<=300.0) {
+                        if(f.lens!=null && ui.value.quality?.issue==null && (age ?: delivery) in 0.0..300.0) {
                             observer?.semantic=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
-                        }
+                        } else observer?.semantic=null
                         val i = delivered.incrementAndGet()
                         logFrame(runner,p,i,start,f.sensorTime,delivery,age,i<=3)
                         if (i>3 && age!=null) {

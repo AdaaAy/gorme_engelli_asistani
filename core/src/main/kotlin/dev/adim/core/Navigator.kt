@@ -202,7 +202,7 @@ class Navigator(private val settings:Settings=Settings()) {
         val alert=hazard ?: when {
             roadHits>=2 && usable -> Alert(Risk.ROAD)
             featureConfirmed && detected!=null -> Alert(detected)
-            !usable -> Alert(Risk.UNCERTAIN)
+            !usable || sem==null -> Alert(Risk.UNCERTAIN)
             else -> Alert(Risk.OBSERVE)
         }
         val aligned = speed==null || speed<.25f || v.ahead(motion.vx,motion.vz)/speed>.90f

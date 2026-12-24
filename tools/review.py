@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import zipfile
 import shutil
+from collections import Counter
 
 import numpy as np
 from PIL import Image
@@ -21,14 +22,14 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
     """Import only the numeric phone export, isolated from the ADB mask archive."""
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
-        if not 1 <= len(entries) <= 30 or sum(e.file_size for e in entries)>256*1024*1024:
+        if not 1 <= len(entries) <= 40 or sum(e.file_size for e in entries)>256*1024*1024:
             raise ValueError('Beklenmeyen ZIP boyutu.')
         names=set()
         runs=set()
@@ -367,7 +368,24 @@ def direction_report(data,events,lines,signals=()):
                  "İlk uyum gözlemci işaretinden itibaren ölçülür. Kişinin dönüş süresi ayrıca ölçülmelidir.")
 
 
+def depth_diagnostics_report(run,lines):
+    data=rows(run,'depth_diagnostics')
+    if not data:
+        return
+    support=next((r for r in data if r['status']=='SUPPORT'),{})
+    lines.extend(['','**ARCore tanısı**',
+                  f"- Raw destek: {support.get('raw_supported','bilinmiyor')}; Automatic destek: {support.get('automatic_supported','bilinmiyor')}."])
+    states=Counter(r['status'] for r in data)
+    lines.extend(f'- {state}: {count}' for state,count in sorted(states.items()))
+    for name in ('sampled','nonzero','in_range','confident','retained'):
+        values=[int(r[name]) for r in data if r.get(name,'').isdigit()]
+        if values:
+            lines.append(f'- {name}: toplam {sum(values)}; en yüksek {max(values)}.')
+    lines.append('Destek, tracking ve geçerli derinlik farklı koşullardır. Pozitif örnek sayısı fiziksel mesafe doğruluğunu kanıtlamaz.')
+
+
 def spatial_report(run,lines):
+    depth_diagnostics_report(run,lines)
     scene=rows(run,'scene')
     events=rows(run,'events')
     observer_report(scene,events,lines)

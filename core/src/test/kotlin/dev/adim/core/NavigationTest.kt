@@ -69,6 +69,15 @@ class NavigationTest {
         assertEquals(Risk.UNCERTAIN,g.alert.risk)
         assertNull(g.passage)
     }
+    @Test fun groundWithoutSemanticEvidenceRemainsUncertain() {
+        val nav=Navigator()
+        for(i in 0..3) {
+            val result=nav.update(sample(i),null,time(i))!!
+            assertEquals(Risk.UNCERTAIN,result.alert.risk)
+            assertNull(result.guide.angle)
+            assertNull(result.passage)
+        }
+    }
     @Test fun nearDenseObjectBypassesConfirmation() {
         val g=Navigator().update(sample(0,floor+wall(.6f)),null,time(0))!!
         assertEquals(Risk.URGENT,g.alert.risk)
