@@ -49,7 +49,7 @@ private class Column(val x:Float,val z:Float) {
         if (band==Band.FLOOR) {
             if (semantic==1) roads++
             if (semantic==2) walks++
-            if (semantic in 3..8) special=semantic
+            if (semantic in 3 until Surface.COUNT && special!=Surface.STAIRS) special=semantic
         }
     }
     fun integrate(t:Long,semanticTime:Long?) {

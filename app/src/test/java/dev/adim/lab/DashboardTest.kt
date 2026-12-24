@@ -44,11 +44,9 @@ class DashboardTest {
         dev.adim.lab.feedback.storeProfile(ui.activity,SoundProfile())
         ui.onNodeWithText("Yön deneyi · GPS ve ses").performScrollTo().performClick()
         ui.onNodeWithText("Kişisel ses deneyi").assertDoesNotExist()
-        if(ui.activity.assets.list("models")?.contains("walk8.onnx")==true) {
-            ui.onNodeWithText("Sekiz yüzey modeli").assertIsOff().performClick()
-            ui.onNodeWithText("Donanım hızlandırma").assertDoesNotExist()
-            ui.onNodeWithText("Sekiz yüzey modeli").assertIsOn().performClick()
-        }
+        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
+        ui.onNodeWithText("SwiftNet-R18").performClick()
+        ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         ui.onNodeWithText("Tek kameradan derinlik").assertIsOn()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
@@ -109,7 +107,7 @@ class DashboardTest {
 
     @Test fun simpleStartShowsBothPathsAndRequiresConsent() {
         ui.onNodeWithText("Saha testini başlat").assertIsDisplayed().assertIsEnabled()
-        ui.onNodeWithText("Üç modeli karşılaştır").assertIsDisplayed()
+        ui.onNodeWithText("Dört modeli karşılaştır").assertIsDisplayed()
         val out=File("build/reports/quick.png")
         out.parentFile?.mkdirs()
         val shot=ui.runOnIdle {
@@ -117,10 +115,12 @@ class DashboardTest {
             Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888).apply { view.draw(Canvas(this)) }
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
-        ui.onNodeWithText("Üç modeli karşılaştır").performClick()
-        ui.onNodeWithText("30 saniye kaydet").assertIsDisplayed()
+        ui.onNodeWithText("Dört modeli karşılaştır").performClick()
+        ui.onNodeWithText("Yalnız kamera ile kaydet").assertIsDisplayed()
+        ui.onNodeWithText("ARCore ile kaydet").assertIsDisplayed()
+        ui.onNodeWithText("ARCore gerekmez. Derinlik ölçülmez.").assertExists()
         ui.onNodeWithText("Vazgeç").performClick()
-        ui.onNodeWithText("30 saniye kaydet").assertDoesNotExist()
+        ui.onNodeWithText("Yalnız kamera ile kaydet").assertDoesNotExist()
         ui.onNodeWithText("Gelişmiş").performClick()
         ui.onNodeWithContentDescription("Ana ekran").performClick()
         ui.onNodeWithText("Saha testini başlat").assertIsDisplayed()
@@ -172,8 +172,10 @@ class DashboardTest {
         ui.onNodeWithText("YOLO26n-sem").performClick()
         ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
         ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists()
+        ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists().performClick()
+        ui.onNodeWithText("SwiftNet-R18").performClick()
+        ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
-        ui.onNodeWithText("Üç modeli karşılaştır").assertIsNotEnabled()
+        ui.onNodeWithText("Dört modeli karşılaştır").assertIsNotEnabled()
     }
 }

@@ -10,12 +10,13 @@ import onnxruntime as ort
 
 def benchmark():
     models={}
-    for name,threads,width,height in [("walk8",4,512,512),("walk8",4,384,384),
-                                       ("pp-tiny",4,512,512),("outdoor-238",2,238,238),("dav2-q8",2,210,280)]:
+    for name,threads,width,height in [("swift-sanpo-e10",4,512,288),("yolo-sanpo-e07",4,512,288),
+                                       ("pp-sanpo-e03",4,512,288),("pidnet-sanpo-e05",4,512,288),("outdoor-238",2,238,238),("dav2-q8",2,210,280)]:
         opts=ort.SessionOptions()
         opts.intra_op_num_threads=threads
         session=ort.InferenceSession(f"app/src/main/assets/models/{name}.onnx",opts,providers=["CPUExecutionProvider"])
-        with Image.open("app/src/androidTest/assets/reference/rgb_512.png") as image:
+        fixture="rgb_sanpo.png" if "sanpo" in name else "rgb_512.png"
+        with Image.open(Path("app/src/androidTest/assets/reference")/fixture) as image:
             rgb=image.convert("RGB").resize((width,height))
         x=((np.asarray(rgb,np.float32)/255-[.485,.456,.406])/[.229,.224,.225]).transpose(2,0,1)[None].astype("float32")
         data={session.get_inputs()[0].name:x}
@@ -30,7 +31,7 @@ def benchmark():
         print(key,threads,round(float(np.median(times)),1))
     info=dict(device="Windows CPU, one repeated input, no camera, 3 warmup + 8 graph runs",
               runtime=ort.__version__,models=models)
-    Path("reports/pc-graphs.json").write_text(json.dumps(info,indent=2),encoding="utf8")
+    Path("reports/pc-graphs-07.json").write_text(json.dumps(info,indent=2),encoding="utf8")
 
 
 if __name__=="__main__":

@@ -1,5 +1,6 @@
 package dev.adim.lab.model
 
+import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -13,8 +14,6 @@ import android.os.SystemClock
 import dev.adim.core.Fit
 import dev.adim.core.Mask
 import dev.adim.core.Model
-import org.tensorflow.lite.Interpreter
-import org.tensorflow.lite.gpu.GpuDelegate
 import java.io.Closeable
 import java.io.FileInputStream
 import java.nio.ByteBuffer
@@ -43,12 +42,12 @@ interface Predictor : Closeable {
     fun run(source:Bitmap):Prediction
 }
 
-/** Created, run and closed on one dedicated thread, including the GPU delegate. */
-class Engine(private val context: Context, override val model: Model, gpu: Boolean,
-             private val walk8:Boolean=false,compact:Boolean=false) : Predictor {
-    private val size = if(walk8 && compact) 384 else model.input
-    private val area = size * size
-    private val image = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+/** Created, run and closed on one dedicated thread, including any accelerated sessions. */
+class Engine(private val context: Context, override val model: Model, gpu: Boolean) : Predictor {
+    private val width = model.input
+    private val height = model.inputHeight
+    private val area = width * height
+    private val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(image)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val pixels = IntArray(area)
@@ -58,15 +57,12 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
     private val lookup = Array(3) { c ->
         val mean = floatArrayOf(.485f, .456f, .406f)[c]
         val std = floatArrayOf(.229f, .224f, .225f)[c]
-        FloatArray(256) { if (model == Model.YOLO) it/255f else (it/255f - mean)/std }
+        FloatArray(256) { (it/255f - mean)/std }
     }
-    private fun create(fast:Boolean):Runner=when {
-        model==Model.PID -> Lite(context,model,fast)
-        else -> Ort(context,model,fast && !walk8,walk8,size)
-    }
+    private fun create(fast:Boolean) = Ort(context,model,fast,width,height)
     private var fallback=false
-    private var accelerated=gpu && !walk8
-    private var runner:Runner=try { create(accelerated) } catch(e:Exception) {
+    private var accelerated=gpu
+    private var runner:Ort=try { create(accelerated) } catch(e:Exception) {
         if(!accelerated) throw e
         fallback=true; accelerated=false; create(false)
     } catch(e:LinkageError) {
@@ -84,10 +80,10 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
 
     override fun run(source: Bitmap): Prediction {
         val start = now()
-        val fit = Fit(source.width, source.height, size)
+        val fit = Fit(source.width, source.height, width, height)
         canvas.drawColor(0xff727272.toInt())
         canvas.drawBitmap(source, null, Rect(fit.left, fit.top, fit.left+fit.width, fit.top+fit.height), paint)
-        image.getPixels(pixels, 0, size, 0, 0, size, size)
+        image.getPixels(pixels, 0, width, 0, 0, width, height)
         floats.clear()
         for (c in 0..2) {
             val offset = 16 - 8*c
@@ -100,7 +96,7 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
         val result = try { runner.predict(input) }
             catch(e:Exception) { if(!accelerated) throw e else retry() }
             catch(e:LinkageError) { if(!accelerated) throw e else retry() }
-        val mask = fit.unpack(result.labels, runner.grid)
+        val mask = fit.unpack(result.labels, width, height)
         val end = now()
         return Prediction(mask, ms(prepared-start), ms(result.finished-prepared), ms(end-result.finished))
     }
@@ -112,94 +108,38 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
 }
 
 private data class Output(val labels: ByteArray, val finished: Long)
-private interface Runner : Closeable {
-    val backend: String
-    val grid: Int
-    fun predict(input: ByteBuffer): Output
-}
-
-private class Lite(ctx: Context, val model: Model, gpu: Boolean) : Runner {
-    override val grid = 128
-    private val area = grid * grid
-    private val out = direct(area * 19 * 4)
-    private val logits = FloatArray(area * 19)
-    private val labels = ByteArray(area)
-    private val delegate = if (gpu) GpuDelegate() else null
-    override val backend = if (gpu) "LiteRT GPU*" else "LiteRT CPU4"
-    private val interpreter: Interpreter
-    init {
-        try {
-            val data = ctx.assets.openFd("models/" + model.asset).use { fd ->
-                FileInputStream(fd.fileDescriptor).channel.use {
-                    it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength)
-                }
-            }
-            val options = Interpreter.Options().setNumThreads(4)
-            if (delegate != null) options.addDelegate(delegate)
-            interpreter = Interpreter(data, options)
-            check(interpreter.getInputTensor(0).shape().contentEquals(intArrayOf(1,3,1024,1024)))
-            check(interpreter.getOutputTensor(0).shape().contentEquals(intArrayOf(1,19,128,128)))
-        } catch (e: Throwable) {
-            delegate?.close()
-            throw e
-        }
-    }
-    override fun predict(input: ByteBuffer): Output {
-        out.clear()
-        interpreter.run(input, out)
-        val finished = now()
-        out.rewind()
-        out.asFloatBuffer().get(logits)
-        for (p in 0 until area) {
-            var best = 0
-            var value = Float.NEGATIVE_INFINITY
-            for (c in 0 until 19) {
-                val v = logits[c*area + p]
-                if (v > value) { value = v; best = c }
-            }
-            require(value.isFinite()) { "Geçersiz PIDNet çıktısı" }
-            labels[p] = model.surface(best)
-        }
-        return Output(labels, finished)
-    }
-    override fun close() {
-        interpreter.close()
-        delegate?.close()
-    }
-}
-
-private class Ort(private val ctx: Context, val model: Model, private val split:Boolean,val walk8:Boolean,
-                  override val grid:Int) : Runner {
-    override val backend = when {
-        walk8 -> "SwiftNet R18 MVD $grid CPU4"
+private class Ort(private val ctx: Context, val model: Model, private val accelerated:Boolean,
+                  private val width:Int, private val height:Int) : Closeable {
+    private val split=accelerated && model.split
+    val backend = when {
         split -> "ORT 2-stage NNAPI+CPU"
+        accelerated -> "ORT NNAPI+CPU"
         else -> "ORT CPU4"
-    }
+    } + " SANPO E${model.epoch}"
     private val env = OrtEnvironment.getEnvironment()
-    private val shape = longArrayOf(1,3,grid.toLong(),grid.toLong())
-    private val labels = ByteArray(grid * grid)
+    private val shape = longArrayOf(1,3,height.toLong(),width.toLong())
+    private val labels = ByteArray(width * height)
     private fun open(file:String) = OrtSession.SessionOptions().use { opt ->
         opt.setIntraOpNumThreads(4)
         opt.setInterOpNumThreads(1)
-        if(split) opt.addNnapi()
+        if(accelerated) opt.addNnapi()
         env.createSession(ctx.mappedGraph(file),opt)
     }
-    private val session=open(if(split) "${model.name}-1.onnx" else if(walk8) "walk8.onnx" else model.asset)
+    private val session=open(if(split) "${model.name}-1.onnx" else model.asset)
     private val second=try { if(split) open("${model.name}-2.onnx") else null }
         catch(e:Throwable) { session.close(); throw e }
     private val name = session.inputNames.single()
     init {
         try {
-            fun accepts(actual:LongArray,wanted:LongArray)=actual.size==wanted.size && actual.indices.all {
-                actual[it]==wanted[it] || walk8 && actual[it]<0
-            }
-            check(accepts((session.inputInfo.getValue(name).info as TensorInfo).shape,shape))
+            val input=session.inputInfo.getValue(name).info as TensorInfo
+            check(input.type==OnnxJavaType.FLOAT && input.shape.contentEquals(shape))
             if(second!=null) check(second.inputNames==session.outputNames)
-            check(accepts(((second ?: session).outputInfo.values.single().info as TensorInfo).shape,
-                longArrayOf(1, grid.toLong(), grid.toLong())))
+            val info=(second ?: session).outputInfo.values.single().info as TensorInfo
+            check(info.type==OnnxJavaType.INT32) { "Model çıktı tipi beklenenden farklı" }
+            check(info.shape.contentEquals(longArrayOf(1,height.toLong(),width.toLong())))
         } catch(e:Throwable) { close(); throw e }
     }
-    override fun predict(input: ByteBuffer): Output {
+    fun predict(input: ByteBuffer): Output {
         OnnxTensor.createTensor(env, input.asFloatBuffer(), shape).use { tensor ->
             session.run(mapOf(name to tensor)).use { first ->
                 if(second==null) return decode(first)
@@ -215,20 +155,12 @@ private class Ort(private val ctx: Context, val model: Model, private val split:
         }
     }
     private fun decode(result:OrtSession.Result):Output {
-                val finished = now()
-                val mask = result[0] as OnnxTensor
-                check(mask.info.shape.contentEquals(longArrayOf(1,grid.toLong(),grid.toLong())))
-                if (model == Model.YOLO) {
-                    val ids = mask.byteBuffer
-                    for (p in labels.indices) labels[p] = model.surface(ids.get(p).toInt() and 255)
-                } else {
-                    val ids = mask.intBuffer
-                    for (p in labels.indices) {
-                        val id=ids.get(p)
-                        labels[p]=if(walk8) { require(id in 0..8); id.toByte() } else model.surface(id)
-                    }
-                }
-                return Output(labels, finished)
+        val finished = now()
+        val mask = result[0] as OnnxTensor
+        check(mask.info.shape.contentEquals(longArrayOf(1,height.toLong(),width.toLong())))
+        val ids = mask.intBuffer
+        for (p in labels.indices) labels[p] = model.surface(ids.get(p))
+        return Output(labels, finished)
     }
     override fun close() { second?.close(); session.close() }
 }

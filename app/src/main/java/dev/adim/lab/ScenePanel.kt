@@ -79,7 +79,7 @@ fun MapPanel(ui:Ui) {
                         Band.FLOOR -> when(p.surface) {
                             2 -> mint
                             1 -> Color(0xffb081fa)
-                            in 3..8 -> Color(0xffffae61)
+                            in 3 until dev.adim.core.Surface.COUNT -> Color(0xffffae61)
                             else -> Color(0xff5a7988)
                         }
                         Band.DROP -> Color(0xfffa89dd)
@@ -93,9 +93,10 @@ fun MapPanel(ui:Ui) {
             }
             Text("1 m aralık  ·  Üst taraf ileri  ·  Soluk noktalar önceki ölçüm",fontSize=12.sp,color=muted)
             Text("Turkuaz kaldırım, mor yol, kırmızı engel, sarı baş hizası, pembe seviye düşüşü",color=muted,fontSize=12.sp)
-            val extra=scene.radar.filter { it.fresh && it.surface in 3..8 }.map { it.surface }.distinct()
+            val extra=scene.radar.filter { it.fresh && it.surface in 3 until dev.adim.core.Surface.COUNT }.map { it.surface }.distinct()
             if(extra.isNotEmpty()) {
-                val labels=listOf("işaretsiz geçit","çizgili geçit","bordür","kaldırım inişi","arazi","ızgara veya kapak")
+                val labels=listOf("işaretsiz geçit","çizgili geçit","bordür","kaldırım inişi","arazi","ızgara veya kapak",
+                    "merdiven","kaplamalı patika","yaya geçidi")
                 Text("Turuncu · "+extra.joinToString { labels[it-3] },color=yellow,fontSize=13.sp)
             }
         }

@@ -16,9 +16,12 @@ import shutil
 import numpy as np
 from PIL import Image
 
-MODELS = ('PID','YOLO','PP')
+LEGACY = ('PID','YOLO','PP')
+MODELS = (*LEGACY,'SWIFT')
+NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
+SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces)\.csv|(?:PID|YOLO|PP)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -119,28 +122,45 @@ def counts(gt, pred):
                      np.sum(((gt==2)|(pred==2))&(gt!=0))],dtype=np.int64)
 
 
+def comparison_models(run):
+    # A failed SWIFT must never turn a four-way run into a successful legacy run.
+    meta=run/'meta.json'
+    info=json.loads(meta.read_text(encoding='utf-8')) if meta.is_file() else {}
+    if info.get('schema',0)>=5 or (run/'SWIFT').is_dir():
+        return MODELS
+    return LEGACY
+
+
 def audit(run, parent, lines):
-    sets = [{p.stem for p in (run/m).glob('*.pgm')} for m in MODELS]
+    models=comparison_models(run)
+    sets = [{p.stem for p in (run/m).glob('*.pgm')} for m in models]
     common = sorted(set.intersection(*sets))
     expected = len(rows(parent,'clip'))
     if not common:
-        lines.append("Üç modelde ortak kayıt yok. Karşılaştırma eksik.")
+        lines.append("Tüm modellerde ortak kayıt yok. Karşılaştırma eksik.")
         return
     lines.append(f"Ortak kare sayısı {len(common)} / {expected}.")
     if any(s != sets[0] for s in sets) or len(common)!=expected:
         lines.append("Eksik kareler var. Sıralama yapmayın.")
-    totals = np.zeros((3,5),dtype=np.int64)
+    totals = np.zeros((len(models),5),dtype=np.int64)
     roi = np.zeros_like(totals)
     disagreements = []
+    full_disagreements = []
     labeled = 0
     gallery = []
     for stem in common:
-        masks = [np.asarray(Image.open(run/m/(stem+'.pgm'))) for m in MODELS]
-        if any(x.max()>2 or x.shape!=masks[0].shape for x in masks):
+        masks = [np.asarray(Image.open(run/m/(stem+'.pgm'))) for m in models]
+        if any(x.ndim!=2 or x.shape!=masks[0].shape or
+               not np.isin(x,(0,1,2) if m=='YOLO' and models==LEGACY else SURFACE_IDS).all()
+               for m,x in zip(models,masks)):
             raise ValueError('Maske biçimi hatalı')
         h,w = masks[0].shape
         region = np.s_[h//2:,w//4:3*w//4]
-        mismatch = np.any(np.stack(masks)!=masks[0],axis=0)
+        if models==MODELS:
+            full_disagreements.append(float(np.any(np.stack(masks)!=masks[0],axis=0)[region].mean()))
+        # Reference PNGs and older recordings only distinguish road, sidewalk and other.
+        coarse = [np.where(x<=2,x,0) for x in masks]
+        mismatch = np.any(np.stack(coarse)!=coarse[0],axis=0)
         value = float(mismatch[region].mean())
         disagreements.append((value,stem))
         label = parent/'labels'/(stem+'.png')
@@ -151,7 +171,7 @@ def audit(run, parent, lines):
                     raise ValueError('Etiketler tek kanallı PNG olmalı')
                 gt = np.array(im.resize((w,h),Image.Resampling.NEAREST))
             labeled += 1
-            for i,p in enumerate(masks):
+            for i,p in enumerate(coarse):
                 totals[i] += counts(gt,p)
                 roi[i] += counts(gt[region],p[region])
         photo = parent/'rgb'/(stem+'.jpg')
@@ -162,9 +182,11 @@ def audit(run, parent, lines):
                 source = im.convert("RGB")
                 source.thumbnail((480,480))
                 panels = [np.asarray(source)]
-            for mask in masks:
+            for mask in masks if models==MODELS else coarse:
                 ids = np.asarray(Image.fromarray(mask).resize(source.size,Image.Resampling.NEAREST))
-                palette = np.array([[0,0,0],[255,88,84],[12,225,175]])
+                palette = np.array([[0,0,0],[255,88,84],[12,225,175],[0,0,0],[0,0,0],
+                                    [236,93,242],[0,0,0],[156,180,76],[0,0,0],
+                                    [245,105,38],[65,160,255],[255,180,69]])
                 color = np.where(ids[:,:,None]==0, panels[0], .46*panels[0]+.54*palette[ids])
                 panels.append(color.astype(np.uint8))
             if gt is not None:
@@ -173,15 +195,18 @@ def audit(run, parent, lines):
                 panels.append((.4*panels[0]+.6*palette[ids]).astype(np.uint8))
             Image.fromarray(np.hstack(panels)).save(out/(stem+'.jpg'),quality=91)
             gallery.append((value,stem,gt is not None))
+    if full_disagreements:
+        lines.append(f"Dört model · Sekiz sınıfta alt orta bölgenin ortalama uyuşmazlığı %{100*np.mean(full_disagreements):.2f}.")
     lines.append("Alt orta bölgede en çok uyuşmazlık görülen kareler " +
                  ', '.join(f'{s} (%{100*v:.1f})' for v,s in sorted(disagreements,reverse=True)[:5])+'.')
+    lines.append("Ortak karşılaştırma yol, kaldırım ve diğer üzerinden yapılır. Ek yüzeyler diğer sayılır.")
     lines.append("Uyuşmazlık yalnız inceleme önceliğini gösterir. Çoğunluk tahmini doğru etiket kabul edilmedi.")
-    lines.append(f"Elle etiketlenmiş kare sayısı {labeled}.")
+    lines.append(f"Referans etiketli kare sayısı {labeled}.")
     if labeled:
         lines.extend(['','| Alan | Model | Yol → kaldırım | Kaldırım yakalama | Kaldırım IoU |',
                       '|---|---|---:|---:|---:|'])
         for area, nums in [('Tam',totals),('Alt orta',roi)]:
-            for model, (bad,r,tp,s,union) in zip(MODELS,nums):
+            for model, (bad,r,tp,s,union) in zip(models,nums):
                 lines.append(f'| {area} | {model} | {ratio(bad,r)} | {ratio(tp,s)} | {ratio(tp,union)} |')
     else:
         lines.append("Referans yok. Doğruluk puanı hesaplanmadı.")
@@ -190,9 +215,11 @@ def audit(run, parent, lines):
         content = ['<!doctype html><html lang="tr"><meta charset="utf-8"><title>Adım · Kayıt</title>',
                    '<style>body{background:#09161d;color:#def;font:16px system-ui;margin:4vw}header{background:#11262e;padding:1rem 0;display:flex}b{flex:1;text-align:center;color:#57e4bd}img{width:100%}a{color:#57e4bd}</style>',
                    '<h1>Adım · Karşılaştırma</h1><p>Yeşil kaldırım, kırmızı taşıt yolu. Referansta mavi gri diğer sınıflardır. Alt orta bölgedeki uyuşmazlığa göre sıralandı.</p>']
+        if models==MODELS:
+            content.append('<p>Mor bordür, zeytin yeşili arazi, turuncu merdiven, mavi kaplamalı patika, sarı yaya geçidi. Sıralama yol, kaldırım ve diğer sınıflarına göre yapılır.</p>')
         for v,stem,truth in sorted(gallery, reverse=True):
             content.append(f'<p>Kare {html.escape(stem)} · %{v*100:.1f} uyuşmazlık · <a href="compare/{stem}.jpg">Büyüt</a></p>')
-            content.append('<header><b>Kamera</b><b>PIDNet-S</b><b>YOLO26n-sem</b><b>PP-MobileSeg</b>'+('<b>Referans</b>' if truth else '')+'</header>')
+            content.append('<header><b>Kamera</b>'+''.join(f'<b>{NAMES[m]}</b>' for m in models)+('<b>Referans</b>' if truth else '')+'</header>')
             content.append(f'<img loading="lazy" src="compare/{stem}.jpg" alt="Kare {stem}">')
         (run/'gallery.html').write_text('\n'.join(content)+'</html>',encoding='utf-8')
 
@@ -385,7 +412,7 @@ def spatial_report(run,lines):
         lines.append(f"\nDüşük görüntü kalitesi örnekleri {ratio(low,len(quality))}.")
     replay=rows(run,'replayed')
     if replay:
-        by_model={m:{r['sensor_ns']:r for r in replay if r['model']==m} for m in MODELS}
+        by_model={m:{r['sensor_ns']:r for r in replay if r['model']==m} for m in comparison_models(run)}
         common=set.intersection(*(set(rows) for rows in by_model.values()))
         lines.extend(['',f"**3B yeniden oynatma** · {len(common)} ortak derinlik zamanı",
                       '','| Model | Maske eşleşmesi | Yol uyarısı | Çakışma | Açı adayı |','|---|---:|---:|---:|---:|'])
@@ -401,11 +428,21 @@ def spatial_report(run,lines):
 def experiments(run,lines):
     surfaces=rows(run,'surfaces')
     if surfaces:
-        fields=('road','sidewalk','plain','striped','curb','cut','terrain','cover')
-        names=('yol','kaldırım','geçit','çizgili geçit','bordür','kaldırım inişi','arazi','ızgara veya kapak')
-        total=sum(sum(int(r[k]) for k in ('other',)+fields) for r in surfaces)
-        shares=[ratio(sum(int(r[k]) for r in surfaces),total) for k in fields]
-        lines.append("SwiftNet · Tahmin edilen piksel payları · "+', '.join(f'{n} {v}' for n,v in zip(names,shares)))
+        for model in sorted({r.get('model','WALK8') for r in surfaces}):
+            if model not in (*MODELS,'WALK8'):
+                raise ValueError("Bilinmeyen yüzey modeli")
+            subset=[r for r in surfaces if r.get('model','WALK8')==model]
+            if model=='WALK8':
+                title='SwiftNet'
+                fields=('road','sidewalk','plain','striped','curb','cut','terrain','cover')
+                names=('yol','kaldırım','geçit','çizgili geçit','bordür','kaldırım inişi','arazi','ızgara veya kapak')
+            else:
+                title=('SwiftNet-R18' if model=='SWIFT' else model)+' SANPO'
+                fields=('road','sidewalk','curb','crossing','paved_path','terrain','stairs')
+                names=('yol','kaldırım','bordür','yaya geçidi','kaplamalı patika','arazi','merdiven')
+            total=sum(sum(int(r[k]) for k in ('other',)+fields) for r in subset)
+            shares=[ratio(sum(int(r[k]) for r in subset),total) for k in fields]
+            lines.append(title+" · Tahmin edilen piksel payları · "+', '.join(f'{n} {v}' for n,v in zip(names,shares)))
         lines.append("Geç kalan maskeler de bu dağılıma dahildir. Paylar doğruluk ölçmez.")
     incidents=[]
     for event in rows(run,'events'):
@@ -535,6 +572,12 @@ def summary(folder):
             lines.append("Sürdürülebilir hız için yeterli süre yok.")
         spatial_report(run,lines)
         if source=='REPLAY':
+            if meta.get('rgbOnly'):
+                lines.append('Yalnız kamera kaydı. Derinlik ve yön değerlendirilmedi.')
+            if meta.get('schema',0)>=5:
+                missing=set(MODELS)-{r['model'] for r in data}
+                if missing:
+                    lines.append('Eksik model ölçümü · '+', '.join(sorted(missing)))
             clip = meta['clip']
             if not SESSION.fullmatch(clip):
                 raise ValueError("Kayıt kimliği geçersiz")

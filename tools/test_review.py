@@ -13,6 +13,61 @@ from review import counts, summary, pull, MODELS, observer_report, import_archiv
 
 
 class TestReview(unittest.TestCase):
+    def test_sanpo_surface_shares_are_separate_from_walk8_and_other_engines(self):
+        from review import experiments
+        with tempfile.TemporaryDirectory() as tmp:
+            run=Path(tmp)
+            (run/"surfaces.csv").write_text(
+                "other,road,sidewalk,plain,striped,curb,cut,terrain,cover,stairs,paved_path,crossing,model\n"
+                "10,0,0,0,0,0,0,0,0,30,10,50,PID\n10,0,10,0,0,0,0,0,0,0,0,0,PP\n")
+            lines=[]
+            experiments(run,lines)
+            pid=next(x for x in lines if "PID" in x)
+            pp=next(x for x in lines if "PP" in x)
+            self.assertIn("merdiven %30.00",pid)
+            self.assertIn("yaya geçidi %50.00",pid)
+            self.assertIn("kaldırım %50.00",pp)
+            self.assertNotIn("SwiftNet","".join(lines))
+
+    def test_common_masks_do_not_penalize_additional_surface_classes(self):
+        from review import audit
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'clip.csv').write_text("index\n1\n")
+            for model in MODELS:
+                (root/model).mkdir()
+                extra=0 if model=="YOLO" else 11
+                Image.fromarray(np.array([[1,2],[extra,extra]],np.uint8)).save(root/model/'0001.pgm')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn("0001 (%0.0)","".join(lines))
+            Image.fromarray(np.full((2,2),12,np.uint8)).save(root/'PID/0001.pgm')
+            with self.assertRaises(ValueError):
+                audit(root,root,[])
+
+    def test_legacy_and_four_way_masks_with_incomplete_new_run(self):
+        from review import audit, LEGACY
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'clip.csv').write_text("index\n1\n")
+            for name in LEGACY:
+                (root/name).mkdir()
+                Image.fromarray(np.ones((3,3),np.uint8)).save(root/name/'0001.pgm')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('1 / 1',''.join(lines))
+            (root/'meta.json').write_text('{"schema":5}')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('eksik',''.join(lines))
+            (root/'SWIFT').mkdir()
+            for m in ('SWIFT','YOLO'):
+                Image.fromarray(np.full((3,3),9,np.uint8)).save(root/m/'0001.pgm')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('Sekiz sınıfta',''.join(lines))
+            self.assertIn('%100.00',''.join(lines))
+
     def test_audio_and_mono_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

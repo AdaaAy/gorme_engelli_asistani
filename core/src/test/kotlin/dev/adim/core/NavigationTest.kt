@@ -32,8 +32,8 @@ class NavigationTest {
         return n.update(sample(1,p),mask(1,label),time(1))!!
     }
 
-    @Test fun mapillarySurfacesRequireTwoMasksAndNeverApproveCrossings() {
-        for(id in 3..8) {
+    @Test fun surfaceWarningsRequireTwoMasksAndNeverApproveCrossings() {
+        for(id in 3 until Surface.COUNT) {
             val n=Navigator()
             n.update(sample(0),mask(0,id),time(0))
             val once=n.update(sample(1),mask(1,id),time(1))!!
@@ -41,7 +41,12 @@ class NavigationTest {
             val twice=n.update(sample(3),mask(3,id),time(3))!!
             assertEquals(Risk.OBSERVE,once.alert.risk)
             assertEquals(Risk.OBSERVE,reused.alert.risk)
-            val risk=when(id) { 3,4->Risk.CROSSING; 5->Risk.CURB; 6->Risk.CURB_CUT; else->Risk.OBSERVE }
+            val risk=when(id) {
+                3,4,Surface.CROSSING->Risk.CROSSING
+                5->Risk.CURB
+                6->Risk.CURB_CUT
+                Surface.STAIRS->Risk.STAIRS
+                else->Risk.OBSERVE }
             assertEquals(risk,twice.alert.risk)
             assertNull(twice.guide.angle)
             assertNull(twice.passage)

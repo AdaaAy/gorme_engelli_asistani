@@ -1,9 +1,14 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     kotlin("android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// Opt in to running the real Engine against desktop ONNX Runtime under Robolectric.
+val sanpoHost = providers.gradleProperty("sanpoHost").isPresent
 android {
+    if (sanpoHost) sourceSets.getByName("test").java.srcDir("src/hostTest/java")
     namespace = "dev.adim.lab"
     compileSdk = 36
     buildToolsVersion = "36.0.0"
@@ -11,14 +16,17 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.7.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
-    androidResources { noCompress += listOf("tflite", "onnx") }
+    androidResources { noCompress += listOf("onnx") }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -33,12 +41,39 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
 }
 val checkModels by tasks.registering {
-    val models = listOf("pidnet_s.tflite","yolo26n-sem.onnx","pp-tiny.onnx","PP-1.onnx","PP-2.onnx",
-        "YOLO-1.onnx","YOLO-2.onnx","dav2-q8.onnx")
-    inputs.files(models.map { file("src/main/assets/models/$it") })
+    val trained = mapOf(
+        "pidnet-sanpo-e05.onnx" to "1522ee189c8f9ca059f172c094108d28a6b96ddd25d1b65728d438b50a2748d8",
+        "PP-1.onnx" to "5c233460fcd72a9714f1458227761752c808b03fd519a3973cff853199555f3f",
+        "PP-2.onnx" to "f8c79a1f4b3cac2ec3a16d789ceb91242d346b9d8c9667c803bbc1a19a84ede6",
+        "pp-sanpo-e03.onnx" to "24f53a7007565befc24712213e4f78279aa8ce0db85317ab4b63593423b76943",
+        "swift-sanpo-e10.onnx" to "aa2a25dd07d9bbe1dc355908775792339f5450c9fa3ff791c81f287590f7bc92",
+        "YOLO-1.onnx" to "eef240c16973062d444c8140066cb5cb9aa4a0b4cd52c0af0a39ad6a74fdf361",
+        "YOLO-2.onnx" to "477a76ceea68add00a6cbc1c23d6d8b938ed137c235ec01a6430375ac07444a3",
+        "yolo-sanpo-e07.onnx" to "86c9c3d9e8832737d356bbc251cc6d21d2fc2f93e0012f05852d9086cc12e50f"
+    )
+    val folder = file("src/main/assets/models")
+    val required = trained.keys + "dav2-q8.onnx"
+    inputs.dir(folder)
     doLast {
-        check(models.all { file("src/main/assets/models/$it").length() > 0 }) {
-            "Eksik model dosyası. Önce tools/prepare_models.py çalıştırılmalı."
+        check(required.all { folder.resolve(it).length() > 0 }) {
+            "Eksik model dosyası. README içindeki SANPO hazırlığını tamamlayın."
+        }
+        check(listOf("pp-tiny.onnx","pidnet_s.tflite","walk8.onnx","yolo26n-sem.onnx").none { folder.resolve(it).exists() }) {
+            "Eski model ağırlıklarını assets/models dışına taşıyın."
+        }
+        for ((name,expected) in trained) {
+            val sha = MessageDigest.getInstance("SHA-256")
+            folder.resolve(name).inputStream().buffered().use { input ->
+                val data = ByteArray(65536)
+                while (true) {
+                    val count = input.read(data)
+                    if (count < 0) break
+                    sha.update(data, 0, count)
+                }
+            }
+            check(sha.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == expected) {
+                "SANPO ağırlığı eşleşmedi · $name"
+            }
         }
     }
 }
@@ -54,9 +89,7 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("com.google.ar:core:1.54.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
-    implementation("com.google.ai.edge.litert:litert:1.4.1")
-    implementation("com.google.ai.edge.litert:litert-gpu:1.4.1")
-    implementation("com.google.ai.edge.litert:litert-gpu-api:1.4.1")
+    if (sanpoHost) testRuntimeOnly("com.microsoft.onnxruntime:onnxruntime:1.22.0")
     testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("androidx.compose.ui:ui-test-junit4")

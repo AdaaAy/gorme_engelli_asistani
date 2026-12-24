@@ -29,9 +29,6 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
     var mono by remember { mutableStateOf(false) }
     val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
     var outdoor by remember { mutableStateOf(hasOutdoor) }
-    val eightAvailable=remember { ctx.assets.list("models")?.contains("walk8.onnx")==true }
-    var eight by remember { mutableStateOf(false) }
-    var compact by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var speech by remember { mutableStateOf(true) }
     var width by remember { mutableIntStateOf(1) }
@@ -55,8 +52,8 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
             val activeRoute=if(gps) route ?: return@TextButton else null
             live(model,true,accelerated,false,FieldOptions(feedback=Feedback(speech,true,true),
                 settings=Settings(widths[width]/100f),guiding=true,route=activeRoute,profile=profile,
-                reroute=reroute && activeRoute?.onlineTarget!=null,monocular=mono,walk8=eight,
-                outdoor=mono && outdoor,compact=eight && compact))
+                reroute=reroute && activeRoute?.onlineTarget!=null,monocular=mono,
+                outdoor=mono && outdoor))
         }) { Text(if(gps && route==null) "GPS bekleniyor" else "Gözlemciyle başlat") }})
     Column(Modifier.fillMaxSize().background(palette.background).safeDrawingPadding().padding(horizontal=18.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -81,15 +78,8 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
                 color=palette.onSurfaceVariant)
             Block {
                 Text("Model ve geçiş genişliği",fontWeight=Bold)
-                if(eightAvailable) Toggle("Sekiz yüzey modeli","SwiftNet R18 · Mapillary",eight) {
-                    eight=it; model=Model.PP; accelerated=false
-                }
-                if(!eight) Choice(model.title,Model.entries.map { it.title }) { model=Model.entries[it] }
-                else {
-                    val sizes=listOf("512 × 512 · Ayrıntı","384 × 384 · Düşük yük")
-                    Choice(sizes[if(compact) 1 else 0],sizes) { compact=it==1 }
-                    Text("Ek sınıflar geçiş izni vermez. 300 ms'den eski maskeler elenir.",fontSize=14.sp)
-                }
+                Choice(model.title,Model.entries.map { it.title }) { model=Model.entries[it] }
+                Text(model.description,fontSize=14.sp)
                 val labels=widths.map { "Gövde $it cm + 28 cm pay" }
                 Choice(labels[width],labels) { width=it }
             }
@@ -118,7 +108,7 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
             }
             Block {
                 Text("İşlem deneyleri",fontWeight=Bold)
-                if(!eight) Toggle("Donanım hızlandırma","PIDNet için GPU, ONNX için katmanlı yürütme. Destek cihaza bağlı.",accelerated) { accelerated=it }
+                Toggle("Donanım hızlandırma","NNAPI deneyi · PP ve YOLO iki aşamalı. Destek cihaza bağlı.",accelerated) { accelerated=it }
                 Toggle("Tek kameradan derinlik","Depth Anything V2 ve AR noktaları. Yalnız ölçüm, ok ve çift ton kapalı.",mono) { mono=it }
                 if(mono && hasOutdoor) {
                     val variants=listOf("Outdoor · 238 × 238","Göreli · 8 bit")

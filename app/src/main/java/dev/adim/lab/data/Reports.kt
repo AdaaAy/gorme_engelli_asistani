@@ -32,7 +32,7 @@ private fun readRun(ctx:Context, id:String):SavedRun {
         .filter { it.isFile && it.name.matches(Regex("[0-9]{4}[.]jpg")) }.sortedBy { it.name } else emptyList()
     val code=File(dir,"done").readLines().getOrNull(1)
     return SavedRun(id, title, meta.optString("clip").takeIf { sessionId.matches(it) },
-        if (photos.isEmpty()) null else Clip(dir,photos),Outcome.entries.firstOrNull { it.name==code })
+        if (photos.isEmpty()) null else Clip(dir,photos,rgbOnly=meta.getString("source")=="RGB"),Outcome.entries.firstOrNull { it.name==code })
 }
 
 fun sessionHistory(ctx:Context):List<SavedRun> = root(ctx).list().orEmpty()
