@@ -108,6 +108,23 @@ class TestReview(unittest.TestCase):
             self.assertIn("SWIFT | 256 | NN",report)
             self.assertIn("CPU_FALLBACK",report)
 
+    def test_depth_diagnostics_preserve_rejection_stages(self):
+        from review import depth_diagnostics_report
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'depth_diagnostics.csv').write_text(
+                'status,raw_supported,automatic_supported,sampled,nonzero,in_range,confident,retained\n'
+                'SUPPORT,true,true,,,,,\n'
+                'LOW_CONFIDENCE,,,4,4,4,0,0\n'
+                'ZERO_DEPTH,,,4,0,0,0,0\n',encoding='utf8')
+            lines=[]
+            depth_diagnostics_report(root,lines)
+            text='\n'.join(lines)
+            self.assertIn('Raw destek: true',text)
+            self.assertIn('LOW_CONFIDENCE: 1',text)
+            self.assertIn('nonzero: toplam 4',text)
+            self.assertIn('retained: toplam 0',text)
+
     def test_sanpo_surface_shares_are_separate_from_walk8_and_other_engines(self):
         from review import experiments
         with tempfile.TemporaryDirectory() as tmp:

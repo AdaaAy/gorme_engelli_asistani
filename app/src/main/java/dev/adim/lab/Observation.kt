@@ -27,7 +27,8 @@ internal class Observation(
     private val options:FieldOptions,
     private val log:SessionLog,
     private val render:(Scene,Long)->Unit,
-    info:(String)->Unit,private val meter:DepthMeter?=null,invalidateAudio:()->Unit={}
+    info:(String)->Unit,private val meter:DepthMeter?=null,invalidateAudio:()->Unit={},
+    private val routeRender:(RouteHint)->Unit={}
 ):Closeable {
     private val nav=Navigator(options.settings)
     private val signals=Signals(ctx,options.feedback,{ log.row("signals",it) },info,options.guiding,options.profile,invalidateAudio)
@@ -56,6 +57,19 @@ internal class Observation(
         publish(Scene(0,Alert(if(ok) Risk.UNCERTAIN else Risk.TRACKING),0f,0),lastAt)
     }
     @Synchronized fun odometryLost() { if(!closed) gps?.trackingLost() }
+    private fun routeHint(t:Long):RouteHint = try { gps?.hint(t) ?: RouteHint() }
+        catch(e:Exception) {
+            log.row("events","$t,route_failure_${e.javaClass.simpleName}")
+            RouteHint(RouteState.LOST)
+        }
+    /** GPS ilerlemesi derinlik/maske gelmesine bağlı değildir; ağ işçisi Gps içindedir. */
+    @Synchronized fun routeTick() {
+        if(closed || gps==null) return
+        val t=now()
+        val route=routeHint(t)
+        routeRender(route)
+        signals.offerRoute(route,t)
+    }
     @Synchronized fun watchdog() {
         val t=now()
         if (closed || t-lastAt<450_000_000L) return
@@ -78,15 +92,15 @@ internal class Observation(
                 r.turn?.delta,r.turn?.distance,r.refresh,scene.outlook?.angle,scene.outlook?.extent,
                 scene.outlook?.branch?.distance,scene.outlook?.branch?.delta,r.travel).joinToString(","){ it?.toString() ?: "" })
         }
-        signals.offer(scene.alert,t,scene.guide,if(options.monocular) RouteHint() else scene.route)
+        signals.offer(scene.alert,t,scene.guide)
         render(scene,t)
     }
 
     @Synchronized fun evaluate(c:Cloud,start:Long,captured:Long?) {
         if (closed || !tracked) return
         val before=now()
-        val result=nav.update(c,semantic,before,gps?.hint(before) ?: RouteHint()) ?: return
-        val scene=if(options.monocular) result.copy(guide=Guide(reason=Hold.EXPERIMENT),passage=null) else result
+        val result=nav.update(c,semantic,before,routeHint(before)) ?: return
+        val scene=PrototypeSafety.apply(result)
         val t=now()
         val age=captured?.let { ms(t-it) }
         if (t-(captured ?: start)>350_000_000L || (captured!=null && captured>t)) {

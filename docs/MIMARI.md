@@ -1,5 +1,11 @@
 # Adım Lab 0.9 geliştirici rehberi
 
+Güncel prototip [ADR 0012](adr/0012-semantik-derinlik-yaya-prototipi.md)
+ile tek canlı YOLO26n-sem modelini kullanır. Mevcut geometrik değerlendirme
+sonucu `PrototypeSafety` kapısından geçer; kaçınma yönü ve metre anonsu kapalıdır.
+GPS 500 ms zamanlayıcıdan bağımsız ilerler; kritik ses rota konuşmasını keser.
+Aşağıdaki koridor/yön hesapları araştırma mantığıdır, kullanıcıya geçiş izni vermez.
+
 Bu dalın araştırma sorusu şu. Kamera görüntüsünden kaldırım tahmin edildiğinde, aynı yerde güncel derinlik ve rota bilgisi bu yönü destekliyor mu? Üç girdinin farklı zamanlarda gelmesi ve hatalı kaldırım tahmini temel riskler. Uygulama kontrollü ölçüm içindir. Sessizlik, ok veya renk geçiş izni anlamına gelmez.
 
 ## Ekranlar ve tercihler

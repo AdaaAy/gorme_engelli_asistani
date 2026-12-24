@@ -1,0 +1,4 @@
+# Mobil export araçları; ana ortamın CUDA paketlerini değiştirmez.
+onnx==1.18.0
+onnxruntime==1.22.0
+onnxscript==0.3.2

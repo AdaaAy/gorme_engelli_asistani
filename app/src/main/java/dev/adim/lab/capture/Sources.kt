@@ -28,6 +28,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val captured: Long?,
                   val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList())
 
+data class DepthDiagnostic(val time:Long,val frame:Long=0,val depth:Long?=null,
+    val status:String,val tracking:String="",val rawSupported:Boolean?=null,
+    val automaticSupported:Boolean?=null,val counts:DepthCounts?=null)
+
 interface Sink {
     val meter:DepthMeter? get()=null
     val compareDepth:Boolean get()=false
@@ -40,6 +44,7 @@ interface Sink {
     val scanTest:Boolean get()=false
     fun scan(cloud:Cloud,processed:Boolean) {}
     fun preview(stream:androidx.camera.core.Preview?) {}
+    fun depthDiagnostic(value:DepthDiagnostic) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
     fun anchorChanged(session:Int) {}
@@ -140,7 +145,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
         try {
             val s = Session(ctx)
             session = s
-            check(sink.monocular || s.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)) {
+            val rawSupported=s.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)
+            val automaticSupported=s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+            sink.depthDiagnostic(DepthDiagnostic(now(),status="SUPPORT",rawSupported=rawSupported,
+                automaticSupported=automaticSupported))
+            check(sink.monocular || rawSupported) {
                 "Bu telefon derinlik ölçemiyor. Modelleri karşılaştırırken derinlik kaydını kapat."
             }
             val props = ctx.getSystemService(CameraManager::class.java)
@@ -213,6 +222,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 if(!ok) sink.meter?.record(DepthEvent.NO_TRACK)
                 if (tracking != ok) {
                     tracking = ok
+                    sink.depthDiagnostic(DepthDiagnostic(start,f.timestamp,status="TRACKING",
+                        tracking="${cam.trackingState}:${cam.trackingFailureReason}"))
                     sink.tracking(ok,if(ok) "VIO · Derinlik bekleniyor" else "Takip yok · ${cam.trackingFailureReason}")
                 }
                 val view = if (ok) {
@@ -313,6 +324,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 val offset=frame.timestamp-z.timestamp
                 depthReject(frame.timestamp,z.timestamp,lastDepthStamp)?.let {
                     sink.meter?.record(it)
+                    sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,z.timestamp,
+                        if(it==DepthEvent.DUPLICATE || it==DepthEvent.WAITING) "DUPLICATE_DEPTH" else "DEPTH_AGE_MISMATCH"))
                     if(it==DepthEvent.OLD && sink.depthTest) {
                         // Missing confidence must not turn an OLD frame into WAITING.
                         val conf=try { frame.acquireRawDepthConfidenceImage() } catch(_:NotYetAvailableException) { null }
@@ -325,6 +338,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         z.width==conf.width && z.height==conf.height,sink.depthTest)
                     if (pairing==null) {
                         sink.meter?.record(DepthEvent.PAIR)
+                        sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,z.timestamp,"CONFIDENCE_MISMATCH"))
                         if(sink.depthTest) probe(DepthEvent.PAIR,frame,z,conf)
                         return
                     }
@@ -332,9 +346,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     lastDepthStamp=z.timestamp
                     if(sink.compareDepth) sink.meter?.rangeSample(z.timestamp,
                         DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()))
-                    val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view) { p,coverage ->
+                    val result=DepthProjector.inspect(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view) { p,coverage ->
                         sink.meter?.raw(start,p,coverage)
                     }
+                    val data=result.cloud
+                    sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,z.timestamp,result.counts.status,counts=result.counts))
                     if(sink.nearTest) {
                         floor.update(data)
                         sink.near(false,frame.timestamp,z.timestamp,DepthProjector.near(z.width,z.height,z.planes[0].plane(),
@@ -354,7 +370,10 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     else sink.testCloud(data)
                 }
             }
-        } catch (_: NotYetAvailableException) { sink.meter?.record(DepthEvent.WAITING) }
+        } catch (_: NotYetAvailableException) {
+            sink.meter?.record(DepthEvent.WAITING)
+            sink.depthDiagnostic(DepthDiagnostic(start,frame.timestamp,status="NOT_YET_AVAILABLE"))
+        }
     }
     /** Depth test only. Reads a frame that was already rejected, without using it. */
     private fun probe(reason:DepthEvent,frame:Frame,z:Image,conf:Image?) {

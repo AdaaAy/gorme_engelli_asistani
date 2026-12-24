@@ -1,0 +1,26 @@
+# Python 3.12 önerilir (numpy 2.5+ için gerekli).
+# GPU'lu PyTorch için önce torch'u https://pytorch.org adresindeki komutla (CUDA sürümüne göre)
+# kurun, sonra bu dosyayı yükleyin. Aksi halde pip CPU sürümünü kurar.
+#
+# Sürümler 2026-10-27'de PyPI'dan alındı. "~=" aynı minor sürüm içinde yamaları kabul eder.
+
+# Tespit modelleri, eğitim ve export (YOLO11n / YOLO26n)
+ultralytics~=8.4.190
+torch~=2.14.1
+torchvision~=0.29.1
+
+# Export ve çıkarım motorları (benchmark: LiteRT vs ONNX Runtime)
+onnx~=1.23.2
+onnxslim~=0.1.98
+onnxruntime~=1.31.1
+ai-edge-litert~=2.3.0
+
+# Derinlik (Depth Anything V2 Small, Hugging Face üzerinden)
+transformers~=5.21.0
+huggingface-hub~=2.3.0
+
+# Değerlendirme ve raporlama
+numpy~=2.5.4
+pandas~=3.1.0
+matplotlib~=3.11.2
+pyyaml~=6.0.3

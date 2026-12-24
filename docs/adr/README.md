@@ -1,0 +1,26 @@
+# Karar kayıtları (ADR)
+
+Her önemli teknik karar için kısa bir dosya yazılır: bağlam, seçenekler, karar ve sonuçlar.
+Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazımında da işe yarar).
+
+- Dosya adı: `NNNN-kisa-baslik.md` (sıra numarası artarak gider).
+- Bir karar değişirse eski ADR silinmez. Yeni ADR yazılır ve eskisinin durumu
+  "Yerine geçti: NNNN" olarak güncellenir.
+
+| No | Başlık | Durum |
+|---|---|---|
+| 0001 | [Derinlik tahmini: ARCore vs Depth Anything V2](0001-derinlik-arcore-vs-depth-anything-v2.md) | Önerildi |
+| 0002 | [Toplu taşıma verisi ve iniş takibi](0002-toplu-tasima-verisi-ve-inis-takibi.md) | Önerildi |
+| 0003 | [Otobüs içi yönlendirme kapsama alındı](0003-otobus-ici-yonlendirme-kapsama-alindi.md) | Önerildi |
+| 0004 | [Kapsam yalnızca toplu taşıma asistanı](0004-kapsam-toplu-tasima-asistani.md) | Kabul edildi |
+| 0005 | [Mobil model karşılaştırma prototipi](0005-mobil-model-karsilastirma-prototipi.md) | Araştırma |
+| 0006 | [Ana APK'da ONNX algılama](0006-ana-apk-onnx-algilama.md) | Uygulandı, cihaz doğrulaması bekliyor |
+| 0007 | [ARCore ortak kamera ve mesafe](0007-arcore-ortak-kamera-ve-mesafe.md) | Uygulandı, cihaz doğrulaması bekliyor |
+| 0008 | [Deneysel durak takibi](0008-deneysel-durak-takibi.md) | Uygulandı, cihaz ve yolculuk doğrulaması bekliyor |
+| 0009 | [Robotics Live debug deneyi](0009-robotics-live-debug-deneyi.md) | Araştırma; cihaz ve servis doğrulaması bekliyor |
+| 0011 | [Tek ürün ve güvenli algılama](0011-tek-urun-ve-guvenli-algilama.md) | Arşiv; güncel prototip kararı 0012 |
+| 0012 | [Semantik + derinlik yaya prototipi](0012-semantik-derinlik-yaya-prototipi.md) | Güncel prototip; nesne entegrasyonu durduruldu, cihaz doğrulaması bekliyor |
+
+Güncel prototip ONNX Runtime ve YOLO26n-sem kullanır. Ayrı nesne tespit
+modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita
+sağlayıcısı seçimi ayrı doğrulama işidir.

@@ -1,6 +1,6 @@
 # Adım Lab 0.9.5 · Devam notu
 
-Tarih: 25 Aralık 2026. Dal: `claude/project-thread-1m9jzf`. Bu dal 0.9.0 (`423ceed`) üzerine kuruldu, `main`'e alınmadı.
+Tarih: 25 Aralık 2026. 0.9.5 kodu `main` ile birleştirildi. `main`'in güvenlik kapısı (`PrototypeSafety`) ve tek canlı model kararı aynen geçerli. Tablette birleştirmeden önceki 0.9.5 kurulu, birleşik sürüm cihazda henüz denenmedi.
 
 ## Kısa durum
 
@@ -16,7 +16,7 @@ Sesli kaçınma yönü ("sağdan geç") yok. ADR 0012 bunu fiziksel doğrulamaya
 
 ## Çalıştırma
 
-1. JDK 21 ve Android SDK 36 gerekir. Model dosyaları depoda yok, [README](../README.md#yeniden-üretme) adımlarıyla üretilip `app/src/main/assets/models` içine konur.
+1. JDK 21 ve Android SDK 36 gerekir. Model dosyaları depoda yok, [uygulama rehberindeki](../ADIM_LAB.md#yeniden-üretme) adımlarla üretilip `app/src/main/assets/models` içine konur.
 2. Test ve derleme:
 
    ```powershell
@@ -28,7 +28,7 @@ Sesli kaçınma yönü ("sağdan geç") yok. ADR 0012 bunu fiziksel doğrulamaya
 
 Telefonda başka imzalı bir Adım Lab varsa yeni APK üzerine kurulmaz. Uygulamayı kaldırmak kayıtları siler, önce ZIP'leri al.
 
-`deney/adim-lab-05-pidnet-sanpo` dalının son hâli (`0153515`) bu dalla deneme birleştirmesinde çakışmadı.
+`deney/adim-lab-05-pidnet-sanpo` dalındaki son eğitim çalışmaları (`0153515`) `main`'e alınmadı.
 
 ## Nasıl çalışıyor?
 
@@ -66,8 +66,8 @@ Hepsi tek tablette, az sayıda denemeyle. Güvenlik veya doğruluk oranı olarak
 2. **Yanlış alarm sıklığı bilinmiyor.** Boş koridor denemesi yapılmadı.
 3. **15 cm'den alçak engeller:** Zemin doğrulandığında bunlar için uyarı gelmez.
 4. **Zeminin ilk 90 cm'si** taramada denetlenmiyor, orada yalnız engel aranıyor. Çukur veya basamak kaçabilir.
-5. **Eski derinlik kuralı** "Saha testi" ve "Yönlendirme" modlarında duruyor. Bu modlarda ham derinliğin çoğu atılıyor. Aynı kural `main`'de de var.
-6. **Bu dal `main`'in gerisinde.** `main`'deki `PrototypeSafety` kapısı burada yok. Birleştirmede o kapı korunmalı.
+5. **Eski derinlik kuralı** "Saha testi" ve "Yönlendirme" modlarında duruyor. Bu modlarda ham derinliğin çoğu atılıyor. Düzeltme yalnız deneme ekranlarında.
+6. **Yön oku ve çift ton kapalı.** Ana sayfa ve ses testi duruyor, ama güvenlik kapısı yön önerisini hiç göstermez. Canlı ekranlar her zaman YOLO 7 kullanır, diğer modeller hız testi, karşılaştırma ve canlı test ekranındadır.
 7. **Eşikler ilk deneme değerleri.** 1,5 m, 15 cm ve tarama oy sayıları veriyle ayarlanmadı.
 
 ## Yapılabilecekler
@@ -111,7 +111,7 @@ Aynı testleri kendi telefonunda yap: 1, 2, 3 m ve düz duvar. Önce telefonun [
 ### 6. Sonraya kalabilecekler
 
 - Basit sesli komutlar: başlat, durdur, tekrar et.
-- Eşleştirme düzeltmesini diğer modlara ve `main`'e taşımak.
+- Eşleştirme düzeltmesini saha testi ve yönlendirme modlarına taşımak.
 - ESHOT hat numarası okumayı gerçek fotoğraflarla değerlendirmek.
 
 ## Tabletteki sıradaki testler
@@ -127,9 +127,9 @@ Aynı testleri kendi telefonunda yap: 1, 2, 3 m ve düz duvar. Önce telefonun [
 - Uygulama "yol temiz" veya "güvenli" demez. Sessizlik de bu anlama gelmez.
 - Sesli yön, tarama denemeleri ve danışman onayı olmadan açılmaz.
 - Model ağırlığı, veri seti, fotoğraf, konum, anahtar ve imza dosyası commit'lenmez. **Depo herkese açık.**
-- `main`'e doğrudan push yapılmaz. Kendi dalını bu daldan aç:
+- `main`'e doğrudan push yapılmaz. Kendi dalını `main`'den aç:
 
   ```powershell
   git fetch origin
-  git switch -c deney/adim-lab-096 origin/claude/project-thread-1m9jzf
+  git switch -c deney/adim-lab-096 origin/main
   ```

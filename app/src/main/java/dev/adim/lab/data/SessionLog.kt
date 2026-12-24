@@ -15,6 +15,7 @@ import dev.adim.lab.model.now
 import org.json.JSONObject
 import java.io.File
 import java.io.Closeable
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -78,12 +79,16 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
             .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest).put("scanTest",scanTest)
+            .put("perceptionPolicy","SEMANTIC_DEPTH_ONLY").put("liveModel",Model.LIVE.name)
+            .put("depthValidated",dev.adim.core.PrototypeSafety.depthValidated)
+            .put("avoidanceDirections",false)
         if (clip!=null) meta.put("rgbOnly",clip.rgbOnly)
             .put("comparisonModels",org.json.JSONArray(Model.entries.map { it.name }))
         File(dir,"meta.json").writeText(meta.toString(2))
         row("frames","model,backend,index,start_ns,sensor_ns,pre_ms,infer_ms,post_ms,total_ms,arrival_ms,age_ms,change,warmup")
         row("health","time_ns,camera_frames,delivered,dropped,depth_frames,battery_pct,thermal,pss_mib")
         row("depth","time_ns,sensor_ns,coverage,points,possible_m")
+        row("depth_diagnostics","time_ns,frame_ns,depth_ns,status,tracking,raw_supported,automatic_supported,sampled,nonzero,in_range,confident,retained")
         row("clip","index,sensor_ns,arrival_ns")
         row("events","time_ns,event")
         row("scene","time_ns,sensor_ns,compute_ms,camera_ms,risk,band,side,distance_m,ttc_s,height_m,slope_deg,fit,speed_mps,clusters,moving,fused,road,sidewalk,candidate_deg,gap_m,stairs,conflict,held")
@@ -174,11 +179,11 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
 
     fun summary(text:String) = enqueue { File(dir,"summary.txt").writeText(text) }
 
-    fun fingerprint(ctx: Context, models: List<Model>, extras:Map<String,String> = emptyMap(),compact:Boolean=false) = enqueue {
+    fun fingerprint(models: List<Model>, extras:Map<String,String> = emptyMap(), compact:Boolean=false, openModel:(String)->InputStream) = enqueue {
         val hashes = JSONObject()
         for ((name,file) in models.associate { it.name to if(compact && it==Model.SWIFT) dev.adim.lab.model.SMALL_SWIFT else it.asset } + extras) {
             val digest = MessageDigest.getInstance("SHA-256")
-            ctx.assets.open("models/"+file).use {
+            openModel(file).use {
                 val block = ByteArray(65536)
                 while (true) {
                     val n = it.read(block)

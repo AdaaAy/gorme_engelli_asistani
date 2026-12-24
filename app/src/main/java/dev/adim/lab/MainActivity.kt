@@ -12,7 +12,7 @@ import com.google.ar.core.ArCoreApk
 import dev.adim.core.Model
 
 class MainActivity : ComponentActivity() {
-    private val lab by lazy { Lab(this) }
+    internal val lab by lazy { Lab(this) }
     private var pending: (() -> Unit)? = null
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         val action = pending

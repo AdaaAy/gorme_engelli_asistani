@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Yön ifadeleri: "[yön] engel" cümlesinde kullanılır -->
+    <string name="audio_direction_left">Solunuzda</string>
+    <string name="audio_direction_slight_left">Sol önünüzde</string>
+    <string name="audio_direction_ahead">Önünüzde</string>
+    <string name="audio_direction_slight_right">Sağ önünüzde</string>
+    <string name="audio_direction_right">Sağınızda</string>
+
+    <string name="audio_warn_with_distance">%1$s engel, %2$s</string>
+    <string name="audio_warn_no_distance">%1$s engel</string>
+    <string name="audio_critical_wrapper">Dur! %1$s</string>
+
+    <string name="audio_distance_meters">%1$d metre</string>
+    <string name="audio_distance_under_one">bir metreden yakın</string>
+
+    <!-- Güvenli varsayılan: emin değilsek yön önermeyiz -->
+    <string name="audio_stop_low_confidence">Emin değilim. Durun ve çevreyi tarayın.</string>
+    <string name="audio_stop_camera_unavailable">Kamera kullanılamıyor. Durun.</string>
+    <string name="audio_stop_pipeline_stalled">Algılama yavaşladı. Durun ve dikkatli olun.</string>
+    <string name="audio_stop_poor_visibility">Görüş yetersiz. Durun ve çevreyi tarayın.</string>
+    <string name="audio_stop_depth_unavailable">Mesafe ölçülemiyor. Durun ve çevreyi tarayın.</string>
+</resources>

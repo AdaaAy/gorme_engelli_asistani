@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
@@ -55,7 +56,8 @@ internal enum class Screen(val title:String) {
     }
 }
 
-@Composable private fun ModelPicker(model:Model,onPick:(Model)->Unit) {
+/** Research tools only. Live screens always use Model.LIVE (ADR 0012). */
+@Composable internal fun ModelPicker(model:Model,onPick:(Model)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     Box {
@@ -66,7 +68,7 @@ internal enum class Screen(val title:String) {
             Icon(Icons.Rounded.Layers,null,tint=c.primary)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text("Aktif model",fontSize=13.sp,color=c.onSurfaceVariant)
+                Text("Araştırma modeli",fontSize=13.sp,color=c.onSurfaceVariant)
                 Text(model.title,fontWeight=Bold,fontSize=18.sp,modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
             }
             Icon(Icons.Rounded.ExpandMore,null,tint=c.primary)
@@ -83,13 +85,12 @@ internal enum class Screen(val title:String) {
     }
 }
 
-@Composable internal fun Home(prefs:Preferences,ar:ArStatus,calibrated:Boolean,pick:(Model)->Unit,
-                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit,small:(Boolean)->Unit) {
+@Composable internal fun Home(ar:ArStatus,
+                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit) {
     val c=MaterialTheme.colorScheme
     val simple=ar==ArStatus.CAMERA
     val ink=Color(0xff062c2c)
-    ModelPicker(prefs.model,pick)
-    if(prefs.model==Model.SWIFT) Block { SwiftOption(prefs.smallSwift,small) }
+    Text(stringResource(R.string.prototype_model),color=c.primary)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
         .background(Brush.linearGradient(listOf(Color(0xff84f2cf),Color(0xff46daca))))
         .clickable(role=Role.Button,onClick=if(simple) camera else guide)
@@ -97,7 +98,7 @@ internal enum class Screen(val title:String) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(if(simple) "Canlı kamerayı aç" else "Yönlendirmeyi başlat",
                 color=ink,fontWeight=Bold,fontSize=22.sp,lineHeight=27.sp)
-            Text(if(simple) "Yol ve kaldırım tahminini izle" else "Yakındaki engeller ve yön önerisi",
+            Text(if(simple) "Yol ve kaldırım tahminini izle" else "Engel uyarısı · Kaçınma yönü kapalı",
                 color=ink,fontSize=15.sp,lineHeight=20.sp)
         }
         Spacer(Modifier.width(6.dp))
@@ -114,8 +115,7 @@ internal enum class Screen(val title:String) {
     if(simple) {
         MenuLink(Icons.Rounded.Explore,"Yönlendirme ve hedef","Bu cihazda ARCore desteği bulunamadı.",c.onSurfaceVariant,guide)
     } else {
-        MenuLink(Icons.Rounded.GraphicEq,if(calibrated) "Yön sesi hazır" else "Yön sesini ayarla",
-            if(calibrated) "Çift ton yönü, tek ton tehlikeyi bildirir." else "Altı sesi dinleyerek çift tonu aç.",c.primary,sound)
+        MenuLink(Icons.Rounded.GraphicEq,"Yön sesini ayarla",stringResource(R.string.prototype_direction_sound),c.primary,sound)
     }
     Row(Modifier.padding(horizontal=4.dp,vertical=4.dp).semantics(mergeDescendants=true){},
         horizontalArrangement=Arrangement.spacedBy(9.dp)) {

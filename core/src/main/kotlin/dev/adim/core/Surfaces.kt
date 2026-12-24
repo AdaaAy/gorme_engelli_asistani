@@ -13,6 +13,10 @@ enum class Model(val title:String, val asset:String, val epoch:Int, val split:Bo
     val inputHeight = 288
     val description get() = "SANPO · $epoch. tur · $input × $inputHeight"
     fun surface(id:Int):Byte = Surface.fromSanpo(id)
+    companion object {
+        /** Tek canlı prototip modeli; diğer modeller karşılaştırma deneyinde korunur. */
+        val LIVE = YOLO
+    }
 }
 
 /** IDs 0..8 are shared with Walk8. SANPO has a single unsplit pedestrian crossing class. */

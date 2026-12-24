@@ -32,7 +32,7 @@ Harita ve uyarılar için ham ölçümde ayrıca güven en az 128/255 olmalı ve
 - **Engel uyarısı:** 0.9.3 ile aynıdır ve her zaman önce gelir.
 - **Dur ve tara:** Uyarı gelince o anki bakış yönüne göre sol, orta ve sağ geçiş ayrı değerlendirilir. Bir tarafın açık sayılması için 0,9–2,1 metre arasında, seçilen omuz genişliği ve paylar boyunca ham derinlikle ölçülmüş zemin gerekir. Aynı koridorda engel olmamalıdır. İşlenmiş derinlik yalnız engel ekler, yüzey modeli yalnız iptal eder. Kullanıcının hemen önündeki 0,9 metrede zemin denetlenmez, yalnız engel aranır. Sonuç sesle, tonla veya TalkBack ile verilmez, ekranda gözlemciye gösterilir ve kaydedilir.
 
-ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama sonucunun ekranda gösterilmesi bu karardan bilinçli ve sınırlı bir sapmadır, amacı doğrulama verisi toplamaktır. Sesli yön için gözlemcili deneme sonuçları ve danışman onayı gerekir. Bu dalda ADR 0012'nin `PrototypeSafety` kapısı yoktur.
+ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama sonucunun ekranda gösterilmesi bu karardan bilinçli ve sınırlı bir sapmadır, amacı doğrulama verisi toplamaktır. Sesli yön için gözlemcili deneme sonuçları ve danışman onayı gerekir. `PrototypeSafety` kapısı saha ve yönlendirme modlarında değişmeden çalışır, bu denemeler ondan ayrıdır.
 
 **0.9.5.** İlk tarama denemesinde tablet zemine eğilince uyarı engel kalktıktan sonra da sürdü ve üç taraf da kapalı göründü. Zemin, ham derinlikten ardışık ölçümlerle doğrulanırsa ±15 cm bandı yakın engel sayılmaz. Doğrulanamazsa eski davranış sürer. Bu bant içindeki alçak engeller için uyarı verilmez. Taramada tek tük gürültü noktası bir tarafı kapatmaz, engelin o hücreyi gören karelerin yeterli bölümünde görülmesi gerekir. Yüzey maskesi 0.9.4'te 300 ms sınırını aştığı için hiç kullanılmamıştı, tarama artık 1,5 saniyeye kadar eski maskeyi yalnız iptal için kullanır. Taramanın derinlik noktaları görüntüsüz olarak tablette `scan/` klasörüne yazılır ve ZIP raporuna girmez.
 
@@ -64,7 +64,7 @@ Aşağıdaki deneyde her SANPO görüntüsü ve etiketi ortadan 216 × 288 oran�
 
 ## Tekrar üretme
 
-[Kurulum](../README.md#yeniden-üretme) sonrası test APK'sındaki SpeedTest iki sabit SANPO karesinde 20 ölçüm yapar. Yalnız test cihazında çalıştırın. Cihaz seçimi için gerekirse adb komutlarına -s ile seri numarası ekleyin.
+[Kurulum](../ADIM_LAB.md#yeniden-üretme) sonrası test APK'sındaki SpeedTest iki sabit SANPO karesinde 20 ölçüm yapar. Yalnız test cihazında çalıştırın. Cihaz seçimi için gerekirse adb komutlarına -s ile seri numarası ekleyin.
 
 ~~~powershell
 adb install -r app/build/outputs/apk/debug/app-debug.apk

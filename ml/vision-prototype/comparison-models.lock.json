@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "models": {
+    "yolo26n": {
+      "name": "YOLO26n",
+      "release": "v8.4.0",
+      "files": [
+        {
+          "path": "models/yolo26n.pt",
+          "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt",
+          "bytes": 5544453,
+          "sha256": "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef"
+        }
+      ]
+    },
+    "yoloe26n": {
+      "files": [
+        {
+          "path": "models/comparison/yoloe-26n-seg.pt",
+          "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/yoloe-26n-seg.pt",
+          "bytes": 11710443,
+          "sha256": "1741c1f8da3cea47e2c01829c334a50dc0b9bbd05e685b90a3ce84fae32c8c1b"
+        },
+        {
+          "path": "models/comparison/mobileclip2_b.ts",
+          "url": "https://github.com/ultralytics/assets/releases/download/v8.4.0/mobileclip2_b.ts",
+          "bytes": 253794476,
+          "sha256": "35d7f213e4d75f38514e4656ad3cb91158bd33e3805d8ac349f23b186f66982f"
+        }
+      ],
+      "revision": "ultralytics/assets v8.4.0"
+    },
+    "deimv2n": {
+      "files": [
+        {
+          "path": "models/comparison/deimv2n/config.json",
+          "url": "https://huggingface.co/Intellindust/DEIMv2_HGNetv2_N_COCO/resolve/47f40396e40453719386cd5c238a57aae954e83f/config.json",
+          "bytes": 1326,
+          "sha256": "6eb57450791c8ada4b76811ad4fbcf040a58911ecf3dff5a785487389d4443f8"
+        },
+        {
+          "path": "models/comparison/deimv2n/model.safetensors",
+          "url": "https://huggingface.co/Intellindust/DEIMv2_HGNetv2_N_COCO/resolve/47f40396e40453719386cd5c238a57aae954e83f/model.safetensors",
+          "bytes": 14574360,
+          "sha256": "0de14388a703d86c95200589b32a4497b0b00dceb1d2d381c6a14fbd958856cb"
+        }
+      ],
+      "repository": "Intellindust/DEIMv2_HGNetv2_N_COCO",
+      "revision": "47f40396e40453719386cd5c238a57aae954e83f"
+    },
+    "rfdetrnano": {
+      "files": [
+        {
+          "path": "models/comparison/rf-detr-nano.pth",
+          "url": "https://repo.roboflow.com/rfdetr/nano_coco/checkpoint_best_regular.pth",
+          "bytes": 366287238,
+          "sha256": "d8d6b9ee57d4d0ed2b1f305163624712a0532cb7bce0c747317984fc5457440d"
+        }
+      ],
+      "revision": "official Nano checkpoint, checksum pinned"
+    },
+    "segformerb0": {
+      "files": [
+        {
+          "path": "models/comparison/segformerb0/config.json",
+          "url": "https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024/resolve/21b3847fae21ddee674abd31129307b6a1235bd9/config.json",
+          "bytes": 1680,
+          "sha256": "649ba4afbaa11ee730b14ad5e31bd50f2e2d5be661a291e31a91512510dba8d9"
+        },
+        {
+          "path": "models/comparison/segformerb0/preprocessor_config.json",
+          "url": "https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024/resolve/21b3847fae21ddee674abd31129307b6a1235bd9/preprocessor_config.json",
+          "bytes": 272,
+          "sha256": "d96ab2cb112985c19d5ea32f1d1f2369104fc78b1379f5ce26e33ca8646202a7"
+        },
+        {
+          "path": "models/comparison/segformerb0/pytorch_model.bin",
+          "url": "https://huggingface.co/nvidia/segformer-b0-finetuned-cityscapes-1024-1024/resolve/21b3847fae21ddee674abd31129307b6a1235bd9/pytorch_model.bin",
+          "bytes": 14957601,
+          "sha256": "027ed78d8ff9c535df5a66361c92b9673cca3cb923cbeb8c5802385b6b93194c"
+        }
+      ],
+      "repository": "nvidia/segformer-b0-finetuned-cityscapes-1024-1024",
+      "revision": "21b3847fae21ddee674abd31129307b6a1235bd9"
+    },
+    "depthv2": {
+      "name": "Depth Anything V2 Metric Outdoor Small",
+      "repository": "depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf",
+      "revision": "fd2c22027eaf20374204f14099b8341e1925ad39",
+      "files": [
+        {
+          "path": "models/depth-anything-v2-metric-outdoor-small/config.json",
+          "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/fd2c22027eaf20374204f14099b8341e1925ad39/config.json",
+          "bytes": 1063,
+          "sha256": "3417ccb9df6fafe7e03c46583db7185d15e8ad4f5bbbdd28295bb06cfb132b48"
+        },
+        {
+          "path": "models/depth-anything-v2-metric-outdoor-small/preprocessor_config.json",
+          "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/fd2c22027eaf20374204f14099b8341e1925ad39/preprocessor_config.json",
+          "bytes": 437,
+          "sha256": "533b16a60445d7cab5086d39b45f92be45624b977972c62d5984d93e98366063"
+        },
+        {
+          "path": "models/depth-anything-v2-metric-outdoor-small/model.safetensors",
+          "url": "https://huggingface.co/depth-anything/Depth-Anything-V2-Metric-Outdoor-Small-hf/resolve/fd2c22027eaf20374204f14099b8341e1925ad39/model.safetensors",
+          "bytes": 99173660,
+          "sha256": "ad065c77a7421ca55159a1f0db9433397a607690f2d76bb8a6fc54b1be7a3124"
+        }
+      ]
+    },
+    "pidnets": {
+      "files": [
+        {
+          "path": "models/comparison/PIDNet_S_Cityscapes_val.pt",
+          "url": "https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/pidnet/v2/PIDNet_S_Cityscapes_val.pt",
+          "bytes": 31145857,
+          "sha256": "b51aa935bdb64a0779d776f38267fd49f7cce59413910abbbf0a74934b3d7c01"
+        }
+      ],
+      "revision": "Qualcomm asset v2, original PIDNet-S Cityscapes val weights",
+      "source": "https://github.com/qualcomm/ai-hub-models/blob/main/src/qai_hub_models/models/pidnet/model.py"
+    }
+  },
+  "vendor_commits": {
+    "DEIMv2": "f005f50ce565e63f6c298feccb51901a98c3d035",
+    "PIDNet": "4c158cf24ce432f0a8cb43364fae38d93cee0dc3"
+  }
+}

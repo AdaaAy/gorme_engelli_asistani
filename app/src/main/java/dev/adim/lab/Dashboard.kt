@@ -172,19 +172,20 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 if (!field && (ui.running || ui.frames>0 && ui.replay==compare)) Metrics(ui)
                 if (!ui.running && !compare) {
                     Block {
-                        Text("Canlı model",fontSize=16.sp,fontWeight=Bold,color=white)
-                        Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
+                        Text(if(field) "Canlı model" else "Araştırma modeli",fontSize=16.sp,fontWeight=Bold,color=white)
+                        if(field) Text(Model.LIVE.title+" · "+Model.LIVE.description,color=muted,fontSize=13.sp)
+                        else Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
                             model=Model.entries.getOrNull(it)
                             model?.let { picked -> update(prefs.copy(model=picked)) }
                             runtime=dev.adim.lab.model.RuntimeMode.CPU
                         }
-                        model?.let {
+                        if(!field) model?.let {
                             Text(if(prefs.compact) "SANPO · 10. tur · 256 × 256" else it.description,color=muted,fontSize=13.sp)
                             if(it==Model.SWIFT) SwiftOption(prefs.smallSwift) { small -> update(prefs.copy(smallSwift=small)) }
                         }
                         if (!field) Toggle("ARCore Raw Depth","Açıksa kamera görüntüsüne mesafe ölçümü ekler.",depth) { depth=it }
                         if(depth && !field) Toggle("İşlenmiş derinliği de ölç","Ham ve işlenmiş kapsama aynı oturumda ölçülür. İşlenmiş veri yön kararına girmez.",compareDepth) { compareDepth=it }
-                        model?.let { RuntimePicker(runtime,it) { mode -> runtime=mode } }
+                        (if(field) Model.LIVE else model)?.let { RuntimePicker(runtime,it) { mode -> runtime=mode } }
                         if (!field) Toggle("Karşılaştırma kaydı","En çok 90 kare · cihazda saklanır",save) { save=it }
                         if (save && !field) Text("Yüz ve plaka içermeyen izinli sahneler seçin. AR açıksa kamera pozu ve 3B noktalar da kaydedilir. Kayıt siz silene kadar cihazda kalır.",fontSize=12.sp,color=amber)
                     }
@@ -218,11 +219,11 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
             Button(onClick={
                 if (ui.running) lab.stop()
                 else if (compare && current!=null) lab.start(null,false,false,false,current)
-                else live(model,field || depth,false,save && !field,
+                else live(if(field) Model.LIVE else model,field || depth,false,save && !field,
                     FieldOptions(if(field || (depth && cues)) Feedback(speech,sound,vibration) else Feedback(),
                         Settings(bodyWidth=widths[body]),field,
                         compareDepth=!field && depth && compareDepth,
-                        compact=model==Model.SWIFT && prefs.compact,runtime=runtime,previewAR=depth && !field))
+                        compact=!field && model==Model.SWIFT && prefs.compact,runtime=runtime,previewAR=depth && !field))
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)

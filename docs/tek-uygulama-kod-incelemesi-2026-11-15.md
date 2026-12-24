@@ -1,0 +1,51 @@
+# Tek uygulama entegrasyonu: kod incelemesi ve işler (15 Kasım 2026)
+
+**Kapsam:** `main` dalı `5a090bf`; ana Android uygulaması `android/`, Görkem'in araştırma uygulaması `ml/vision-prototype/android/`. Bu inceleme kod değişikliği yapmaz. Başvuru metnindeki ayrı APK hız rakamları entegre sonuç olarak kullanılmamalıdır.
+
+## Yerel dalın durumu (15 Kasım 2026)
+
+| Öncelik | Son durum |
+|---|---|
+| P0 (1–4) | `codex/main-apk-perception` çalışma ağacında kamera, ONNX tespit ve ses aynı uygulamaya bağlı. Canlı karar derinliği beklemiyor. Kare akışı sessizce kesildiğinde bekçi `StopAndScan` üretiyor. Tutarlı birden çok engelden birinin mesafesi eksikse karar `StopAndScan` olarak kalıyor. Yeni kamera veya algılama kesintisi, normal tekrar aralığını ve mevcut konuşmayı aşarak duyuruluyor. `Clear` seslendirilmez ve ekranda yalnız algılamanın çalıştığı gösterilir. Cihazda uçtan uca kabul testi açık. |
+| P1 (5–9) | Üç yerel modelin SHA-256 değeri bildirimle eşleşiyor. Paketleme adımı ADR 0006'da kayıtlı. Temiz depodan model temini, lisans ve dağıtım koşulları, sınıf ve kutu geometrisi doğrulaması, hedef telefon ve tablette saha ölçümü açık. Mevcut zaman damgaları kamera analizini ve ses isteğini işaretliyor. Gerçek ses başlangıcı, P95, yanlış güvenli oranı ve mesafe hatası henüz ölçülmedi. ONNX derinliği güvenlik kararında deneysel tahmin olarak devre dışı tutuluyor. |
+| P2 (10) | Durağa yönlendirme ve durak takibi için arayüzler var. Hat numarası OCR ve entegre yolculuk akışı henüz uygulanmadı. |
+
+`:perception` ve `:audio` birim testleri yeniden çalıştırıldı, 49 test geçti. Bitirme ve TÜBİTAK APK'ları derlendi. TÜBİTAK APK'sı Galaxy Tab A9+ üzerinde açıldı, iki seçenekle de canlı kamera tespitleri ekranda görüldü. Derinlik sonucu geç kalan örnek karelerde ekran durup çevreyi tarama uyarısı gösterdi. Akustik ses başlangıcı ve saha metrikleri bu kontrolde ölçülmedi.
+
+## Doğrulanan mevcut durum
+
+- Depoda iki ayrı Gradle/Android uygulaması var. Ana uygulama `android/app` içinde iki flavor üretir (`bitirme` ve `tubitak`); araştırma uygulaması `ml/vision-prototype/android/app` içinde farklı `applicationId` kullanır. Araştırma uygulaması ana `android/settings.gradle.kts` içine alınmamış.
+- Ana uygulamanın `MainScreen` ekranı kamera önizlemesi, TTS test düğmesi ve ARCore destek bilgisini gösteriyor. `CameraPreview`, `CameraSession` ile kamerayı açıyor fakat `FrameSource.frames` akışını toplayan, `PerceptionPipeline` oluşturan veya `GuidanceAnnouncer` çağıran kod yok. `AppContainer` yalnız konuşma ve ARCore sağlayıcısını bağlıyor. Bu APK'da gerçek model algılama/engel uyarısı yok.
+- Araştırma uygulaması tek kamera akışında seçili **bir** detektörü (YOLO26n veya YOLOE-26n) ve derinlik modelini çalıştırabiliyor. İki detektör aynı anda çalışmıyor; seçim uygulamayı yeniden oluşturuyor. Detektör hızlı yolda, derinlik ayrı executor'da daha seyrek çalışıyor; aynı karede üretilen mesafe yalnızca temkinli kutu eşlemesi ve yaş sınırıyla ekrana getiriliyor. Bu bir görsel deney: sesli uyarı, `Guidance` güvenlik kararı ve ana uygulama entegrasyonu yok.
+- Araştırma kodundaki `ModelDeviceTest` üç modelin Android'de açılması, örnek görüntüde otobüs bulunması ve sayısal çıktı için smoke test. Saha doğruluğu, mesafe hatası, yanlış güvenli oranı veya gerçek ses başlangıcı testi değil. `reports/android-device-0.4.0.json` depoda yok; sayılar `ml/vision-prototype/docs/mobil-0.4.md` notundan geliyor.
+- Ana uygulamanın `:perception` ve `:audio` JVM test hedefleri (`UP-TO-DATE`) ile `:app:assembleBitirmeDebug` bu ortamda `--offline` başarılı. Test gövdeleri bu turda yeniden çalışmadı. Araştırma uygulamasının JVM testleri çalıştırılamadı: Gradle 8.11.1, bu makinedeki Java 25 ile `25.0.3` hatası veriyor. Bu, testlerin başarısız olduğu anlamına gelmez; bu ortamda doğrulanmadılar. Önceki cihazda tek instrumentation smoke testinin geçtiği dokümante edilmiş.
+
+## Kritik bulgular ve öncelikli işler
+
+### P0 — Tek uygulamada çalışan algılama ve uyarı
+
+1. **Ana APK'da model uygulaması yok.** `MobileModel`/ONNX yükleme ve ön/son işleme kodunu araştırma APK'sından `:perception` içindeki `Detector` ve `DepthProvider` uygulamalarına taşı. Görüntü dönüşü, dönüş açısı, letterbox koordinatları ve `ObstacleClass` eşlemesini açıkça test et. `AppContainer` tek seçim yeri olsun; `MainScreen` kamera akışını `PerceptionPipeline` ve `GuidanceAnnouncer` ile bağlasın. Araştırma APK'sı geliştirme aracı kalabilir, kullanıcıya tek ana APK sunulsun. Kaynaklar: `android/app/src/main/kotlin/com/gormeasistani/AppContainer.kt`, `android/app/src/main/kotlin/com/gormeasistani/ui/MainScreen.kt`, `ml/vision-prototype/android/app/src/main/java/tr/edu/gormeasistani/MobileModels.kt`.
+2. **Ana hat yavaş derinliği bekliyor.** `PerceptionPipeline.process` içindeki `detection.await() to depthEstimate.await()` her karede iki işi de bekliyor. Araştırma notundaki yaklaşık 493 ms derinlik P95'iyle 250 ms sesli uyarı hedefi bu tasarımda doğrulanamaz. Hızlı detektör/temkinli uyarı yolu ile seyrek derinlik yolunu ayır; güvenlik kararına eski kare mesafesi taşımadan kare kimliği, yaş ve hareket sınırlarını tanımla. Kaynak: `android/perception/src/main/kotlin/com/gormeasistani/perception/pipeline/PerceptionPipeline.kt:66`.
+3. **Sessiz kamera durmasına karşı bekçi yok.** Hat yalnız kare geldiğinde veya `Flow` hata attığında karar üretiyor. Kamera kare göndermeyi kesip akış açık kalırsa son durum değişmeden kalır. Son kare zamanı için süre aşımı gözetimi ekle; kameranın kapanması, izin kaybı ve model kilitlenmesinde tek seferlik güvenli duruma geçişi test et. Kaynak: `android/perception/src/main/kotlin/com/gormeasistani/perception/pipeline/PerceptionPipeline.kt:55` ve `android/perception/src/main/kotlin/com/gormeasistani/perception/camera/CameraSession.kt:86`.
+4. **Bir engelin mesafesi yokken diğerine göre güven verici uyarı çıkabilir.** `TemporalRiskAssessor.warnOrStop`, mesafesiz tutarlı engeli `mapNotNull` ile atıyor; kalan daha uzak engel için `Warn` üretebiliyor. Bilinmeyen engel varken yön/risk düzeyini güvenli varsayılanla ele al ve çoklu engel testi ekle. Ayrıca boş/çok düşük güvenli detektör çıktısından üretilen `Clear` durumunun hiçbir kullanıcı akışında “yol güvenli” sözüne dönüşmediğini doğrula. Kaynak: `android/perception/src/main/kotlin/com/gormeasistani/perception/risk/TemporalRiskAssessor.kt:61`.
+
+### P1 — Entegrasyonun güvenilir ve ölçülebilir olması
+
+5. **Çıkarım dosyaları temiz depoda yok.** Yalnız `models.json` takip ediliyor; ONNX, örnek girdi ve test görüntüsü ignore ediliyor. Kaynağı, sürümü, lisansı, SHA-256 doğrulamasını ve yeniden üretilebilir export/paketleme adımını ana APK için tanımla. Temiz checkout'tan cihaz kurulumu ve model açılışı test edilsin. Araştırma `build_android.ps1` betiği bu dosyaları yerel export ile hazırlıyor; ana Gradle projesiyle uyumlu bir dağıtım yolu henüz yok.
+6. **Model sınıfı ve geometrisi güvenlik sözleşmesine eşlenmedi.** YOLOE'nin 97 sabit sınıfı ile ana `ObstacleClass` listesi farklı. Direk, merdiven, kaldırım kenarı ve çukur gibi sınıflar için çıktıların gerçekten öğrenilmiş/tespit edilmiş olduğu saha verisiyle gösterilmeli; prompt listesi doğruluk kanıtı değil. Döndürülmüş/kırpılmış kamera karesi ile normalize kutular ve derinlik haritası aynı koordinat sisteminde test edilmeli. Kaynak: `ml/vision-prototype/android/app/src/main/assets/models.json`, `android/perception/src/main/kotlin/com/gormeasistani/perception/detection/Detector.kt`.
+7. **Ses ve gecikme ölçümü eksik.** `GuidanceAnnouncer` ana uygulamada oluşturulmuyor; `res/raw` kritik sesleri de yok. Mevcut `AUDIO_STARTED` kaydı `play`/TTS isteği anı, gerçek ses başlangıcı değil. `CameraSession` kare zamanını sensör çekiminde değil analiz callback'inde alıyor. Tam yol için iki sınırı açık raporla; gerçek ses başlangıcını uygun cihaz testiyle doğrula. Kaynak: `android/audio/src/main/kotlin/com/gormeasistani/audio/guidance/GuidanceAnnouncer.kt:19`, `android/perception/src/main/kotlin/com/gormeasistani/perception/camera/CameraSession.kt:32`.
+8. **Derinlik hata izolasyonu ve mesafe doğruluğu ölçülmedi.** Araştırma APK'sında derinlik hatası `showError` üzerinden tüm kamerayı durduruyor; ana tasarımda detektör yolu sürmeli. Kutunun iç %40'ından medyan almak nesneye ait güvenilir metrik mesafe kanıtı değil. 0,5–5 m referans sahnelerinde hata ve belirsizlik ayrı ölçülmeden metre okunmamalı. 1,5 saniyelik önbellek görsel deney içindir; hareket hâlindeki güvenlik uyarısında doğrudan kullanılmamalı. Kaynak: `ml/vision-prototype/android/app/src/main/java/tr/edu/gormeasistani/MainActivity.kt:306`, `ObjectDepth.kt`, `PipelineMath.kt:43`.
+9. **Gerçek cihaz kabul testi gerekli.** Aynı APK'da tespit + derinlik + ses, hedef telefon ve tablette; model seçimi, düşük ışık, kamera izni, arka plan/geri dönüş, uzun süreli ısınma, pil ve cihaz bellek kullanımıyla ölçülsün. P95 gecikme, kare hızı, yanlış güvenli/kaçırma oranı ve mesafe hatası birbirinden ayrı raporlansın. Otomatik birim testleri bu kabul testinin yerini tutmaz.
+
+### P2 — Yolculuğun diğer adımları
+
+10. Durağa yaya yönlendirmesi ve durak takibi yalnız `RouteProvider`/`TransitDataSource` sözleşmeleri düzeyinde. Hat numarası OCR akışı yok. Engel uyarısı ağdan bağımsız kalacak biçimde bu işlevleri ana uygulamada sırayla kur; tek APK içindeki yolculuk durumları ve ses önceliklerini sonra entegre et. Kaynak: `android/navigation/`, `android/transit/`, `android/app/`.
+
+## Önerilen sıra ve kabul kapıları
+
+1. **Tek APK iskeleti:** model dosyaları doğrulanarak açılır; aynı kamera karelerinden detektör ve derinlik çalışır; model/derinlik hatasında uygulama çökmez.
+2. **Güvenli karar:** hızlı uyarı yavaş derinliği beklemez; mesafesiz/eskimiş sonuç ve sessiz kamera durması güvenli varsayılana gider; çoklu engel ve kare eşleme testleri geçer.
+3. **Sesli ürün akışı:** `Guidance` ana ekranda duyurulur; tekrar kapısı, kritik ses ve TTS birlikte çalışır; kullanıcıya güvenli yön vaadi yalnız doğrulanmış veriyle verilir.
+4. **Cihaz kanıtı:** iki hedef cihazda uzun süreli entegre ölçüm ve etiketli saha doğruluğu kaydedilir. **Başvuruya performans sonucu ancak bu kapıdan sonra eklenir.**
+
+Bu sıralama mevcut modüler mimariyi korur; araştırma prototipindeki işe yarayan ONNX ve derinlik eşleme kodu ilgili ana modüllere taşınır.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prototype_stop_scan">Veri güvenilir değil. Durun ve çevreyi tarayın.</string>
+    <string name="prototype_live_description">YOLO26n-sem · SANPO 7. tur. Segmentasyon ve derinlik ölçümü. Kaçınma yönleri kapalıdır.</string>
+    <string name="prototype_model">Canlı model: YOLO26n-sem · SANPO 7. tur</string>
+    <string name="prototype_safety">Kaçınma yönü ve mesafe anonsu doğrulama tamamlanana kadar kapalıdır. Kaldırım maskesi geçiş izni değildir.</string>
+    <string name="prototype_direction_sound">Yön önerisi doğrulanana kadar çift ton çalmaz. Ses testini şimdiden yapabilirsin.</string>
+    <string name="prototype_gps_waiting">GPS bekleniyor</string>
+</resources>

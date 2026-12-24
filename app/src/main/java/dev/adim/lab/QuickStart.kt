@@ -59,7 +59,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             else -> Screen.HOME
         })
     }
-    fun camera()=live(prefs.model,false,false,false,FieldOptions(compact=prefs.compact))
+    fun camera()=live(Model.LIVE,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -114,9 +114,9 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         text={Text("Yönlendirme ve hedef takibi için ARCore ve derinlik desteği gerekir. Canlı kamerada modelin yol ve kaldırım tahminlerini görebilirsin.")},
         confirmButton={TextButton(onClick={confirm=false; camera()}) { Text("Kamerayı aç") }},
         dismissButton={TextButton(onClick={confirm=false}) { Text("Kapat") }})
-    else if(confirm) StartConfirmation(prefs,profile.calibrated,ar,cancel={confirm=false}) {
+    else if(confirm) StartConfirmation(ar,cancel={confirm=false}) {
         confirm=false
-        live(prefs.model,true,false,false,prefs.guidance(context))
+        live(Model.LIVE,true,false,false,prefs.guidance(context))
     }
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp).heightIn(min=48.dp),
@@ -187,17 +187,17 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana sayfaya dön") }
                     }
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,profile,::go)
-                    page==Screen.TOOLS -> ToolsPage(prefs,advanced,{go(Screen.EXPERIMENT)},
+                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
                         if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
-                        live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true,compact=prefs.compact))
+                        live(Model.LIVE,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
                     }
                     page==Screen.WALK -> WalkPage(prefs,live)
                     page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
-                    else -> Home(prefs,ar,profile.calibrated,{save(prefs.copy(model=it))},
-                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},{save(prefs.copy(smallSwift=it))})
+                    else -> Home(ar,
+                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)})
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -231,7 +231,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                 else -> "Dur. Önümü göremiyorum"
             },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
                 color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
-            ui.route?.let { r -> Block {
+            ui.route.takeIf { it.state!=dev.adim.core.RouteState.LOCAL }?.let { r -> Block {
                 Text(r.turn?.takeIf { r.state==dev.adim.core.RouteState.FOLLOW }?.prompt ?: r.state.label,fontWeight=Bold,fontSize=18.sp)
                 Text(listOfNotNull(r.remaining?.let { "Kalan $it m" },r.accuracy?.let { "GPS ±$it m" }).joinToString(" · "),color=colors.onSurfaceVariant)
             } }

@@ -88,6 +88,24 @@ class SessionTest {
         assertTrue(runCatching { writeReport(ctx,log.dir.name,ByteArrayOutputStream()) }.isFailure)
     }
 
+    @Test fun trialSentenceIsNotReplacedByTheGenericWarning() {
+        assertEquals("Dur. Önümü göremiyorum",dev.adim.lab.feedback.spoken(dev.adim.core.Alert(dev.adim.core.Risk.STALE,note="Dur. Önümü göremiyorum"),"genel"))
+        assertEquals("genel",dev.adim.lab.feedback.spoken(dev.adim.core.Alert(dev.adim.core.Risk.STALE),"genel"))
+    }
+
+    @Test fun missingModelFingerprintIsNotExported() {
+        val error=CountDownLatch(1)
+        val closed=CountDownLatch(1)
+        val log=SessionLog(ctx,"REPLAY",null,false,{ error.countDown() })
+        log.fingerprint(Model.entries.toList()) { throw java.io.FileNotFoundException("models/$it") }
+        assertTrue(error.await(3,TimeUnit.SECONDS))
+        log.finish { if(!it) closed.countDown() }
+        assertTrue(closed.await(3,TimeUnit.SECONDS))
+        assertFalse(File(log.dir,"done").exists())
+        assertTrue(sessionHistory(ctx).isEmpty())
+        assertTrue(runCatching { writeReport(ctx,log.dir.name,ByteArrayOutputStream()) }.isFailure)
+    }
+
     @Test fun recordingIsOptInAndGeometryCanBeReadAndErased() {
         val b=Bitmap.createBitmap(8,8,Bitmap.Config.ARGB_8888)
         val ts=2_000_000_000L

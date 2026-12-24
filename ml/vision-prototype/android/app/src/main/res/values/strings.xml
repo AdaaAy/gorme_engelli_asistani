@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="experiment_title">Görme Asistanı · Model deneyi 0.4</string>
+    <string name="model_yoloe">YOLOE · 97 sınıf deneyi — YOLO’ya geç</string>
+    <string name="model_yolo">YOLO · 80 sınıf referansı — YOLOE’ye geç</string>
+</resources>

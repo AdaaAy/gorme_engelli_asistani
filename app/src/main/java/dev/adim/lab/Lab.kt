@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -37,13 +38,13 @@ data class Ui(
     val health: Health? = null, val depth: DepthEvidence? = null, val depthAt: Long = 0,
     val measuredAt: Long = 0, val results: List<Result> = emptyList(),
     val scene:Scene?=null,val feedback:String?=null,val quality:Quality?=null,
-    val accessible:Boolean=false,val interval:Long=130,val width:Float=.84f,
+    val accessible:Boolean=false,val interval:Long=80,val width:Float=.84f,
     val marker:String?=null,val saving:Boolean=false,val written:String?=null,
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
     val nearTest:Boolean=false,val near:NearState?=null,
-    val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint?=null
+    val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint()
 )
 
 private fun Mask.overlay(): Bitmap {
@@ -58,7 +59,8 @@ private val openSides=listOf("NONE","LEFT","CENTRE","RIGHT","LEFT+CENTRE","LEFT+
 class Lab(private val activity: ComponentActivity,
           private val rgbSource:(Sink)->Closeable={ RgbSource(activity,activity,it) },
           private val depthSource:(Sink)->Closeable={ DepthSource(activity,it) },
-          private val predictor:(Model,Boolean)->Predictor={ model,gpu -> Engine(activity,model,gpu) }) {
+          private val predictor:(Model,Boolean)->Predictor={ model,gpu -> Engine(activity,model,gpu) },
+          private val modelAsset:(String)->InputStream={ activity.assets.open("models/$it") }) {
     private val main = Handler(Looper.getMainLooper())
     val ui = MutableStateFlow(Ui())
     private var active: Run? = null
@@ -90,7 +92,7 @@ class Lab(private val activity: ComponentActivity,
         if (active != null || ui.value.saving || !foreground) return
         require(!options.compact || (model==Model.SWIFT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && !options.guiding && !options.accessible))
-        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || options.scanTest && model==Model.YOLO)))
+        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || options.scanTest && model==Model.LIVE)))
         require(!options.scanTest || options.nearTest)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
         val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
@@ -240,6 +242,12 @@ class Lab(private val activity: ComponentActivity,
         var observer:Observation?=null
 
         inline fun show(transform: (Ui)->Ui) = ui.update { if (alive.get()) transform(it) else it }
+        override fun depthDiagnostic(value:DepthDiagnostic) {
+            val c=value.counts
+            log.row("depth_diagnostics",listOf(value.time,value.frame,value.depth,value.status,value.tracking,
+                value.rawSupported,value.automaticSupported,c?.sampled,c?.nonzero,c?.inRange,c?.confident,c?.retained)
+                .joinToString(","){it?.toString() ?: ""})
+        }
         override fun status(text: String) {
             log.row("events","${now()},$text")
             show { it.copy(status=text, depth=null) }
@@ -299,7 +307,7 @@ class Lab(private val activity: ComponentActivity,
                     if(tested.split) for(i in 1..2) put("${tested.name}-$i","${tested.name}-$i.onnx")
                     if(tested==Model.SWIFT) put("SWIFT256",SMALL_SWIFT)
                 }
-                log.fingerprint(activity,models,extras)
+                log.fingerprint(models,extras,openModel=modelAsset)
                 log.row("bench","model,width,requested,engine,n,p50_ms,p95_ms,agreement,thermal,state")
                 inference.execute {
                     try {
@@ -316,7 +324,7 @@ class Lab(private val activity: ComponentActivity,
                 if(mode.nn && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
-            log.fingerprint(activity,models,extras,options.compact)
+            log.fingerprint(models,extras,options.compact,modelAsset)
             if(meter!=null) log.row("diagnostics",DepthMeter.header)
             if(depthTest) {
                 log.row("rejected",RejectedDepth.HEADER)
@@ -325,7 +333,7 @@ class Lab(private val activity: ComponentActivity,
             if(nearTest) {
                 log.row("near",NearGuard.HEADER)
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
-                    { hint -> show { it.copy(route=hint) } },{ r -> show { it.copy(scan=r) } }) { state -> show { it.copy(near=state) } }
+                    { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } }) { state -> show { it.copy(near=state) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -347,7 +355,8 @@ class Lab(private val activity: ComponentActivity,
                     }
                     val d=DepthEvidence(scene.stamp,scene.coverage.toDouble(),a.distance,scene.points,a.message)
                     show { it.copy(depth=d,depthAt=t,scene=scene,hasDepth=it.hasDepth || (scene.points>0 && scene.alert.risk!=Risk.STALE)) }
-                },{ text -> show { it.copy(feedback=text) } },meter,{ show { it.copy(calibrated=false) } })
+                },{ text -> show { it.copy(feedback=text) } },meter,{ show { it.copy(calibrated=false) } },
+                    routeRender={ route -> show { it.copy(route=route) } })
             }
             sampler.scheduleWithFixedDelay({ if (alive.get()) sampleHealth() },1,1,TimeUnit.SECONDS)
             if (options.quickCapture) {
@@ -364,6 +373,7 @@ class Lab(private val activity: ComponentActivity,
                 source=depthSource(this)
                 sampler.scheduleWithFixedDelay({ observer?.watchdog() },500,125,TimeUnit.MILLISECONDS)
             }
+            if(options.route!=null) sampler.scheduleWithFixedDelay({ observer?.routeTick() },500,500,TimeUnit.MILLISECONDS)
             inference.execute {
                 try {
                     if (!alive.get()) return@execute
@@ -471,9 +481,9 @@ class Lab(private val activity: ComponentActivity,
                         val age = f.captured?.let { ms(done-it) }
                         average=if (average==0.0) p.total else average*.8+p.total*.2
                         period=intervalNs(thermal,average)
-                        if(f.lens!=null && ui.value.quality?.issue==null && (age ?: delivery)<=300.0) {
+                        if(f.lens!=null && ui.value.quality?.issue==null && (age ?: delivery) in 0.0..300.0) {
                             observer?.semantic=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
-                        }
+                        } else observer?.semantic=null
                         if(f.lens!=null && ui.value.quality?.issue==null)
                             monitor?.semantic=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
                         val i = delivered.incrementAndGet()

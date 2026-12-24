@@ -13,6 +13,9 @@ data class Feedback(val speech:Boolean=false,val tones:Boolean=false,val vibrati
     val enabled get() = speech || tones || vibration
 }
 
+/** A trial warning brings its own sentence. The generic one must not replace it. */
+internal fun spoken(a:Alert,generic:String)=if(a.risk.priority==1 && a.note==null) generic else a.message
+
 class Signals(
     context:Context, private val prefs:Feedback, private val record:(String)->Unit,
     private val info:(String)->Unit,private val guiding:Boolean=false,
@@ -21,6 +24,8 @@ class Signals(
 ) :Closeable {
     private val main=Handler(Looper.getMainLooper())
     private val policy=CuePolicy()
+    private val routeGate=RouteSpeechGate()
+    private val resources=context.resources
     private var tts:TextToSpeech?=null
     private var speaker=false
     private val vibrator=if (Build.VERSION.SDK_INT>=31) context.getSystemService(VibratorManager::class.java).defaultVibrator
@@ -116,7 +121,30 @@ class Signals(
         }
     }
 
-    fun offer(a:Alert,time:Long,guide:Guide=Guide(),route:RouteHint=RouteHint()) {
+    fun offerRoute(route:RouteHint,time:Long) {
+        if(closed || !guiding || !prefs.speech) return
+        main.post {
+            if(closed || !speaker || now()-time !in 0L..250_000_000L ||
+                !routeGate.permits(now(),current?.risk,tts?.isSpeaking==true)) return@post
+            if(route.refresh==Refresh.UPDATED && lastRefresh!=route.refresh) { lastStep=-1; phase=0 }
+            lastRefresh=route.refresh
+            val turn=route.turn
+            val isTurn=(route.state==RouteState.FOLLOW || route.state==RouteState.ALIGN && turn?.phase==3) &&
+                turn!=null && turn.phase>0 && (turn.index!=lastStep || turn.phase>phase)
+            val text=when {
+                isTurn -> turn!!.prompt
+                route.state!=lastRoute && route.state !in listOf(RouteState.LOCAL,RouteState.FOLLOW) -> route.state.label
+                else -> null
+            } ?: return@post
+            if(tts?.speak(text,TextToSpeech.QUEUE_ADD,null,"route-$time")==TextToSpeech.SUCCESS) {
+                lastRoute=route.state
+                if(isTurn) { lastStep=turn!!.index; phase=turn.phase }
+                record("${now()},route_request,$time")
+            }
+        }
+    }
+
+    fun offer(a:Alert,time:Long,guide:Guide=Guide()) {
         if (closed || !prefs.enabled) return
         current=a
         currentGuide=guide
@@ -136,29 +164,8 @@ class Signals(
                     old.side!=latest.side || (old.band!=latest.band && old.risk.priority>=3)) silence()
             }
             val angle=guide.angle
-            var turnSpoken=false
-            if(guiding && speaker && !fire && a.risk==Risk.OBSERVE &&
-                (route.state==RouteState.FOLLOW || route.state==RouteState.ALIGN && route.turn?.phase==3)) {
-                if(route.refresh==Refresh.UPDATED && lastRefresh!=route.refresh) {
-                    lastStep=-1
-                    phase=0
-                }
-                lastRefresh=route.refresh
-                val turn=route.turn
-                if(turn!=null && turn.phase>0 && (turn.index!=lastStep || turn.phase>phase)) {
-                    lastStep=turn.index
-                    phase=turn.phase
-                    turnSpoken=tts?.speak(turn.prompt,TextToSpeech.QUEUE_FLUSH,null,time.toString())==TextToSpeech.SUCCESS
-                    record("${now()},turn_prompt,$time")
-                }
-            }
-            if(guiding && lastRoute!=route.state && route.state!=RouteState.LOCAL && a.risk.priority<2 && speaker) {
-                lastRoute=route.state
-                if(route.state!=RouteState.FOLLOW && !turnSpoken)
-                    tts?.speak(route.state.label,TextToSpeech.QUEUE_FLUSH,null,time.toString())
-            }
             if (!fire) {
-                if(guiding && !turnSpoken && angle==null && guideAt>0 && !notifiedLoss && time-guideAt>1_800_000_000L &&
+                if(guiding && angle==null && guideAt>0 && !notifiedLoss && time-guideAt>1_800_000_000L &&
                     guide.reason!=Hold.ROUTE && a.risk==Risk.OBSERVE) {
                     notifiedLoss=true
                     record("${now()},direction_lost,$time")
@@ -178,6 +185,7 @@ class Signals(
                 return@post
             }
             alertAt=time
+            routeGate.hazardRequested(now())
             lastDirection=null
             val id=time.toString()
             record("${now()},dispatch,$id")
@@ -196,10 +204,11 @@ class Signals(
                 tones.play(freq,pan)
                 record("${now()},tone_request,$id")
             }.onFailure { record("${now()},tone_error,$id") }
-            if (prefs.speech && speaker && (previousSpoken!=a.message || time-spokenAt>3_000_000_000L)) {
+            val message=spoken(a,resources.getString(dev.adim.lab.R.string.prototype_stop_scan))
+            if (prefs.speech && speaker && (previousSpoken!=message || time-spokenAt>3_000_000_000L)) {
                 spokenAt=time
-                previousSpoken=a.message
-                val code=tts?.speak(a.message,TextToSpeech.QUEUE_FLUSH,null,id)
+                previousSpoken=message
+                val code=tts?.speak(message,TextToSpeech.QUEUE_FLUSH,null,id)
                 record("${now()},tts_request_${code},$id")
             }
             sounding=a

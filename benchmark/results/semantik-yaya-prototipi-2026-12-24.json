@@ -1,0 +1,94 @@
+{
+  "measurement_scope": "installed_0.7_baseline_only",
+  "new_code_deployed": false,
+  "installed_apk_sha256": "647ee3f34174a2f74848dbecf1ba6b1eddaa11aba526ec8b37ac7f4f82298b69",
+  "candidate_apk_sha256": "a0b8aecfc97c52ef0d0c7daf30b97596da884213e7b72dba64307b5d8451c0ed",
+  "human_ground_truth": false,
+  "physical_alert_latency_measured": false,
+  "rgb_runs": [
+    {
+      "id": "1798125314963-b719ef",
+      "meta": {
+        "schema": 5,
+        "id": "1798125314963-b719ef",
+        "device": "SM-X210",
+        "maker": "samsung",
+        "api": 36,
+        "source": "RGB",
+        "saveRgb": false,
+        "startedNs": 489787859473827,
+        "app": "0.7.0",
+        "guiding": false
+      },
+      "hashes": {
+        "YOLO": "86c9c3d9e8832737d356bbc251cc6d21d2fc2f93e0012f05852d9086cc12e50f"
+      },
+      "outcome": "SAVED",
+      "frames": 153,
+      "total_p50_ms": 100.22833299999999,
+      "total_p95_ms": 116.897864,
+      "age_p95_ms": 241.396348,
+      "health_seconds": 22.736355252,
+      "mask_fps": 6.509398641938497,
+      "camera_fps": 13.150744553646017,
+      "max_pss_mib": 300,
+      "max_thermal": 0,
+      "battery_min": 86
+    },
+    {
+      "id": "1798125405201-b9f56a",
+      "meta": {
+        "schema": 5,
+        "id": "1798125405201-b9f56a",
+        "device": "SM-X210",
+        "maker": "samsung",
+        "api": 36,
+        "source": "RGB",
+        "saveRgb": false,
+        "startedNs": 489878096951761,
+        "app": "0.7.0",
+        "guiding": false
+      },
+      "hashes": {
+        "PP": "24f53a7007565befc24712213e4f78279aa8ce0db85317ab4b63593423b76943"
+      },
+      "outcome": "SAVED",
+      "frames": 150,
+      "total_p50_ms": 100.143073,
+      "total_p95_ms": 118.045468,
+      "age_p95_ms": 245.969421,
+      "health_seconds": 22.691312387,
+      "mask_fps": 6.522319973206581,
+      "camera_fps": 13.088709675961855,
+      "max_pss_mib": 304,
+      "max_thermal": 0,
+      "battery_min": 86
+    }
+  ],
+  "ar_runs": [
+    {
+      "id": "1798125481623-acf63a",
+      "condition": "stationary",
+      "outcome": "NO_DEPTH",
+      "depth_samples": 678,
+      "samples_with_positive_points": 0,
+      "max_points": 0,
+      "risks": {
+        "UNCERTAIN": 678
+      },
+      "filter_stage_diagnostics_available": false
+    },
+    {
+      "id": "1798125670619-546b85",
+      "condition": "operator_motion_unquantified",
+      "outcome": "NO_DEPTH",
+      "depth_samples": 1197,
+      "samples_with_positive_points": 0,
+      "max_points": 0,
+      "risks": {
+        "UNCERTAIN": 1197
+      },
+      "filter_stage_diagnostics_available": false
+    }
+  ]
+}

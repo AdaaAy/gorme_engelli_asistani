@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 internal val widthsCm = listOf(46,56,66,76)
 
 internal data class Preferences(
-    val model: Model = Model.PP,
+    val model: Model = Model.LIVE,
     val width: Int = 56,
     val speech: Boolean = true,
     val vibration: Boolean = true,
@@ -37,7 +37,7 @@ internal data class Preferences(
     companion object {
         fun load(ctx:Context):Preferences {
             val p=ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE)
-            return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.PP,
+            return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.LIVE,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
                 p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false))
         }
@@ -87,4 +87,4 @@ internal fun Preferences.guidance(ctx:Context,route:FootRoute?=null,reroute:Bool
                                   mono:Boolean=false,outdoor:Boolean=false) =
     FieldOptions(feedback=feedback,settings=corridor,guiding=true,route=route,
         profile=loadProfile(ctx),reroute=reroute && route?.onlineTarget!=null,
-        monocular=mono,outdoor=mono && outdoor,compact=compact)
+        monocular=mono,outdoor=mono && outdoor)
