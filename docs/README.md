@@ -6,6 +6,14 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Adım Lab 0.7, Samsung SM-X210 tablette kuruldu ve ilk model karşılaştırması
+alındı. Aynı 70 karede toplam işlem P95: YOLO 78 ms, PP 83 ms, PIDNet 220 ms,
+SwiftNet 1027 ms. SwiftNet canlı denemede 0,91 maske/sn ve 1194 ms P95 maske
+yaşı üretti; bu cihazda CPU ile canlı kullanım adayı olarak önerilmiyor.
+ARCore kaydında 244 ölçümün tamamında geçerli nokta sayısı sıfırdı.
+Etiketli doğruluk, false-safe rate ve fiziksel uyarı gecikmesi ölçülmedi.
+[Cihaz gözlemleri ve sınırlar](../benchmark/results/adim-lab-tablet-2026-12-24.md).
+
 Adım Lab 0.7'deki üç `OfflineFlowTest` hatası düzeltildi: sahte tahmincili
 testlerin model parmak izi kaydı artık gerçek SANPO dosyalarına bağlı değil.
 58 çekirdek ve 21 uygulama JVM testi yeniden çalıştırılıp geçti.
