@@ -59,6 +59,7 @@ class Lab(private val activity: ComponentActivity,
     private var foreground=true
     fun resume() { foreground=true }
     private val inference = Executors.newSingleThreadExecutor()
+    fun clearMessage() { ui.update { it.copy(error=null) } }
     fun message(text: String) { ui.update { it.copy(error=text) } }
     fun mark(value:String?) {
         val run=active ?: return

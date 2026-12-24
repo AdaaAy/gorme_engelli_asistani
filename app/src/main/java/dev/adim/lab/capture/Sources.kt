@@ -119,7 +119,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
             val s = Session(ctx)
             session = s
             check(sink.monocular || s.isDepthModeSupported(Config.DepthMode.RAW_DEPTH_ONLY)) {
-                "Raw Depth desteklenmiyor. RGB modunu seçin."
+                "Bu telefon derinlik ölçemiyor. Modelleri karşılaştırırken derinlik kaydını kapat."
             }
             val props = ctx.getSystemService(CameraManager::class.java)
                 .getCameraCharacteristics(s.cameraConfig.cameraId)

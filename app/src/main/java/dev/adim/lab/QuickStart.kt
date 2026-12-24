@@ -8,13 +8,18 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import dev.adim.core.SoundProfile
+import dev.adim.lab.feedback.loadProfile
+import dev.adim.lab.feedback.storeProfile
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
@@ -22,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.adim.core.Model
 import dev.adim.lab.data.*
-import dev.adim.lab.feedback.Feedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -31,12 +35,30 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,FieldOptions)->Unit, advanced:()->Unit) {
+internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(Preferences)->Unit,ar:ArStatus=rememberArStatus(),advanced:(Boolean)->Unit) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var ask by rememberSaveable { mutableStateOf(false) }
-    var setup by remember { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(Screen.HOME) }
+    var confirm by remember { mutableStateOf(false) }
+    var proposed by remember { mutableStateOf<SoundProfile?>(null) }
+    var audioOrigin by remember { mutableStateOf(Screen.SETTINGS) }
+    fun go(target:Screen) {
+        lab.clearMessage()
+        if(target==Screen.AUDIO) audioOrigin=page
+        page=target
+    }
+    fun back() {
+        if(page==Screen.AUDIO) proposed=null
+        go(when(page) {
+            Screen.AUDIO -> audioOrigin
+            Screen.STUDY,Screen.TOOLS -> Screen.SETTINGS
+            Screen.EXPERIMENT -> Screen.TOOLS
+            else -> Screen.HOME
+        })
+    }
+    fun camera()=live(prefs.model,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -64,114 +86,121 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             lab.message("Dosya seçici açılamadı. Sonuçları USB ile alabilirsiniz.")
         }
     }
-    val scroll = rememberScrollState()
-    var history by remember { mutableStateOf<List<SavedRun>>(emptyList()) }
     val completed by completedRuns.collectAsState()
-    LaunchedEffect(ui.written,ui.running,ui.saving,completed,setup) {
-        scroll.scrollTo(0)
-        if (ui.running) setup=false
-        if (!setup && !ui.running && !ui.saving) history=withContext(Dispatchers.IO) { sessionHistory(context) }
-    }
-    if(setup && !ui.running && !ui.saving) {
-        GuidanceSetup(ui.error,live) { setup=false }
-        return
-    }
-    BackHandler(enabled=ui.running || ui.saving || exporting) { if(ui.running) lab.stop() }
-    if (ask) AlertDialog(
-        onDismissRequest={ask=false}, title={Text("30 saniyelik kamera kaydı")},
-        text={ Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text("En fazla 90 fotoğraf telefonda kalır. ARCore seçerseniz kamera pozu ve 3B noktalar da kaydedilir. Yüz ve plaka içermeyen izinli bir alan seçin. Kayıtları siz silebilirsiniz.")
-            Spacer(Modifier.height(8.dp))
-            Text("Kayıt bitince dört model sırayla çalışır. Uygulamayı açık tutun. Otomatik yükleme yok.")
-            Spacer(Modifier.height(12.dp))
-            Button(onClick={
-                ask=false
-                live(null,false,false,true,FieldOptions(quickCapture=true))
-            },modifier=Modifier.fillMaxWidth()) { Text("Yalnız kamera ile kaydet") }
-            Text("ARCore gerekmez. Derinlik ölçülmez.",fontSize=13.sp)
-            OutlinedButton(onClick={
-                ask=false
-                live(null,true,false,true,FieldOptions(quickCapture=true))
-            },modifier=Modifier.fillMaxWidth()) { Text("ARCore ile kaydet") }
-        } },
-        confirmButton={},
-        dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }}
-    )
-    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(horizontal=18.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical=9.dp),verticalAlignment=Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Route,null,Modifier.size(29.dp),colors.primary)
-            Text(" Adım",fontSize=25.sp,fontWeight=Bold)
-            Text("  LAB",fontSize=13.sp,letterSpacing=2.sp,fontWeight=Bold,color=colors.primary)
-            Spacer(Modifier.weight(1f))
-            if (!ui.running && !ui.saving) TextButton(onClick=advanced,enabled=!exporting) {
-                Icon(Icons.Rounded.Tune,null,Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Gelişmiş")
-            } else Text(if (ui.replay) "KARŞILAŞTIRMA" else if (ui.capture) "KAYIT" else if(ui.guiding) "YÖN DENEYİ" else "SAHA",
-                color=colors.primary,fontWeight=Bold,fontSize=13.sp)
+    val active=ui.running || ui.saving || exporting
+    val top=page in listOf(Screen.HOME,Screen.HISTORY,Screen.SETTINGS)
+    val profile=remember(page,ui.running,ui.saving,completed) { loadProfile(context) }
+    var last by remember { mutableStateOf(ui.written) }
+    LaunchedEffect(ui.running,ui.written) {
+        if(ui.running) {
+            page=Screen.HOME
+            confirm=false
+            last=null
+        } else if(ui.written!=null && ui.written!=last) {
+            last=ui.written
+            page=Screen.RECEIPT
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            ui.error?.let { Text(it,color=colors.error) }
-            when {
-                ui.saving || exporting -> Block {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Text(if(exporting) "ZIP hazırlanıyor…" else "Kaydediliyor… Uygulamayı açık tutun.")
+    }
+    BackHandler(enabled=active || page!=Screen.HOME) {
+        if(ui.running) lab.stop() else if(!active) back()
+    }
+    if(ask) CaptureDialog(ar,{ask=false}) { depth ->
+        ask=false
+        live(null,depth,false,true,FieldOptions(quickCapture=true))
+    }
+    if(confirm && ar==ArStatus.CAMERA) AlertDialog(onDismissRequest={confirm=false},
+        title={Text("Bu telefonda yalnız kamera kullanılabilir")},
+        text={Text("Yönlendirme ve hedef takibi için ARCore ve derinlik desteği gerekir. Canlı kamerada modelin yol ve kaldırım tahminlerini görebilirsin.")},
+        confirmButton={TextButton(onClick={confirm=false; camera()}) { Text("Kamerayı aç") }},
+        dismissButton={TextButton(onClick={confirm=false}) { Text("Kapat") }})
+    else if(confirm) StartConfirmation(prefs,profile.calibrated,ar,cancel={confirm=false}) {
+        confirm=false
+        live(prefs.model,true,false,false,prefs.guidance(context))
+    }
+    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp).heightIn(min=48.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            if(!active && !top) IconButton(onClick=::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,"Geri",tint=colors.primary) }
+            else if(page==Screen.HOME || active) {
+                Icon(Icons.Rounded.Route,null,Modifier.size(29.dp),colors.primary)
+                Spacer(Modifier.width(9.dp))
+            }
+            Text(if(active || page==Screen.HOME) "Adım" else page.title,fontSize=25.sp,
+                fontWeight=Bold,modifier=Modifier.weight(1f).semantics { heading() })
+            if(active) Text(when {
+                exporting || ui.saving -> "Kaydediliyor"
+                ui.replay -> "Karşılaştırma"
+                ui.capture -> "Kayıt"
+                ui.guiding -> if(ui.routed) "Hedefe git" else "Yönlendirme"
+                ui.rgbOnly -> "Canlı kamera"
+                else -> "Saha testi"
+            },color=colors.primary,fontWeight=Bold,fontSize=14.sp)
+            else if(page==Screen.HOME) Text(ar.label,
+                modifier=Modifier.background(colors.surface,RoundedCornerShape(20.dp)).padding(horizontal=12.dp,vertical=7.dp),
+                color=if(ar==ArStatus.READY) colors.primary else colors.onSurfaceVariant,fontSize=13.sp)
+        }
+        val body=Modifier.weight(1f).fillMaxWidth().padding(horizontal=18.dp)
+        if(!active && page==Screen.HISTORY) {
+            val history by produceState<List<SavedRun>?>(null,completed) {
+                value=withContext(Dispatchers.IO) { sessionHistory(context) }
+            }
+            LazyColumn(body,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                item {
+                    Text(when {
+                        history==null -> "Kayıtlar yükleniyor…"
+                        history.isNullOrEmpty() -> "Henüz sonuç yok. Bir testi bitirdiğinde kaydı burada bulabilirsin."
+                        else -> "ZIP raporu yalnızca ölçümleri içerir. Fotoğraflar telefonda kalır."
+                    },color=colors.onSurfaceVariant)
                 }
-                ui.running && ui.guiding -> GuidancePanel(ui,lab::mark)
-                ui.running -> Running(ui)
-                else -> {
-                    ui.written?.let { id -> Receipt(ui) { export(id) } }
-                    Action(Icons.Rounded.Radar,"Canlı engel uyarıları",
-                        "PP-MobileSeg-Tiny · SANPO 3. tur. ARCore gerekir. Telefonu göğüs hizasında dik tutun.",
-                        "Saha testini başlat",true) {
-                        live(Model.PP,true,false,false,FieldOptions(feedback=Feedback(true,true,true),accessible=true))
-                    }
-                    Action(Icons.Rounded.Compare,"Aynı sahne, dört model",
-                        "30 saniye kaydedin. PIDNet, PP, YOLO ve SwiftNet aynı kareleri işlesin. ARCore isteğe bağlı.",
-                        "Dört modeli karşılaştır",false) { ask=true }
-                    OutlinedButton(onClick={setup=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),
-                        shape=RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Rounded.Explore,null,tint=colors.primary)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Yön deneyi · GPS ve ses",color=colors.primary,fontWeight=Bold,fontSize=16.sp)
-                    }
-                    Text("Yalnızca gözetimli test yapın. Sessizlik, yolun açık olduğu anlamına gelmez.",
-                        color=colors.tertiary,fontSize=14.sp,lineHeight=20.sp)
-                    HorizontalDivider(color=colors.outlineVariant)
-                    Text("Test geçmişi",fontSize=19.sp,fontWeight=Bold,modifier=Modifier.semantics { heading() })
-                    Text(if(history.isEmpty()) "Kaydedilen sonuçlar burada görünür. Test için USB bağlantısı gerekmez."
-                         else "Sonuçları sonradan USB ile alabilir veya görüntü içermeyen ZIP dosyasını kaydedebilirsiniz.",
-                        fontSize=14.sp,lineHeight=20.sp,color=colors.onSurfaceVariant)
-                    history.forEach { run ->
-                        HistoryRow(run,{ lab.start(null,false,false,false,run.clip) }) { export(run.id) }
-                    }
+                items(history.orEmpty(),key={it.id}) { run ->
+                    HistoryRow(run,{ lab.start(null,false,false,false,run.clip) }) { export(run.id) }
                 }
             }
-            Spacer(Modifier.height(8.dp))
+        } else if(!active && page==Screen.AUDIO) {
+            Box(body) {
+                Calibration(proposed ?: profile) { storeProfile(context,it); back() }
+            }
+        } else if(!active && page==Screen.STUDY) {
+            Box(body) {
+                ListeningPanel(profile,{
+                    proposed=it; audioOrigin=Screen.SETTINGS; page=Screen.AUDIO
+                },{
+                    storeProfile(context,profile.copy(calibrated=false)); back()
+                })
+            }
+        } else key(page,ui.running,ui.replay) {
+            Column(body.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(13.dp)) {
+                ui.error?.let { Text(it,color=colors.error,modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite }) }
+                when {
+                    ui.saving || exporting -> Block {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(if(exporting) "ZIP hazırlanıyor…" else "Kaydediliyor… Uygulamayı açık tut.")
+                    }
+                    ui.running && ui.guiding -> GuidancePanel(ui,lab::mark)
+                    ui.running -> Running(ui)
+                    page==Screen.RECEIPT -> {
+                        ui.written?.let { id -> Receipt(ui) { export(id) } }
+                        TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana sayfaya dön") }
+                    }
+                    page==Screen.SETTINGS -> SettingsPage(prefs,save,profile,::go)
+                    page==Screen.TOOLS -> ToolsPage(prefs,advanced,{go(Screen.EXPERIMENT)}) {
+                        live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
+                    }
+                    page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
+                    else -> Home(prefs,ar,profile.calibrated,{save(prefs.copy(model=it))},
+                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)})
+                }
+                Spacer(Modifier.height(8.dp))
+            }
         }
-        if (ui.running) Button(onClick={lab.stop()},modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=56.dp),
+        if(!active && top) {
+            HorizontalDivider(color=colors.surface)
+            BottomTabs(page,::go)
+        }
+        if (ui.running) Button(onClick={lab.stop()},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp).heightIn(min=56.dp),
             shape=RoundedCornerShape(16.dp), colors=ButtonDefaults.buttonColors(containerColor=colors.error,contentColor=colors.background)) {
             Icon(Icons.Rounded.Stop,null)
             Text(if (ui.replay) "Karşılaştırmayı durdur" else "Durdur ve kaydet",fontSize=17.sp,fontWeight=Bold)
-        }
-    }
-}
-
-@Composable private fun Action(icon:ImageVector,title:String,detail:String,label:String,primary:Boolean,click:()->Unit) {
-    val colors=MaterialTheme.colorScheme
-    Block {
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            Icon(icon,null,Modifier.size(25.dp),colors.primary)
-            Text(title,fontWeight=Bold,fontSize=19.sp,modifier=Modifier.semantics { heading() })
-        }
-        Text(detail,fontSize=15.sp,lineHeight=21.sp,color=colors.onSurfaceVariant)
-        val modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)
-        val shape=RoundedCornerShape(14.dp)
-        if(primary) Button(onClick=click,modifier=modifier,shape=shape) {
-            Icon(Icons.Rounded.PlayArrow,null)
-            Text(label,fontWeight=Bold,fontSize=16.sp)
-        } else OutlinedButton(onClick=click,modifier=modifier,shape=shape,border=BorderStroke(1.dp,colors.primary)) {
-            Text(label,fontWeight=Bold,fontSize=16.sp,color=colors.primary)
         }
     }
 }
@@ -183,7 +212,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             Text(if(ui.image==null) "Kamera bekleniyor…" else "Kalan süre · ${(30-ui.elapsed).coerceAtLeast(0)} sn",
                 fontSize=24.sp,fontWeight=Bold)
             LinearProgressIndicator(progress={ (ui.elapsed/30f).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
-            if (ui.rgbOnly) Text("Yalnız kamera · Derinlik ve engel uyarısı kapalı")
+            Text(if (ui.rgbOnly) "Yalnız kamera · Engel uyarısı kapalı" else "Kamera ve derinlik · Engel uyarısı kapalı")
             Preview(ui,false) {}
             Text("Kayıt bitince karşılaştırma kendiliğinden başlar. Erken durdurursanız kaydı geçmişten seçebilirsiniz.")
         }
@@ -194,6 +223,13 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             Text(ui.status,color=colors.primary)
             Text("Kamera kapalı. Sonuçlar kaydedilene kadar uygulamayı açık tutun.")
             Times(ui)
+        }
+        ui.rgbOnly -> {
+            var overlay by remember { mutableStateOf(true) }
+            Text(ui.title,fontSize=20.sp,fontWeight=Bold)
+            Preview(ui,overlay) { overlay=!overlay }
+            Text("Yalnızca yüzey tahmini. Mesafe ölçümü ve engel uyarısı yok.",color=colors.tertiary)
+            Text("${ui.frames} kare işlendi · ${ui.elapsed} sn")
         }
         else -> {
             FieldPanel(ui)
@@ -216,6 +252,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             ui.replay && ui.rgbOnly -> Text("Dört model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
+            ui.rgbOnly && !ui.capture && !ui.replay -> Text("Kamera testi · ${ui.frames} kare işlendi. Derinlik ölçülmedi.")
             ui.capture -> Text("Otomatik karşılaştırma başlamadı. Kayıt varsa geçmişten seçin.")
             (ui.accessible || ui.guiding) && !ui.hasDepth -> Text("Derinlik alınamadı. Engel testi doğrulanamadı.",color=colors.tertiary)
             ui.monoStatus!=null -> Text("${ui.elapsed} sn · Tek kamera ölçümü kaydedildi. Yön önerisi kapalıydı.")
@@ -225,7 +262,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             ui.accessible -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi.")
         }
         Times(ui)
-        Text("Kayıt telefonda duruyor. Sonradan USB ile alabilir veya görüntüsüz raporu kaydedebilirsiniz.",
+        Text("Ölçümler telefonda. ZIP raporunda görüntü bulunmaz.",
             fontSize=14.sp,lineHeight=20.sp,color=colors.onSurfaceVariant)
         OutlinedButton(onClick=export,modifier=Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.Download,null,Modifier.size(18.dp))

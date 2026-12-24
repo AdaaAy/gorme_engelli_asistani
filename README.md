@@ -1,6 +1,6 @@
-# Adım Lab 0.7 · Dört SANPO modeliyle Android saha deneyi
+# Adım Lab 0.8 · Dört SANPO modeliyle Android saha deneyi
 
-**Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.7.0
+**Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.8.0
 
 Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve isteğe bağlı GPS rotasıyla birlikte inceliyor. Göğüs kamerası görüntülerinde eğittiğimiz dört modelin taşıt yolunu ne sıklıkla kaldırım sandığını ölçüyoruz. Katkı isteklerini bu dala yönlendirin.
 
@@ -13,9 +13,9 @@ Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve i
 
 ## Hangi modeli kullanıyoruz?
 
-**ARCore olmadan** ana ekranda **Dört modeli karşılaştır → Yalnız kamera ile kaydet** seçin. Uygulama 30 saniye boyunca en fazla 90 kare kaydeder ve dört modeli aynı görüntüler üzerinde sırayla çalıştırır. Derinlik, mesafe ve yön ölçülmez. Tek modeli canlı denemek için **Gelişmiş → Canlı test** altında ARCore Raw Depth kapalıyken modeli seçin.
+Ana sayfadan **Aktif model** seçin. Başlangıçta PP-MobileSeg-Tiny seçilidir. Tercihiniz kaydedilir ve sonraki canlı test, saha testi ve yönlendirmede kullanılır. Dört model karşılaştırmasında seçimden bağımsız olarak tüm modeller aynı kareleri işler.
 
-**ARCore ile** karşılaştırma penceresinden **ARCore ile kaydet** seçin. **Saha testini başlat** varsayılan olarak PP-MobileSeg-Tiny 3. turu CPU ve ARCore Raw Depth ile kullanır. **Yön deneyi · GPS ve ses** ve **Gelişmiş** bölümlerinde dört model de seçilebilir.
+[Ana sayfa](docs/screens/quick.png) · [ARCore olmadan](docs/screens/camera.png) · [Hedefe git](docs/screens/guidance.png) · [Ayarlar](docs/screens/settings.png)
 
 | Model | Veri ve tur | Girdi | Doğrulamada yol → kaldırım ↓ | Alt orta bölgede aynı hata ↓ |
 |---|---|---|---:|---:|
@@ -28,39 +28,35 @@ Değerler ağırlık dosyalarındaki eğitim doğrulamasından gelir. PP 10 ve P
 
 **Yalnızca gözetimli ölçüm.** Görüş dışına çıkan baş hizası engelinin unutulabildiği ve keskin dönüşte yön tonunun kesilebildiği sentetik testlerde görüldü. Model güncellemesi bu iki karar sorununu çözmez.
 
-## Uygulama ve saha kılavuzu
+## Telefonda kullanım
 
-Kotlin ve Jetpack Compose ile oluşturulmuş Android araştırma uygulaması. Dört modeli aynı sahnede karşılaştırır. ARCore Raw Depth ve kamera pozuyla zemin, engel, hareket, yüzey ve çarpışma olasılığını birlikte inceler. Saha modunda Türkçe konuşma, stereo uyarı ve titreşim bulunur. Henüz bir hareket yardımı olarak kullanılamaz. Yeşil alan, alternatif açı ve sessizlik geçiş izni vermez.
+Telefonu göğüs hizasında dik tutun. Gören bir gözlemciyle izinli, trafiğe kapalı bir alanda sabit durarak deneyin. Uygulama tek başına yön bulma amacıyla kullanılmamalıdır.
 
-## Yön, GPS ve ses deneyi
+| Yapmak istediğiniz | Ekran |
+|---|---|
+| Hedef belirtmeden çevreyi denemek | **Yönlendirmeyi başlat**. GPS kullanılmaz. Ok ve doğrulanmış çift ton önerilen yönü, tek ton tehlikeyi bildirir. |
+| Adrese gitmek | **Hedefe git**. Kesin konuma izin verin. Adres yazın, sesle arayın veya GPX seçin. Rota başlangıcına yakın ve konum güncelken **Rotayı başlat** açılır. Çevrimiçi seçim başlangıç ve hedefi rota sunucusuna gönderir. Otomatik yenileme isteğe bağlıdır. |
+| ARCore desteklenmiyorsa | **Canlı kamerayı aç**. Mesafe ve engel uyarısı olmadan modelin yüzey tahminini gösterir. |
+| Dört modeli kıyaslamak | **Modelleri karşılaştır → Kaydı başlat**. 30 saniyede en fazla 90 fotoğraf saklanır. ARCore hazırsa derinlik kaydı varsayılan olarak seçilir ve kapatılabilir. Destek kesin değilse yalnız kamera varsayılandır. Yüz ve plaka içermeyen sahne kullanın. |
+| Kayıtları bulmak | **Sonuçlar**. Raporu dışa aktarın veya görüntüsü bulunan kaydı tekrar karşılaştırın. |
 
-Ana ekrandaki **Yön deneyi · GPS ve ses** bölümünde model, rota, ses ve deney ayarlarını bulabilirsiniz. [Mobilio karşılaştırması, ölçümler ve deney sırası](docs/YON-05.md) · [Yön ekranı](docs/screens/guidance.png) · [İşlem seçenekleri](docs/screens/experiments.png) · [Kişisel ses deneyi](docs/screens/personal.png)
+ARCore durumu kamera açılmadan kontrol edilir. Raw Depth desteği oturum başında ayrıca doğrulanır. AR kurulumu istenirse tamamladıktan sonra tekrar deneyin. Derinlik desteklenmiyorsa kayıt penceresinde derinliği kapatın. Karşılaştırmada canlı uyarı yoktur. İşlemler bitene kadar uygulamayı açık tutun. **Durdur ve kaydet** kaydı sonlandırır. Erken durdurulan kayıtlar Sonuçlar bölümünden tekrar işlenebilir.
 
-**İlk yön deneyinde** PP-MobileSeg ve ARCore Raw Depth ayarını koruyun. SwiftNet-R18 diğer üç modelle aynı açılır listede yer alır. **Tek kameradan derinlik** ölçüm amaçlıdır. Bu deneyde ok, yön sesi ve dönüş anonsu kapalıdır.
+### Ayarlar
 
-1. **Sesi ayarla ve dene** bölümünde düşük sesle başlayın. Sağ, orta ve soldan gelen çift tonu dinleyin. Altı denemeyi doğru bitirip **Kaydet ve çift tonu aç** seçin. İsterseniz ardından **Kişisel ses deneyi** ile ayarları oturarak karşılaştırın. Önceki sürümden geçen kullanıcıların yön sesini yeniden doğrulaması gerekir.
-2. İlk testi **GPS ile rota izle** kapalıyken yapın. Modeli seçip **Yerel deneyi başlat** düğmesine dokunun. Gören gözlemciyle trafiğe kapalı alanda, önce sabit durarak deneyin. Yön deneyinde tek ton uyarı, çift ton ve ok önerilen doğrultu içindir. Standart saha testinde tek tonun geldiği taraf tehlikeyi belirtir.
-3. GPS isterseniz kesin konum iznini verin. Tek parça bir GPX seçin veya **Adres / ses → Hedefi söyle → Hedefi bul** yolunu izleyin. Çevrimiçi hedefi seçmek başlangıç ve hedefi rota sunucusuna gönderir. **Otomatik rota yenile** açıksa kalıcı sapmada konum ve hedef yeniden gönderilir. **Rotalı deneyi başlat** için başlangıç yakınında güncel GPS ölçümü gerekir. Uygulama rotayı bellekte tutar.
-4. Gözlemci beklenen yönü işaretleyip aralığı bitirir. **Durdur ve kaydet** sonrası ZIP veya USB ile ölçümler alınabilir. Adres ve GPS koordinatları rapora yazılmaz.
-
-## İlk saha denemesi · USB bağlantısız
-
-[Ana ekranı açın](docs/screens/quick.png). Bu görüntü Robolectric testinde oluşturuldu. İlk kullanımda Gelişmiş bölümüne girmeniz gerekmez.
-
-1. **Kurulumdan sonra kabloyu çıkarın.** Gören bir gözlemciyle, trafiğe kapalı, düz ve izinli bir dış mekânda durun. Arka kamerayı önünüzdeki alana çevirip telefonu göğüs hizasında dik tutun. İlk denemeyi yürümek zorunda kalmadan yapın. Kamera iznini verin. Google Play AR hizmeti kurulumu istenirse kurulumdan sonra testi yeniden başlatın.
-2. **Saha testini başlat** ile canlı denemeyi açın. Telefonu yavaşça yana hareket ettirip derinlik ölçümünü bekleyin. Bir gözlemci, sabit durduğunuz sırada görüş alanına örneğin bir karton kutu yerleştirip kaldırabilir. Yaklaşık bir dakika deneyin. İlk ayar PP-MobileSeg-Tiny, CPU ve ARCore Raw Depth kullanır. Türkçe çevrimdışı ses, uyarı tonu ve titreşim açıktır. Sesin geldiği taraf olası tehlikenin tarafıdır. Bu mod fotoğraf kaydetmez.
-3. **Durdur ve kaydet** düğmesine dokunun. **Sonuçlar kaydedildi** yazısı dosyalar kapandıktan sonra çıkar. Bu mesaj kayıt durumunu bildirir. Ekrandaki derinlik, model ve ses uyarılarını ayrıca kontrol edin.
-4. **Dört modeli karşılaştır** ile yüz veya plaka içermeyen bir alan seçin. **Yalnız kamera ile kaydet** veya **ARCore ile kaydet** seçeneklerinden birini kullanın. İkinci seçenek kamera pozlarını ve yerel 3B noktaları da saklar. Süre ilk görüntüyle başlar. Bu aşamada canlı sesli uyarı verilmez. Ardından kamera kapanır ve dört model aynı kareleri işler. **Dört sonuç ve kayıt onayı gelene kadar uygulamayı açık tutun.** Süreler işlem hızını gösterir. Doğruluk için referans gerekir.
-5. **Test geçmişi** bölümünde biten oturumlar görünür. Ekranı kilitlemek veya başka uygulamaya geçmek testi kesebilir. Erken durdurduğunuz kaydın kareleri yazılmışsa geçmişteki **Karşılaştır** düğmesiyle tekrar işleyebilirsiniz. Zorla kapatılan uygulamanın son oturumu kaybolabilir. Sonuçları almadan uygulamayı kaldırmayın veya verilerini temizlemeyin.
+- **Yön sesini ayarla** içinde düşük sesle oturarak altı yönü doğrulayın. Altısı doğruysa **Kaydet ve çift tonu aç** seçin. Ses çıkışı değişirse testi tekrarlayın. İnce ayarlar ve [kişisel ses deneyi](docs/screens/personal.png) isteğe bağlıdır.
+- **Türkçe konuşma**, **Titreşim** ve omuz genişliği kaydedilir. Örneğin 56 cm için her iki yanda 14 cm payla toplam 84 cm hesaplanır.
+- **Geliştirici araçları → Saha testini başlat** seçilen modeli kullanır. Tek ton tehlikenin tarafını bildirir. Fotoğraf kaydedilmez. [Saha ayarları](docs/screens/field.png) üzerinden seçenekler değiştirilebilir.
+- **Canlı test ve kayıtlar** içinde kamera, ARCore, gözlemci işaretleri, karşılaştırma ve kayıt silme bulunur. [İşlem deneyleri](docs/screens/experiments.png) tek oturum içindir. Tek kameradan derinlik ölçümü için AR noktaları gerekir. Ok, yön sesi ve dönüş anonsu bu deneyde kapalıdır.
 
 ### Sonuçları nasıl alacağız?
 
 - **USB varsa** bilgisayara testten sonra bağlayın. Yetkili debug bağlantısı ile aşağıdaki Report işlemi tüm kapanmış oturumları okur. Karşılaştırma maskeleri alınır. Fotoğrafları almak ayrı bir işlemdir.
 - **USB yoksa** son ekrandan **Son raporu ZIP olarak kaydet** düğmesini kullanın. Geçmişteki **ZIP kaydet** de aynı işlemi yapar. Saha testi ve model karşılaştırması için ayrı birer ZIP alın. Model karşılaştırmasının ZIP'i, kaynak kamera kaydının ölçümlerini de kapsar. ZIP içinde cihaz modeli, oturum zamanları, model kimlikleri, ölçümler ve olaylar bulunur. JPEG, maske, kamera pozu ve nokta bulutu dışarı aktarılmaz. Dosya seçicide yerel bir klasör seçin. İnceleme için dosyayı ayrıca iletmeniz gerekir. Otomatik aktarım yapılmaz.
-- Görüntü ve 3B kaydı kaldırmak için **Gelişmiş → Karşılaştır** bölümünden kaynak kaydı seçip silme seçeneğini onaylayın. Sayısal sonuçlar ve model maskeleri kalır.
+- Görüntü ve 3B kaydı kaldırmak için **Ayarlar → Geliştirici araçları → Canlı test ve kayıtlar → Karşılaştır** bölümünden kaynak kaydı seçip silme seçeneğini onaylayın. Sayısal sonuçlar ve model maskeleri kalır.
 - ZIP raporunu bilgisayarda okumak için proje kökünde `.\.tools\py\Scripts\python.exe tools/review.py --archive "C:\...\Adim-....zip"` kullanılır. Her ZIP ayrı bir `reports/imported/adim-.../rapor.md` dosyasına işlenir. USB ile alınan dosyalar korunur.
 
-**Gelişmiş bölümünde** tek model, sensör, gözlemci işaretleri ve kayıt ayarları bulunur. [0.2 cihaz test planı](docs/SAHA-02.md) · [Saha ayarları](docs/screens/field.png) · [Canlı test ayarları](docs/screens/preview.png)
+**Geliştirici araçlarında** tek model, sensör, gözlemci işaretleri ve kayıt ayarları bulunur. [0.2 cihaz test planı](docs/SAHA-02.md) · [Saha ayarları](docs/screens/field.png) · [Canlı test ayarları](docs/screens/preview.png)
 
 [Harvard ile teknik karşılaştırma](docs/KARARLAR.md) · [Önceki sürümün dört karelik kontrolü](docs/results/sanpo/sonuc.md) · [Test ekranı](docs/screens/preview.png)
 
@@ -86,7 +82,7 @@ InstallTest iki debug paketini yükler. İki cihaz testi yüzey ve derinlik mode
 
 Canlı ölçümleri izlemek için uygulama açıldıktan sonra PowerShell içinde `.\tools\phone.ps1 -Mode Live` çalıştırılır. Komut yalnız uygulama sürecinin AdimLive etiketli satırlarını izler. Ctrl+C izlemeyi durdurur.
 
-## Gelişmiş bölümünde saha protokolü
+## Geliştirici araçlarında saha protokolü
 
 1. Telefonu dik ve göğüs hizasında tutun. İlk testi sabit konumda, trafiğe kapalı alanda, gören gözlemciyle yapın. Bu sürümle yola çıkmayın. İzinli ve kişileri tanımlamayan sahneler kullanın.
 2. Canlı testte Yalnız sensör ve ARCore açık, kayıt kapalı olarak 60 saniye veri kalitesini inceleyin. Bundan sonra karşılaştırma kaydını açarak yaklaşık 30 saniye örnek alın. Kayıt hızı en çok yaklaşık 3,3 kare/sn, üst sınır 90 JPEG ve 300 yerel nokta bulutu. Ses ve GPS kaydı yapılmaz. Kaynak görüntüler ve yerel 3B veriler uygulamanın kendi alanında kalır. Karşılaştır sekmesinden seçili kaydın görüntülerini ve yerel 3B verilerini silebilirsiniz.

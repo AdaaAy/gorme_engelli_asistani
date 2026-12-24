@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
     var fix by remember { mutableStateOf<Fix?>(null) }
     var ticks by remember { mutableLongStateOf(now()) }
     var busy by remember { mutableStateOf(false) }
-    var online by remember { mutableStateOf(false) }
+    var online by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<Destination>>(emptyList()) }
     var preview by remember { mutableStateOf<FootRoute?>(null) }
@@ -91,7 +91,7 @@ import kotlin.math.roundToInt
     val nearStart=ready!=null && path!=null && ready.point.distance(path.line.first())<=25
     LaunchedEffect(path,nearStart,allowed) { onRoute(path?.takeIf { nearStart && allowed }) }
     if(!allowed) {
-        Text("Yalnızca deney ve rota ayarı açıkken GPS kullanılır. Konum günlük dosyalarına yazılmaz.")
+        Text("GPS bu ekranda ve rotayı izlerken kullanılır. Konum günlük dosyalarına yazılmaz.")
         Button(onClick={permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))}) {
             Text("Konuma izin ver")
         }

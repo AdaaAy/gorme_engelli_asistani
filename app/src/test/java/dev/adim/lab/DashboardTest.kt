@@ -40,46 +40,88 @@ class DashboardTest {
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
     }
 
+    private fun tools() {
+        ui.onNodeWithText("Ayarlar").performClick()
+        ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
+    }
+
+    private fun simulated(ar:ArStatus,live:StartLive={_,_,_,_,_->}) {
+        ui.runOnIdle {
+            val lab=Lab(ui.activity)
+            ui.activity.setContent {
+                MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xff57e4bd),onPrimary=Color(0xff09161d),
+                    background=Color(0xff09161d),surface=Color(0xff11262e),onSurface=Color(0xfff0f7f9),
+                    onSurfaceVariant=Color(0xffadc3cb),tertiary=Color(0xffffc476))) {
+                    Surface(color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onSurface) {
+                        val p=androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Preferences()) }
+                        QuickStart(lab,Ui(),live,p.value,{p.value=it},ar) {}
+                    }
+                }
+            }
+        }
+        ui.waitForIdle()
+    }
+
     @Test fun optionalResearchModesStartDisabledAndTuningRequiresCalibration() {
         dev.adim.lab.feedback.storeProfile(ui.activity,SoundProfile())
-        ui.onNodeWithText("Yön deneyi · GPS ve ses").performScrollTo().performClick()
+        ui.onNodeWithText("Ayarlar").performClick()
         ui.onNodeWithText("Kişisel ses deneyi").assertDoesNotExist()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
+        capture("settings")
+        ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
+        ui.onNodeWithText("İşlem deneyleri").performScrollTo().performClick()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
-        ui.onNodeWithText("Tek kameradan derinlik").assertIsOn()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
-            ui.onNodeWithText("Outdoor · 238 × 238").performScrollTo().assertExists()
+            ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
         ui.onNodeWithText("Donanım hızlandırma").assertIsOff()
         capture("experiments")
-        ui.onNodeWithText("Ana ekran").performClick()
+        ui.onNodeWithContentDescription("Geri").performClick()
         dev.adim.lab.feedback.storeProfile(ui.activity,SoundProfile(calibrated=true))
-        ui.onNodeWithText("Yön deneyi · GPS ve ses").performScrollTo().performClick()
+        ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Kişisel ses deneyi").performScrollTo().performClick()
         ui.onNodeWithText("Telefon ortada · Başla").performScrollTo().assertExists()
         capture("personal")
-        ui.onNodeWithText("Geri").performClick()
+        ui.onNodeWithContentDescription("Geri").performClick()
     }
+
     @Test fun navigationRequiresConsentAndGpsIsOptional() {
-        ui.onNodeWithText("Yön deneyi · GPS ve ses").performScrollTo().performClick()
-        ui.onNodeWithText("GPS ile rota izle").assertIsOff()
-        ui.onNodeWithText("Yerel deneyi başlat").assertIsEnabled()
-        capture("guidance")
-        ui.onNodeWithText("Yerel deneyi başlat").performClick()
+        var start:FieldOptions?=null
+        var selected:Model?=null
+        simulated(ArStatus.READY) { m,ar,_,record,o -> check(ar && !record); start=o; selected=m }
+        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
+        ui.onNodeWithText("SwiftNet-R18").performClick()
+        ui.onNodeWithText("Yönlendirmeyi başlat").performClick()
         ui.onNodeWithText("Gözlemciyle başlat").assertExists()
-        ui.onNodeWithText("Vazgeç").performClick()
-        ui.onNodeWithText("GPS ile rota izle").performScrollTo().performClick()
-        ui.onNodeWithText("Rotalı deneyi başlat").assertIsNotEnabled()
+        check(start==null)
+        ui.onNodeWithText("Gözlemciyle başlat").performClick()
+        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.SWIFT) }
+        ui.onNodeWithText("Hedefe git").performClick()
+        ui.onNodeWithText("Rotayı başlat").assertIsNotEnabled()
         ui.onNodeWithText("Konuma izin ver").performScrollTo().assertExists()
-        ui.onNodeWithText("GPS ile rota izle").performClick()
-        ui.onNodeWithText("Sesi ayarla ve dene").performScrollTo().performClick()
+        capture("guidance")
+        ui.onNodeWithContentDescription("Geri").performClick()
+        ui.onNodeWithText("Yön sesini ayarla").performScrollTo().performClick()
+        ui.onNodeWithText("İnce ayarlar").assertIsOff()
         ui.onNodeWithText("6 sesle yön testi").performScrollTo().performClick()
         ui.onNodeWithText("Sesi dinle").assertIsEnabled()
         ui.onNodeWithText("Sol").assertIsNotEnabled()
-        ui.onNodeWithText("Geri").performClick()
-        ui.onNodeWithText("Ana ekran").performClick()
-        ui.onNodeWithText("Saha testini başlat").assertExists()
+        ui.onNodeWithContentDescription("Geri").performClick()
+        ui.onNodeWithText("Yönlendirmeyi başlat").assertExists()
+    }
+
+    @Test fun sharedModelWidthAndFeedbackReachFieldAndPersist() {
+        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
+        ui.onNodeWithText("YOLO26n-sem").performClick()
+        ui.onNodeWithText("Ayarlar").performClick()
+        ui.onNodeWithText("Türkçe konuşma").performScrollTo().performClick()
+        ui.onNodeWithText("Omuz genişliği · 56 cm").performScrollTo().performClick()
+        ui.onNodeWithText("Omuz genişliği · 66 cm").performClick()
+        ui.onNodeWithText("Hesaplanan genişlik 94 cm").assertExists()
+        ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
+        ui.onNodeWithText("Saha ayarları").performClick()
+        ui.onNodeWithText("YOLO26n-sem").assertExists()
+        ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
+        ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
+        check(Preferences.load(ui.activity)==Preferences(Model.YOLO,66,speech=false))
     }
 
     @Test fun observerCanMarkAReferenceAndDirectionIsRemovedWhenStale() {
@@ -105,42 +147,50 @@ class DashboardTest {
         ui.onNodeWithText("Sol · 24°").assertDoesNotExist()
     }
 
-    @Test fun simpleStartShowsBothPathsAndRequiresConsent() {
-        ui.onNodeWithText("Saha testini başlat").assertIsDisplayed().assertIsEnabled()
-        ui.onNodeWithText("Dört modeli karşılaştır").assertIsDisplayed()
-        val out=File("build/reports/quick.png")
-        out.parentFile?.mkdirs()
-        val shot=ui.runOnIdle {
-            val view=ui.activity.window.decorView
-            Bitmap.createBitmap(view.width,view.height,Bitmap.Config.ARGB_8888).apply { view.draw(Canvas(this)) }
+    @Test fun cameraOnlyUsesActiveModelAndCanRecordWithoutAR() {
+        val starts=mutableListOf<Pair<Model?,Boolean>>()
+        simulated(ArStatus.CAMERA) { m,ar,_,record,o ->
+            check(!ar && record==o.quickCapture)
+            starts.add(m to record)
         }
-        out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
-        ui.onNodeWithText("Dört modeli karşılaştır").performClick()
-        ui.onNodeWithText("Yalnız kamera ile kaydet").assertIsDisplayed()
-        ui.onNodeWithText("ARCore ile kaydet").assertIsDisplayed()
-        ui.onNodeWithText("ARCore gerekmez. Derinlik ölçülmez.").assertExists()
+        capture("camera")
+        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("Canlı kamerayı aç").performClick()
+        ui.onNodeWithText("Modelleri karşılaştır").performClick()
+        ui.onNodeWithText("Derinliği de kaydet").assertDoesNotExist()
+        ui.onNodeWithText("Kaydı başlat").performClick()
+        ui.runOnIdle { check(starts==listOf(Model.PID to false,null to true)) }
+    }
+
+    @Test fun simpleStartShowsBothPathsAndRequiresConsent() {
+        var launched=false
+        simulated(ArStatus.READY) { _,_,_,_,_-> launched=true }
+        ui.onNodeWithText("Yönlendirmeyi başlat").assertIsDisplayed()
+        ui.onNodeWithText("Modelleri karşılaştır").assertIsDisplayed()
+        ui.onNodeWithText("Tek kameradan derinlik").assertDoesNotExist()
+        capture("quick")
+        ui.onNodeWithText("Modelleri karşılaştır").performClick()
+        ui.onNodeWithText("Derinliği de kaydet").assertIsOn().performClick().assertIsOff()
         ui.onNodeWithText("Vazgeç").performClick()
-        ui.onNodeWithText("Yalnız kamera ile kaydet").assertDoesNotExist()
-        ui.onNodeWithText("Gelişmiş").performClick()
-        ui.onNodeWithContentDescription("Ana ekran").performClick()
-        ui.onNodeWithText("Saha testini başlat").assertIsDisplayed()
+        ui.onNodeWithText("Kaydı başlat").assertDoesNotExist()
+        check(!launched)
     }
 
     @Test fun historyShowsInterruptedSessionsAndOffersNumericZip() {
-        ui.onNodeWithText("Gelişmiş").performClick()
         val log=SessionLog(ui.activity,"ARCORE",null,false,{throw it})
         val done=CountDownLatch(1)
         log.finish(Outcome.INCOMPLETE) { if (it) done.countDown() }
         check(done.await(3,TimeUnit.SECONDS))
-        ui.onNodeWithContentDescription("Ana ekran").performClick()
+        ui.onNodeWithText("Sonuçlar").performClick()
         ui.waitUntil(timeoutMillis=3000) { ui.onAllNodesWithText("Yarım kaldı").fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText("Yarım kaldı").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("ZIP kaydet").performScrollTo().assertIsEnabled()
     }
 
     @Test fun fieldIsAccessibleAndRecordingIsHidden() {
-        ui.onNodeWithText("Gelişmiş").performClick()
-        ui.onNodeWithText("Saha modu").performClick()
+        tools()
+        ui.onNodeWithText("Saha ayarları").performClick()
         ui.onNodeWithText("Engel gözlemi").assertIsDisplayed()
         ui.onNodeWithText("Saha deneyini başlat").assertIsEnabled()
         ui.onNodeWithText("Karşılaştırma kaydı").assertDoesNotExist()
@@ -157,7 +207,8 @@ class DashboardTest {
     }
 
     @Test fun startAndSelectModelsWithoutCamera() {
-        ui.onNodeWithText("Gelişmiş").performClick()
+        tools()
+        ui.onNodeWithText("Canlı test ve kayıtlar").performClick()
         ui.onNodeWithText("Testi başlat").assertIsEnabled()
         val out = File("build/reports/preview.png")
         out.parentFile?.mkdirs()
@@ -168,7 +219,7 @@ class DashboardTest {
             }
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
-        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
         ui.onNodeWithText("YOLO26n-sem").performClick()
         ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
         ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()

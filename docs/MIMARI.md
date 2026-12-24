@@ -1,6 +1,10 @@
-# Adım Lab 0.7 geliştirici rehberi
+# Adım Lab 0.8 geliştirici rehberi
 
 Bu dalın araştırma sorusu şu. Kamera görüntüsünden kaldırım tahmin edildiğinde, aynı yerde güncel derinlik ve rota bilgisi bu yönü destekliyor mu? Üç girdinin farklı zamanlarda gelmesi ve hatalı kaldırım tahmini temel riskler. Uygulama kontrollü ölçüm içindir. Sessizlik, ok veya renk geçiş izni anlamına gelmez.
+
+## Ekranlar ve tercihler
+
+[Home](../app/src/main/java/dev/adim/lab/Home.kt) ekranında model seçilir. [Preferences](../app/src/main/java/dev/adim/lab/Preferences.kt) model, omuz genişliği, konuşma ve titreşim ayarlarını cihazda saklar. Kalibrasyon mevcut ses profilini kullanır. GPS rotası ve hızlandırma tercihleri oturumlar arasında aktarılmaz. Bir cihazın ARCore hizmetini yüklemiş olması Raw Depth desteğini garanti etmez. İlk kontrol kamerayı açmaz. Kesin kontrol derinlik oturumunun içindedir.
 
 ## Bir kareyi kodda izle
 
@@ -40,7 +44,7 @@ flowchart TD
 
 ## SANPO modelleri
 
-Android 0.7, [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli eğitim klasörlerindeki dört dosyayı aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
+Android 0.8, [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli eğitim klasörlerindeki dört dosyayı aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
 
 | Kimlik | SANPO_sonuclar altındaki eğitim dosyası | Yerel dosya | Android |
 |---|---|---|---|

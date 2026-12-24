@@ -54,36 +54,39 @@ private fun Double?.value(suffix: String="") = this?.let { String.format(Locale.
 @Composable
 fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Unit) {
     val ui by lab.ui.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var prefs by remember { mutableStateOf(Preferences.load(context)) }
+    fun update(value:Preferences) { prefs=value; value.save(context) }
     var simple by remember { mutableStateOf(true) }
+    var openField by remember { mutableStateOf(false) }
     if (simple) {
         MaterialTheme(colorScheme=darkColorScheme(primary=green,onPrimary=bg,background=bg,surface=panel,
             onSurface=white,onSurfaceVariant=muted,error=coral,tertiary=amber)) {
             Surface(color=bg,contentColor=white) {
-                QuickStart(lab,ui,live) { simple=false }
+                QuickStart(lab,ui,live,prefs,::update) { openField=it; simple=false }
             }
         }
         return
     }
-    var model by remember { mutableStateOf<Model?>(Model.PID) }
+    var model by remember { mutableStateOf<Model?>(prefs.model) }
     var depth by remember { mutableStateOf(false) }
     var gpu by remember { mutableStateOf(false) }
     var save by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf(true) }
     var compare by remember { mutableStateOf(false) }
-    var field by remember { mutableStateOf(false) }
-    var speech by remember { mutableStateOf(true) }
+    var field by remember { mutableStateOf(openField) }
+    var speech by remember { mutableStateOf(prefs.speech) }
     var sound by remember { mutableStateOf(true) }
-    var vibration by remember { mutableStateOf(true) }
+    var vibration by remember { mutableStateOf(prefs.vibration) }
     var cues by remember { mutableStateOf(false) }
-    var body by remember { mutableIntStateOf(1) }
-    val widths=listOf(.46f,.56f,.66f,.76f)
+    var body by remember { mutableIntStateOf(widthsCm.indexOf(prefs.width)) }
+    val widths=widthsCm.map { it/100f }
     var chosen by remember { mutableIntStateOf(0) }
     var deletion by remember { mutableStateOf<Clip?>(null) }
     var erasing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var clips by remember { mutableStateOf<List<Clip>>(emptyList()) }
-    BackHandler { if(!ui.running && !ui.saving && !erasing) simple=true }
+    BackHandler { if(ui.running) lab.stop() else if(!ui.saving && !erasing) simple=true }
     LaunchedEffect(ui.running,compare,erasing,ui.saving) {
         if (!ui.running && !erasing && !ui.saving) clips = withContext(Dispatchers.IO) { clips(context) }
     }
@@ -115,8 +118,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                     Icon(Icons.Rounded.Home,"Ana ekran",tint=green)
                 } else Icon(Icons.Rounded.Route,null,Modifier.size(30.dp),green)
                 Spacer(Modifier.width(9.dp))
-                Text("Adım",fontSize=25.sp,fontWeight=Bold,color=white)
-                Text("  LAB",fontSize=13.sp,fontWeight=Bold,color=green,letterSpacing=2.sp)
+                Text(if (field) "Saha" else "Test",fontSize=23.sp,fontWeight=Bold,color=white)
                 Spacer(Modifier.weight(1f))
                 if (ui.running) Chip(if (ui.replay) "TEKRAR" else if(field) "SAHA" else "CANLI",green)
                 else OutlinedButton(onClick={field=!field; compare=false},enabled=!ui.saving && !erasing) {
@@ -167,22 +169,23 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 if (!field && (ui.running || ui.frames>0 && ui.replay==compare)) Metrics(ui)
                 if (!ui.running && !compare) {
                     Block {
-                        Text("Algılama modeli",fontSize=16.sp,fontWeight=Bold,color=white)
+                        Text("Canlı model",fontSize=16.sp,fontWeight=Bold,color=white)
                         Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
                             model=Model.entries.getOrNull(it)
+                            model?.let { picked -> update(prefs.copy(model=picked)) }
                             gpu=false
                         }
                         model?.let { Text(it.description,color=muted,fontSize=13.sp) }
-                        if (!field) Toggle("ARCore Raw Depth","Kapalıyken yalnız RGB kamera",depth) { depth=it }
-                        if (model?.split==false) Toggle("NNAPI deneyi","Donanım desteği cihaza bağlı",gpu) { gpu=it }
-                        else if(model!=null) Toggle("İki aşamalı ONNX","NNAPI ve CPU · Destek cihaza bağlı",gpu) { gpu=it }
+                        if (!field) Toggle("ARCore Raw Depth","Açıksa kamera görüntüsüne mesafe ölçümü ekler.",depth) { depth=it }
+                        if (model?.split==false) Toggle("NNAPI deneyi","Modeli cihazın hızlandırıcısıyla çalıştırmayı dener.",gpu) { gpu=it }
+                        else if(model!=null) Toggle("İki aşamalı ONNX","Modeli iki parçada işler. Hız farkını ölçmek için açın.",gpu) { gpu=it }
                         if (!field) Toggle("Karşılaştırma kaydı","En çok 90 kare · cihazda saklanır",save) { save=it }
                         if (save && !field) Text("Yüz ve plaka içermeyen izinli sahneler seçin. AR açıksa kamera pozu ve 3B noktalar da kaydedilir. Kayıt siz silene kadar cihazda kalır.",fontSize=12.sp,color=amber)
                     }
                     if (field || depth) Block {
                         Text("Koridor ve uyarılar",fontSize=17.sp,color=white,fontWeight=Bold)
-                        val opts=widths.map { "Gövde ${Math.round(it*100)} cm + 28 cm pay" }
-                        Choice(opts[body],opts) { body=it }
+                        val opts=widthsCm.map { "Geçiş genişliği · ${it+28} cm" }
+                        Choice(opts[body],opts) { body=it; update(prefs.copy(width=widthsCm[it])) }
                         if (!field) Toggle("Uyarı çıkışı","Ses ve titreşim seçenekleri",cues) { cues=it }
                         if (field || cues) {
                             Toggle("Türkçe ses","Cihazdaki çevrimdışı ses",speech) { speech=it }
@@ -316,7 +319,7 @@ private fun Clip.label(): String {
         verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title,fontSize=15.sp,color=white)
-            Text(hint,fontSize=12.sp,color=muted)
+            Text(hint,fontSize=14.sp,color=muted)
         }
         Switch(checked=value,onCheckedChange=null)
     }
@@ -325,10 +328,10 @@ private fun Clip.label(): String {
 @Composable internal fun Choice(value: String,options: List<String>,onPick: (Int)->Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg).clickable { open=true }.padding(13.dp),
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bg).clickable(role=Role.Button,onClickLabel="Seçenekleri göster") { open=true }.heightIn(min=52.dp).padding(13.dp),
             verticalAlignment=Alignment.CenterVertically) {
             Text(value,color=green,fontSize=15.sp,modifier=Modifier.weight(1f))
-            Icon(Icons.Rounded.ExpandMore,"Seçenekler",tint=muted)
+            Icon(Icons.Rounded.ExpandMore,null,tint=muted)
         }
         DropdownMenu(expanded=open,onDismissRequest={open=false}) {
             options.forEachIndexed { i, item -> DropdownMenuItem(text={Text(item)},onClick={onPick(i);open=false}) }
