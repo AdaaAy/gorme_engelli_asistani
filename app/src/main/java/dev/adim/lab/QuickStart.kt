@@ -111,12 +111,12 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
                 else -> {
                     ui.written?.let { id -> Receipt(ui) { export(id) } }
                     Action(Icons.Rounded.Radar,"Canlı engel uyarıları",
-                        "Telefonu göğüs hizasında dik tutun. Ses ve titreşimi deneyin. Yalnızca ölçümler kaydedilir.",
+                        "PP-MobileSeg-Tiny · SANPO 3. tur. Telefonu göğüs hizasında dik tutun. Yalnızca ölçümler kaydedilir.",
                         "Saha testini başlat",true) {
                         live(Model.PP,true,false,false,FieldOptions(feedback=Feedback(true,true,true),accessible=true))
                     }
                     Action(Icons.Rounded.Compare,"Aynı sahne, üç model",
-                        "30 saniye kayıt alın. Telefon üç modeli aynı karelerde otomatik olarak karşılaştırsın.",
+                        "30 saniye kaydedin. PIDNet (SANPO 5), PP (SANPO 3) ve YOLO aynı kareleri işlesin.",
                         "Üç modeli karşılaştır",false) { ask=true }
                     OutlinedButton(onClick={setup=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),
                         shape=RoundedCornerShape(14.dp)) {

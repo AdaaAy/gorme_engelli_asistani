@@ -3,35 +3,50 @@ package dev.adim.core
 import kotlin.math.roundToInt
 
 /** Common labels deliberately exclude a "safe" class. */
-enum class Model(val title: String, val asset: String, val input: Int, val road: Int, val sidewalk: Int) {
-    PID("PIDNet-S", "pidnet_s.tflite", 1024, 0, 1),
-    YOLO("YOLO26n-sem", "yolo26n-sem.onnx", 1024, 0, 1),
-    PP("PP-MobileSeg", "pp-tiny.onnx", 512, 6, 11);
+enum class Model(val title:String, val asset:String, val input:Int, val inputHeight:Int, val epoch:Int?=null) {
+    PID("PIDNet-S", "pidnet-sanpo-e05.onnx", 512, 288, 5),
+    YOLO("YOLO26n-sem", "yolo26n-sem.onnx", 1024, 1024),
+    PP("PP-MobileSeg-Tiny", "pp-sanpo-e03.onnx", 512, 288, 3);
 
-    fun surface(id: Int): Byte = when (id) {
-        road -> 1
-        sidewalk -> 2
+    val sanpo get() = epoch != null
+    val description get() = if (sanpo) "SANPO · $epoch. tur · ${input} × $inputHeight" else "Cityscapes · 1024 × 1024"
+    fun surface(id:Int):Byte = if (sanpo) Surface.fromSanpo(id) else when (id) {
+        0 -> 1
+        1 -> 2
         else -> 0
     }
 }
 
+/** IDs 0..8 are shared with Walk8. SANPO has a single unsplit pedestrian crossing class. */
+object Surface {
+    const val STAIRS=9
+    const val PAVED_PATH=10
+    const val CROSSING=11
+    const val COUNT=12
+    private val sanpo=byteArrayOf(0,1,2,5,CROSSING.toByte(),PAVED_PATH.toByte(),7,STAIRS.toByte())
+    fun fromSanpo(id:Int):Byte {
+        require(id in sanpo.indices) { "Geçersiz SANPO etiketi" }
+        return sanpo[id]
+    }
+}
+
 /** Coordinates for aspect-preserving, symmetric RGB padding and its nearest-label inverse. */
-class Fit(val w: Int, val h: Int, val side: Int) {
-    init { require(w > 0 && h > 0 && side > 0) }
-    private val scale = side.toDouble() / maxOf(w,h)
+class Fit(val w: Int, val h: Int, val side: Int, val inputHeight: Int=side) {
+    init { require(w > 0 && h > 0 && side > 0 && inputHeight > 0) }
+    private val scale = minOf(side.toDouble()/w, inputHeight.toDouble()/h)
     val width = (w * scale).roundToInt().coerceAtLeast(1)
     val height = (h * scale).roundToInt().coerceAtLeast(1)
     val left = (side - width) / 2
-    val top = (side - height) / 2
+    val top = (inputHeight - height) / 2
 
-    fun unpack(labels: ByteArray, grid: Int): Mask {
-        require(labels.size == grid * grid)
+    fun unpack(labels: ByteArray, grid: Int, gridHeight: Int=grid): Mask {
+        require(grid>0 && gridHeight>0 && labels.size == grid * gridHeight)
         val mw = (256.0 * w / maxOf(w,h)).roundToInt().coerceAtLeast(1)
         val mh = (256.0 * h / maxOf(w,h)).roundToInt().coerceAtLeast(1)
         val xs = IntArray(mw) { ((left + (it + .5) * width / mw) * grid / side).toInt() }
         val out = ByteArray(mw * mh)
         for (y in 0 until mh) {
-            val row = ((top + (y + .5) * height / mh) * grid / side).toInt() * grid
+            val row = ((top + (y + .5) * height / mh) * gridHeight / inputHeight).toInt() * grid
             for (x in 0 until mw) out[y * mw + x] = labels[row + xs[x]]
         }
         return Mask(mw, mh, out)

@@ -44,7 +44,8 @@ data class Ui(
 
 private fun Mask.overlay(): Bitmap {
     val colors = intArrayOf(0,0x9fff635d.toInt(),0x950ce1af.toInt(),0xa0ffb445.toInt(),0xa0ffcc77.toInt(),
-        0xa0ec5df2.toInt(),0xa06176f7.toInt(),0x909cb44c.toInt(),0x90b7b7bc.toInt())
+        0xa0ec5df2.toInt(),0xa06176f7.toInt(),0x909cb44c.toInt(),0x90b7b7bc.toInt(),
+        0xb0f2462d.toInt(),0x9041a0ff.toInt(),0xa0ffb445.toInt())
     return Bitmap.createBitmap(IntArray(data.size) { colors[data[it].toInt()] },width,height,Bitmap.Config.ARGB_8888)
 }
 
@@ -224,7 +225,8 @@ class Lab(private val activity: ComponentActivity,
             log.fingerprint(activity,if(options.walk8) emptyList() else models,extras)
             log.row("events","${now()},models_"+if(options.walk8) "WALK8" else models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
-            if(options.walk8) log.row("surfaces","time_ns,index,other,road,sidewalk,plain,striped,curb,cut,terrain,cover")
+            if(options.walk8 || models.any { it.sanpo })
+                log.row("surfaces","time_ns,index,other,road,sidewalk,plain,striped,curb,cut,terrain,cover,stairs,paved_path,crossing,model")
             if (ar) {
                 observer=Observation(activity,options,log,{ scene,t ->
                     val a=scene.alert
@@ -372,10 +374,11 @@ class Lab(private val activity: ComponentActivity,
         private fun logFrame(r: Predictor,p: Prediction,i: Int,time: Long,sensor: Long?,
                              delivery: Double?,age: Double?,warmup: Boolean) {
             val change = p.mask.change(previous)
-            if(options.walk8) {
-                val counts=IntArray(9)
+            if(!warmup && (options.walk8 || r.model.sanpo)) {
+                val counts=IntArray(Surface.COUNT)
                 for(id in p.mask.data) counts[id.toInt()]++
-                log.row("surfaces","$time,$i,"+counts.joinToString(","))
+                val source=if(options.walk8) "WALK8" else r.model.name
+                log.row("surfaces","$time,$i,"+counts.joinToString(",")+",$source")
             }
             previous = p.mask
             log.row("frames",listOf(if(options.walk8) "WALK8" else r.model.name,r.backend,i,time,sensor,p.pre,p.infer,p.post,p.total,

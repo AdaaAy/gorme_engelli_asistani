@@ -168,13 +168,13 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 if (!ui.running && !compare) {
                     Block {
                         Text("Algılama modeli",fontSize=16.sp,fontWeight=Bold,color=white)
-                        Choice(model?.let { if(it==Model.PP) "PP-MobileSeg-Tiny" else it.title } ?: "Yalnız sensör",
-                            listOf("PIDNet-S","YOLO26n-sem","PP-MobileSeg-Tiny","Yalnız sensör")) {
+                        Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
                             model=Model.entries.getOrNull(it)
                             gpu=false
                         }
+                        model?.let { Text(it.description,color=muted,fontSize=13.sp) }
                         if (!field) Toggle("ARCore Raw Depth","Kapalıyken yalnız RGB kamera",depth) { depth=it }
-                        if (model==Model.PID) Toggle("GPU deneyi","Kısmi CPU kullanımı mümkün",gpu) { gpu=it }
+                        if (model==Model.PID) Toggle("NNAPI deneyi","PIDNet · Donanım desteği cihaza bağlı",gpu) { gpu=it }
                         else if(model!=null) Toggle("İki aşamalı ONNX","NNAPI ve CPU · Destek cihaza bağlı",gpu) { gpu=it }
                         if (!field) Toggle("Karşılaştırma kaydı","En çok 90 kare · cihazda saklanır",save) { save=it }
                         if (save && !field) Text("Yüz ve plaka içermeyen izinli sahneler seçin. AR açıksa kamera pozu ve 3B noktalar da kaydedilir. Kayıt siz silene kadar cihazda kalır.",fontSize=12.sp,color=amber)
@@ -194,7 +194,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 if (!ui.running && compare) {
                     Block {
                         Text("Aynı kareler, üç model",fontSize=17.sp,fontWeight=Bold,color=white)
-                        Text("PIDNet-S, YOLO26n-sem ve PP-MobileSeg-Tiny sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
+                        Text("PIDNet-S (SANPO 5), YOLO26n-sem ve PP-MobileSeg-Tiny (SANPO 3) sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
                         if (clips.isEmpty()) Text("Canlı testte karşılaştırma kaydını açın. Birkaç saniye sonra testi durdurun.",color=amber)
                         else Choice(current?.label() ?: "Kayıt seçin",clips.map { it.label() }) { chosen=it }
                         Text("Süre sonuçları doğruluğu göstermez. Maskeler bilgisayarda aynı kare üzerinden incelenebilir.",color=muted,fontSize=13.sp)

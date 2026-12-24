@@ -6,13 +6,33 @@ import kotlin.test.*
 
 class CoreTest {
     @Test fun modelClassesAreNotInterchangeable() {
-        assertEquals(1.toByte(), Model.PP.surface(6))
-        assertEquals(2.toByte(), Model.PP.surface(11))
-        assertEquals(0.toByte(), Model.PP.surface(0))
-        for (m in listOf(Model.PID,Model.YOLO)) {
-            assertEquals(1.toByte(),m.surface(0))
-            assertEquals(2.toByte(),m.surface(1))
-            assertEquals(0.toByte(),m.surface(11))
+        for (m in listOf(Model.PID,Model.PP)) {
+            assertEquals(512,m.input)
+            assertEquals(288,m.inputHeight)
+            assertEquals(listOf(0,1,2,5,11,10,7,9),(0..7).map { m.surface(it).toInt() })
+            assertFailsWith<IllegalArgumentException> { m.surface(8) }
+            assertFailsWith<IllegalArgumentException> { m.surface(-1) }
+        }
+        assertEquals(1.toByte(),Model.YOLO.surface(0))
+        assertEquals(2.toByte(),Model.YOLO.surface(1))
+        assertEquals(0.toByte(),Model.YOLO.surface(11))
+    }
+    @Test fun sanpoPortraitAndLandscapeUndoHorizontalAndVerticalPadding() {
+        for ((w,h) in listOf(384 to 512, 1080 to 1920, 1920 to 1080, 2048 to 768)) {
+            val fit=Fit(w,h,512,288)
+            val data=ByteArray(512*288) { i ->
+                val x=i%512-fit.left
+                val y=i/512-fit.top
+                if(x !in 0 until fit.width || y !in 0 until fit.height) 0
+                else (1+(if(x>=fit.width/2) 1 else 0)+(if(y>=fit.height/2) 2 else 0)).toByte()
+            }
+            val mask=fit.unpack(data,512,288)
+            assertEquals(256,maxOf(mask.width,mask.height))
+            assertFalse(0.toByte() in mask.data)
+            assertEquals(1,mask.data.first().toInt())
+            assertEquals(2,mask.data[mask.width-1].toInt())
+            assertEquals(3,mask.data[mask.data.size-mask.width].toInt())
+            assertEquals(4,mask.data.last().toInt())
         }
     }
     @Test fun stripSidePadding() {

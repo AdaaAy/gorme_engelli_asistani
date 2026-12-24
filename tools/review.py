@@ -136,8 +136,11 @@ def audit(run, parent, lines):
     gallery = []
     for stem in common:
         masks = [np.asarray(Image.open(run/m/(stem+'.pgm'))) for m in MODELS]
-        if any(x.max()>2 or x.shape!=masks[0].shape for x in masks):
+        if any(x.ndim!=2 or x.max()>(2 if m=='YOLO' else 11) or x.shape!=masks[0].shape
+               for m,x in zip(MODELS,masks)):
             raise ValueError('Maske biçimi hatalı')
+        # Only road and sidewalk are shared with YOLO. Keep the full PGM on disk.
+        masks = [np.where(x<=2,x,0) for x in masks]
         h,w = masks[0].shape
         region = np.s_[h//2:,w//4:3*w//4]
         mismatch = np.any(np.stack(masks)!=masks[0],axis=0)
@@ -175,6 +178,7 @@ def audit(run, parent, lines):
             gallery.append((value,stem,gt is not None))
     lines.append("Alt orta bölgede en çok uyuşmazlık görülen kareler " +
                  ', '.join(f'{s} (%{100*v:.1f})' for v,s in sorted(disagreements,reverse=True)[:5])+'.')
+    lines.append("Ortak karşılaştırma yol, kaldırım ve diğer üzerinden yapılır. Ek yüzeyler diğer sayılır.")
     lines.append("Uyuşmazlık yalnız inceleme önceliğini gösterir. Çoğunluk tahmini doğru etiket kabul edilmedi.")
     lines.append(f"Elle etiketlenmiş kare sayısı {labeled}.")
     if labeled:
@@ -401,11 +405,21 @@ def spatial_report(run,lines):
 def experiments(run,lines):
     surfaces=rows(run,'surfaces')
     if surfaces:
-        fields=('road','sidewalk','plain','striped','curb','cut','terrain','cover')
-        names=('yol','kaldırım','geçit','çizgili geçit','bordür','kaldırım inişi','arazi','ızgara veya kapak')
-        total=sum(sum(int(r[k]) for k in ('other',)+fields) for r in surfaces)
-        shares=[ratio(sum(int(r[k]) for r in surfaces),total) for k in fields]
-        lines.append("SwiftNet · Tahmin edilen piksel payları · "+', '.join(f'{n} {v}' for n,v in zip(names,shares)))
+        for model in sorted({r.get('model','WALK8') for r in surfaces}):
+            if model not in ('PID','PP','WALK8'):
+                raise ValueError("Bilinmeyen yüzey modeli")
+            subset=[r for r in surfaces if r.get('model','WALK8')==model]
+            if model=='WALK8':
+                title='SwiftNet'
+                fields=('road','sidewalk','plain','striped','curb','cut','terrain','cover')
+                names=('yol','kaldırım','geçit','çizgili geçit','bordür','kaldırım inişi','arazi','ızgara veya kapak')
+            else:
+                title=model+' SANPO'
+                fields=('road','sidewalk','curb','crossing','paved_path','terrain','stairs')
+                names=('yol','kaldırım','bordür','yaya geçidi','kaplamalı patika','arazi','merdiven')
+            total=sum(sum(int(r[k]) for k in ('other',)+fields) for r in subset)
+            shares=[ratio(sum(int(r[k]) for r in subset),total) for k in fields]
+            lines.append(title+" · Tahmin edilen piksel payları · "+', '.join(f'{n} {v}' for n,v in zip(names,shares)))
         lines.append("Geç kalan maskeler de bu dağılıma dahildir. Paylar doğruluk ölçmez.")
     incidents=[]
     for event in rows(run,'events'):

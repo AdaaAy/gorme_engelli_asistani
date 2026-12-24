@@ -81,11 +81,13 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
                 color=palette.onSurfaceVariant)
             Block {
                 Text("Model ve geçiş genişliği",fontWeight=Bold)
-                if(eightAvailable) Toggle("Sekiz yüzey modeli","SwiftNet R18 · Mapillary",eight) {
+                if(eightAvailable) Toggle("SwiftNet R18","Mapillary · Sekiz yüzey",eight) {
                     eight=it; model=Model.PP; accelerated=false
                 }
-                if(!eight) Choice(model.title,Model.entries.map { it.title }) { model=Model.entries[it] }
-                else {
+                if(!eight) {
+                    Choice(model.title,Model.entries.map { it.title }) { model=Model.entries[it] }
+                    Text(model.description,fontSize=14.sp)
+                } else {
                     val sizes=listOf("512 × 512 · Ayrıntı","384 × 384 · Düşük yük")
                     Choice(sizes[if(compact) 1 else 0],sizes) { compact=it==1 }
                     Text("Ek sınıflar geçiş izni vermez. 300 ms'den eski maskeler elenir.",fontSize=14.sp)
@@ -118,7 +120,7 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
             }
             Block {
                 Text("İşlem deneyleri",fontWeight=Bold)
-                if(!eight) Toggle("Donanım hızlandırma","PIDNet için GPU, ONNX için katmanlı yürütme. Destek cihaza bağlı.",accelerated) { accelerated=it }
+                if(!eight) Toggle("Donanım hızlandırma","NNAPI deneyi · PP ve YOLO iki aşamalı. Destek cihaza bağlı.",accelerated) { accelerated=it }
                 Toggle("Tek kameradan derinlik","Depth Anything V2 ve AR noktaları. Yalnız ölçüm, ok ve çift ton kapalı.",mono) { mono=it }
                 if(mono && hasOutdoor) {
                     val variants=listOf("Outdoor · 238 × 238","Göreli · 8 bit")

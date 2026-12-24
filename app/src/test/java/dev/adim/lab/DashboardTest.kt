@@ -45,9 +45,9 @@ class DashboardTest {
         ui.onNodeWithText("Yön deneyi · GPS ve ses").performScrollTo().performClick()
         ui.onNodeWithText("Kişisel ses deneyi").assertDoesNotExist()
         if(ui.activity.assets.list("models")?.contains("walk8.onnx")==true) {
-            ui.onNodeWithText("Sekiz yüzey modeli").assertIsOff().performClick()
+            ui.onNodeWithText("SwiftNet R18").assertIsOff().performClick()
             ui.onNodeWithText("Donanım hızlandırma").assertDoesNotExist()
-            ui.onNodeWithText("Sekiz yüzey modeli").assertIsOn().performClick()
+            ui.onNodeWithText("SwiftNet R18").assertIsOn().performClick()
         }
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         ui.onNodeWithText("Tek kameradan derinlik").assertIsOn()

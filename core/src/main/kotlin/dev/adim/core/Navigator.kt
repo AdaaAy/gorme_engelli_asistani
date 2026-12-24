@@ -7,6 +7,7 @@ private const val OBSTACLE_RANGE=2.5f
 enum class Risk(val text:String,val priority:Int) {
     OBSERVE("Ölçüm sürüyor",0), UNCERTAIN("Veri yetersiz",1), TRACKING("Konum takibi yok",1),
     STALE("Derinlik güncel değil",1), TILT("Kamera açısını düzeltin",1),
+    STAIRS("Merdiven olabilir. Geçiş doğrulanmadı",2),
     CROSSING("Yaya geçidi olabilir. Geçiş doğrulanmadı",2),
     CURB("Bordür olabilir",2), CURB_CUT("Kaldırım inişi olabilir",2),
     ROAD("Taşıt yolu olasılığı",2), OBSTACLE("Olası engel",3), DROP("Seviye farkı",4),
@@ -152,7 +153,7 @@ class Navigator(private val settings:Settings=Settings()) {
         val blips=ArrayList<Blip>()
         var roads=0
         var walks=0
-        val special=IntArray(9)
+        val special=IntArray(Surface.COUNT)
         var ground=0
         var conflict=false
         val stepBins=IntArray(15)
@@ -168,7 +169,7 @@ class Navigator(private val settings:Settings=Settings()) {
             if (c.band!=Band.FLOOR || !c.confirmed) continue
             ground++
             if (c.surface==1) roads++
-            if (c.surface in 3..8) special[c.surface]++
+            if (c.surface in 3 until Surface.COUNT) special[c.surface]++
             if (c.surface==2) {
                 walks++
                 if (elevated.contains(c.x to c.z)) conflict=true
@@ -183,7 +184,8 @@ class Navigator(private val settings:Settings=Settings()) {
         val usable=cloud.coverage>=.045f && fit!=null && ground>=5
         val detected=when {
             !usable || sem==null -> null
-            special[3]+special[4]>=4 -> Risk.CROSSING
+            special[Surface.STAIRS]>=3 -> Risk.STAIRS
+            special[3]+special[4]+special[Surface.CROSSING]>=4 -> Risk.CROSSING
             special[5]>=3 -> Risk.CURB
             special[6]>=3 -> Risk.CURB_CUT
             else -> null

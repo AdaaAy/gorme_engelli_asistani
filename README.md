@@ -1,8 +1,8 @@
-# Adım Lab 0.5 · Android dış mekân algılama ve SANPO ile PIDNet-S eğitimi
+# Adım Lab 0.6 · SANPO ile eğitilmiş PIDNet-S ve PP-MobileSeg-Tiny
 
-**Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.5.0
+**Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.6.0
 
-Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve isteğe bağlı GPS rotasıyla birlikte inceliyor. Aynı zamanda göğüs kamerası görüntülerinde eğittiğimiz PIDNet-S'in yolu ne sıklıkla kaldırım sandığını ölçüyoruz. Eski dallardan bağımsız bir geçmişle başlıyoruz. Katkı isteklerini bu dala yönlendirin.
+Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve isteğe bağlı GPS rotasıyla birlikte inceliyor. Göğüs kamerası görüntülerinde eğittiğimiz PIDNet-S ve PP-MobileSeg-Tiny'nin taşıt yolunu ne sıklıkla kaldırım sandığını ölçüyoruz. Katkı isteklerini bu dala yönlendirin.
 
 | Nereden başlayayım? | İçerik |
 |---|---|
@@ -13,28 +13,27 @@ Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve i
 
 ## Hangi modeli kullanıyoruz?
 
-Android'de varsayılan PP-MobileSeg-Tiny ve ARCore Raw Depth. Uygulamadaki PIDNet-S hazır Cityscapes ağırlıklarını kullanıyor. **SANPO ile eğittiğimiz 5. ve 6. tur modelleri henüz uygulamaya bağlanmadı.**
+**Saha testini başlat** varsayılan olarak PP-MobileSeg-Tiny 3. turu CPU ve ARCore Raw Depth ile kullanır. **Yön deneyi · GPS ve ses** ve **Gelişmiş** üzerinden PIDNet-S 5. turu seçilebilir. **Üç modeli karşılaştır** aynı kaydı bu iki eğitim ve hazır YOLO26n-sem ile çalıştırır. SwiftNet ayrı bir seçenektir.
 
-| Doğrulama ölçüsü | 5. tur | 6. tur |
-|---|---:|---:|
-| mIoU ↑ | %54,08 | %57,07 |
-| Yol → kaldırım ↓ | %5,45 | %9,23 |
-| Alt orta yol → kaldırım ↓ | %7,07 | %13,01 |
-| Kaldırım IoU ↑ | %83,13 | %82,69 |
+| Model | Veri ve tur | Girdi | Doğrulamada yol → kaldırım ↓ | Alt orta bölgede aynı hata ↓ |
+|---|---|---|---:|---:|
+| PP-MobileSeg-Tiny | SANPO 3 | 512 × 288 | %10,59 | %12,84 |
+| PIDNet-S | SANPO 5 | 512 × 288 | %5,45 | %7,07 |
+| YOLO26n-sem | Hazır Cityscapes | 1024 × 1024 | — | — |
 
-6. tur ortalama sınıf başarısında önde. 5. tur kritik yol karışmalarında daha az hata yapıyor. Stres kümesinde iki turun da kaldırım kesinliği %5'in altında. Bu nedenle ikisini de araştırma referansı olarak tutuyoruz. Fiziksel telefon ve kontrollü saha doğrulaması bekliyor.
+Değerler ağırlık dosyalarındaki eğitim doğrulamasından gelir. PP 10 ve PID 6 daha yüksek mIoU elde etse de burada seçilen turların taşıt yolunu kaldırım olarak işaretleme oranı daha düşük. Bu seçim bağımsız test veya gerçek telefon doğrulaması içermez. [Model dosyaları, etiketler ve kontroller](docs/MIMARI.md#sanpo-modelleri).
+
+**Yalnızca gözetimli ölçüm.** Görüş dışına çıkan baş hizası engelinin unutulabildiği ve keskin dönüşte yön tonunun kesilebildiği sentetik testlerde görüldü. Model güncellemesi bu iki karar sorununu çözmez.
 
 ## Uygulama ve saha kılavuzu
 
-
-
-Kotlin ve Jetpack Compose ile oluşturulmuş Android araştırma uygulaması. Üç hazır modeli aynı sahnede karşılaştırır. ARCore Raw Depth ve kamera pozuyla zemin, engel, hareket, yüzey ve çarpışma olasılığını birlikte inceler. Saha modunda Türkçe konuşma, stereo uyarı ve titreşim bulunur. Henüz bir hareket yardımı olarak kullanılamaz. Yeşil alan, alternatif açı ve sessizlik geçiş izni vermez.
+Kotlin ve Jetpack Compose ile oluşturulmuş Android araştırma uygulaması. Üç modeli aynı sahnede karşılaştırır. ARCore Raw Depth ve kamera pozuyla zemin, engel, hareket, yüzey ve çarpışma olasılığını birlikte inceler. Saha modunda Türkçe konuşma, stereo uyarı ve titreşim bulunur. Henüz bir hareket yardımı olarak kullanılamaz. Yeşil alan, alternatif açı ve sessizlik geçiş izni vermez.
 
 ## Yön, GPS ve ses deneyi
 
 Ana ekrandaki **Yön deneyi · GPS ve ses** bölümünde model, rota, ses ve deney ayarlarını bulabilirsiniz. [Mobilio karşılaştırması, ölçümler ve deney sırası](docs/YON-05.md) · [Yön ekranı](docs/screens/guidance.png) · [İşlem seçenekleri](docs/screens/experiments.png) · [Kişisel ses deneyi](docs/screens/personal.png)
 
-**İlk denemede** PP-MobileSeg ve ARCore Raw Depth ayarını koruyun. **Sekiz yüzey modeli** seçeneği Mapillary ile önceden eğitilmiş SwiftNet R18'i açar. 512 ve 384 piksel ayrı ayrı denenebilir. **Üç modeli karşılaştır** eski kayıtlarla uyum için PP, PIDNet ve YOLO'yu içerir. **Tek kameradan derinlik** ölçüm amaçlıdır. Bu deneyde ok, yön sesi ve dönüş anonsu kapalıdır.
+**İlk denemede** PP-MobileSeg ve ARCore Raw Depth ayarını koruyun. **SwiftNet R18** seçeneği Mapillary ile önceden eğitilmiş SwiftNet R18'i açar. 512 ve 384 piksel ayrı ayrı denenebilir. **Üç modeli karşılaştır** eski kayıtlarla uyum için PP, PIDNet ve YOLO'yu içerir. **Tek kameradan derinlik** ölçüm amaçlıdır. Bu deneyde ok, yön sesi ve dönüş anonsu kapalıdır.
 
 1. **Sesi ayarla ve dene** bölümünde düşük sesle başlayın. Sağ, orta ve soldan gelen çift tonu dinleyin. Altı denemeyi doğru bitirip **Kaydet ve çift tonu aç** seçin. İsterseniz ardından **Kişisel ses deneyi** ile ayarları oturarak karşılaştırın. Önceki sürümden geçen kullanıcıların yön sesini yeniden doğrulaması gerekir.
 2. İlk testi **GPS ile rota izle** kapalıyken yapın. Modeli seçip **Yerel deneyi başlat** düğmesine dokunun. Gören gözlemciyle trafiğe kapalı alanda, önce sabit durarak deneyin. Yön deneyinde tek ton uyarı, çift ton ve ok önerilen doğrultu içindir. Standart saha testinde tek tonun geldiği taraf tehlikeyi belirtir.
@@ -60,14 +59,16 @@ Ana ekrandaki **Yön deneyi · GPS ve ses** bölümünde model, rota, ses ve den
 
 **Gelişmiş bölümünde** tek model, sensör, gözlemci işaretleri ve kayıt ayarları bulunur. [0.2 cihaz test planı](docs/SAHA-02.md) · [Saha ayarları](docs/screens/field.png) · [Canlı test ayarları](docs/screens/preview.png)
 
-[Harvard ile teknik karşılaştırma](docs/KARARLAR.md) · [Dört karelik yerel kontrol](docs/results/sanpo/sonuc.md) · Yerel galeri · `reports/sanpo/masks/gallery.html` · [Test ekranı](docs/screens/preview.png)
+[Harvard ile teknik karşılaştırma](docs/KARARLAR.md) · [Önceki sürümün dört karelik kontrolü](docs/results/sanpo/sonuc.md) · [Test ekranı](docs/screens/preview.png)
+
+0.6 sürümünde dört eğitim karesiyle yapılan yerel kontrolün raporu `reports/sanpo/sonuc-06.md` dosyasında, görselleri `reports/sanpo/masks-06/gallery.html` sayfasında bulunur. Bu örnekler bağımsız doğruluk ölçümü için kullanılamaz.
 
 ## Yerel derleme çıktıları
 
 - Uygulama `app/build/outputs/apk/debug/app-debug.apk` içinde. Test paketi `app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` içinde. Android 9 veya üstü, arm64-v8a ya da x86_64 için derlendi. Kamera izni çalışma anında istenir.
 - Gradle 8.14.1, AGP 8.11.1, Kotlin 2.2.21, JDK 21 ve Android SDK 36 kullanıldı. Kendi SDK yolunuzu local.properties içinde tanımlayın.
 - app modülü Android ekranı, kamera, oturum, veri ve model adaptörlerini içerir. core, Android'den bağımsız sınıf eşleme, maske geometrisi, yüzdelikler ve derinlik hesabını içerir. tools dizinindeki Python ortamı sadece hazırlama, kontrol ve raporlama içindir.
-- Bu APK hazır modelleri içerir. SANPO eğitimi ayrı yürütüldü. Görüntü işleme cihazda gerçekleşir. Çevrimiçi rota, adres ve ses tanıma harici hizmet kullanabilir. Kayıtlar ve indirilen modeller Git kapsamı dışında. Bu araştırma paketi mağaza dağıtımı için hazırlanmadı.
+- Bu APK SANPO ile eğitilmiş PP ve PIDNet'i, hazır YOLO ve SwiftNet'i ve derinlik modellerini içerir. Görüntü işleme cihazda gerçekleşir. Çevrimiçi rota, adres ve ses tanıma harici hizmet kullanabilir. Kayıtlar ve model ağırlıkları Git kapsamı dışında. Bu araştırma paketi mağaza dağıtımı için hazırlanmadı.
 
 ## Cihaz bağlantısı
 
@@ -88,7 +89,7 @@ Canlı ölçümleri izlemek için uygulama açıldıktan sonra PowerShell içind
 2. Canlı testte Yalnız sensör ve ARCore açık, kayıt kapalı olarak 60 saniye veri kalitesini inceleyin. Bundan sonra karşılaştırma kaydını açarak yaklaşık 30 saniye örnek alın. Kayıt hızı en çok yaklaşık 3,3 kare/sn, üst sınır 90 JPEG ve 300 yerel nokta bulutu. Ses ve GPS kaydı yapılmaz. Kaynak görüntüler ve yerel 3B veriler uygulamanın kendi alanında kalır. Karşılaştır sekmesinden seçili kaydın görüntülerini ve yerel 3B verilerini silebilirsiniz.
 3. Karşılaştır sekmesinde kaydı seçin. CPU üzerinde üç model sırayla aynı JPEG'leri işler. Sıra döndürülür, her modele ayrıca üç ısınma geçişi yapılır. Süre kamera, diskten JPEG okuma ve arayüz çizimini içermez. P50 ve P95 ön işleme, model ve son işlemin toplamını gösterir. Deneyi benzer başlangıç sıcaklığında tekrarlayın.
 4. AR kaydında aynı konum ve nokta bulutları da geriye dönük işlenir. Canlı testte kaydı kapatıp gören bir gözlemcinin Engel var ve Boş kontrol aralıklarını işaretlemesini sağlayın. ARCore desteği cihaz modeline göre varsayılmaz. Play hizmeti kurulumu gerekiyorsa Android kullanıcıya sorar.
-5. Aynı sabit düzenle her modeli tek tek deneyin. PIDNet için GPU ayrıca denenebilir. GPU isteği her işlemin hızlandırıldığını kanıtlamaz. Ön testten geçen adaylarda 15–30 dakika, benzer parlaklık, şarj durumu ve ortam sıcaklığında ölçün. Engel sayısı, yeri, kaçırılan ve hatalı algılanan olaylar için ayrı bir gözlem kaydı gereklidir.
+5. Aynı sabit düzenle her modeli tek tek deneyin. NNAPI ayrıca denenebilir. Hızlandırma isteği her işlemin donanımda çalıştığını kanıtlamaz. Ön testten geçen adaylarda 15–30 dakika, benzer parlaklık, şarj durumu ve ortam sıcaklığında ölçün. Engel sayısı, yeri, kaçırılan ve hatalı algılanan olaylar için ayrı bir gözlem kaydı gereklidir.
 6. Oturumu Durdur ile bitirin. Bilgisayarda ölçüm raporu almak için aşağıdaki ilk komutu kullanın. İkinci komut yalnız seçili kaynak kaydın fotoğraflarını da aktarır. Kimlik, raporda Kaynak kayıt satırında bulunur. Uygulama kendi başına bilgisayara dosya göndermez.
 
 ~~~powershell
@@ -103,22 +104,27 @@ Rapor yolu reports/device/rapor.md. Sayısal kayıt, tahmin maskeleri ve cihaz m
 - frames.csv ile giriş hazırlığı, çalışma motoru, son işlem, toplam süre ve görüntünün uygulamaya ulaşmasından maskenin hazır olmasına kadar geçen süre izlenir. Saat tabanı Camera2 REALTIME ile uyumluysa sensör zamanından maske hazır olana dek geçen süre age_ms alanına yazılır. Boş değer ölçülemeyen örneği belirtir. Ses veya titreşim başlangıcı bu sürede yoktur.
 - health.csv saniyelik kamera teslimi, üretilen maskeler, işçi doluyken atlanan RGB örnekleri, yeni derinlik, pil yüzdesi, Android termal düzeyi ve PSS belleğini tutar. Atlanan sayısı sürücü kayıplarını ve bilinçli örnekleme sınırını içermez. Pil yüzdesi enerji ölçeri yerine geçmez. change alanı ardışık maskelerin ham piksel farkıdır, kamera hareketi telafi edilmemiştir.
 - depth.csv işlenen güncel derinlik zamanını, merkez kapsamasını, filtrelenmiş toplam nokta sayısını ve varsa aday mesafesini kaydeder. scene.csv kararları, signals.csv çıkış isteklerini, quality.csv görüntü özetini, replayed.csv kayıt üzerinden hesaplanan kararları içerir. Ham derinlik görüntüleri saklanmaz. Kayıt açıksa yerel 3B noktalar ve kamera pozları cihaz içinde tekrar işlenebilir.
-- Render edilen 256 piksel uzun kenarlı maskeler PGM olarak yazılır. 0 diğer, 1 yol ve 2 kaldırım. Bilgisayarda elle işaretlenen tek kanallı PNG dosyaları reports/device/<kaynak-id>/labels/0001.png biçiminde eklenebilir. Etiket 0 yok say, 1 yol, 2 kaldırım, 3 diğer. Maske ve fotoğraf aynı yönde ve kadrajda olmalı. Sonra .tools/py/Scripts/python.exe tools/review.py çalıştırılır.
+- Render edilen 256 piksel uzun kenarlı maskeler PGM olarak yazılır. 0 diğer, 1 yol ve 2 kaldırım. PP ile PIDNet maskelerinde 5 bordür, 7 arazi, 9 merdiven, 10 kaplamalı patika, 11 yaya geçidi. Üçlü karşılaştırmada ek sınıflar diğer olarak gruplanır. Bilgisayarda elle işaretlenen tek kanallı PNG dosyaları reports/device/<kaynak-id>/labels/0001.png biçiminde eklenebilir. Etiket 0 yok say, 1 yol, 2 kaldırım, 3 diğer. Maske ve fotoğraf aynı yönde ve kadrajda olmalı. Sonra .tools/py/Scripts/python.exe tools/review.py çalıştırılır.
 - Yolun kaldırım sanılma oranı gerçek yol içindeki kaldırım tahminidir. Kaldırım yakalama gerçek kaldırımın doğru bulunan payıdır. IoU kesişim alanını birleşim alanına böler. Paydası olmayan oran eksik bırakılır. Tam görüntü ve alt orta bölge ayrı raporlanır. Etiketsiz sahnede doğruluk hesaplanmaz.
 - Canlı araştırma hedefleri ≥5 yeni maske/sn ve P95 maske yaşı ≤300 ms. Bunlar ölçülmüş sonuç değildir. ARCore ile ve yalnız ARCore koşullarında engel kaçırma karşılaştırılmadan hız tek başına seçim ölçütü olamaz.
 
 ## Yeniden üretme
 
-Gereksinimler Windows x64, CPython 3.12, uv, Android SDK 36 ve JDK 21. Başka makinede local.properties içine kendi sdk.dir değerini girin. İlk hazırlık ağırlıkları ve seçili SANPO örneklerini indirir. Python ortamları .tools/py ve .tools/surfaces-env altındadır. Tam 0.5 paketi için prepare_experiments.ps1 adımını dahil edin. Bu adım olmadan SwiftNet ve Outdoor 238 seçenekleri temiz kurulumda görünmez.
+Windows x64, CPython 3.12, uv, Android SDK 36 ve JDK 21. Başka makinede local.properties içinde sdk.dir yolunu ayarlayın. Eğitim dosyaları ve modeller Git’e eklenmez. [Eğitim kayıtlarını](docs/MIMARI.md#sanpo-modelleri) yerel .tools/sanpo_mobile dizinine koyun. Eski 0.5 paketinden yükseltirken pidnet_s.tflite ve pp-tiny.onnx dosyalarını app/src/main/assets/models dışına yedekleyin. PP-1 ve PP-2 yeni eğitimle yeniden üretilir.
 
 ~~~powershell
 uv venv .tools/py --python 3.12
 uv pip install --python .tools/py/Scripts/python.exe -r tools/requirements.txt
+uv venv .tools/surfaces-env --python 3.12
+uv pip install --python .tools/surfaces-env/Scripts/python.exe torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python .tools/surfaces-env/Scripts/python.exe onnx==1.17.0 onnxruntime==1.22.0 numpy==2.5.5 pillow==13.0.0
 .\.tools\py\Scripts\python.exe tools/prepare_models.py
+.\.tools\py\Scripts\python.exe tools/smoke.py --samples-only
+.\.tools\surfaces-env\Scripts\python.exe tools/export_sanpo.py
 .\.tools\py\Scripts\python.exe tools/smoke.py
 .\tools\prepare_experiments.ps1
 .\.tools\py\Scripts\python.exe tools/test_review.py
-.\gradlew.bat :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+.\gradlew.bat -PsanpoHost :core:test :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
 ~~~
 
-smoke.py ayrıca test APK'sına özel 512 ve 1024 piksel girişler ve üç beklenen maske üretir. Ana uygulamada SANPO görüntüsü bulunmaz. Bu yerel hazırlıktan sonra APK çevrimdışı çıkarım yapabilir. İlk ARCore hizmet kurulumu gerekebilir.
+prepare_experiments.ps1 isteğe bağlı SwiftNet ve Outdoor 238 dosyalarını üretir. -PsanpoHost seçeneği Kotlin çıkarımını masaüstü ONNX Runtime ve Robolectric ile ayrıca sınar. Model referans kareleri yalnız test APK’sına girer. Android cihazında kamera, ARCore, ses ve NNAPI ayrıca denenmelidir.

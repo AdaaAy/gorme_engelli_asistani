@@ -34,16 +34,19 @@ class PackagedModelsTest {
             }
         }
         for (m in Model.entries) Engine(inst.targetContext,m,false).use { engine ->
-            val src = inst.context.assets.open("reference/rgb_${m.input}.png").use {
-                requireNotNull(BitmapFactory.decodeStream(it))
+            for (suffix in if (m.sanpo) listOf("", "_portrait") else listOf("")) {
+                val fixture=if(m.sanpo) "sanpo$suffix" else m.input.toString()
+                val src=inst.context.assets.open("reference/rgb_$fixture.png").use {
+                    requireNotNull(BitmapFactory.decodeStream(it))
+                }
+                val reference=inst.context.assets.open("reference/${m.name}$suffix.bin").use { it.readBytes() }
+                val p=engine.run(src)
+                val actual=p.mask.data
+                assertEquals(reference.size,actual.size)
+                val fraction=actual.indices.count { actual[it]==reference[it] }.toDouble()/actual.size
+                Log.i("AdimLab","$m $fixture PC/Android agreement=$fraction, totalMs=${p.total}")
+                assertTrue("$m $fixture differs from reference ($fraction)",fraction>=.99)
             }
-            val reference = inst.context.assets.open("reference/${m.name}.bin").use { it.readBytes() }
-            val p = engine.run(src)
-            val actual = p.mask.data
-            assertEquals(reference.size,actual.size)
-            val fraction = actual.indices.count { actual[it]==reference[it] }.toDouble()/actual.size
-            Log.i("AdimLab","$m CPU PC/Android agreement=$fraction, totalMs=${p.total}")
-            assertTrue("$m output deviates from reference ($fraction)",fraction>=.99)
         }
     }
 
@@ -69,13 +72,13 @@ class PackagedModelsTest {
             assertEquals(192,p.mask.width)
             assertEquals(256,p.mask.height)
             assertTrue(p.total>0)
-            assertTrue(p.mask.data.all { it.toInt() in 0..2 })
+            assertTrue(p.mask.data.all { if (m.sanpo) it.toInt() in setOf(0,1,2,5,7,9,10,11) else it.toInt() in 0..2 })
         }
-        for(m in listOf(Model.PP,Model.YOLO)) Engine(ctx,m,true).use { runner ->
+        for(m in Model.entries) Engine(ctx,m,true).use { runner ->
             val p=runner.run(source)
             Log.i("AdimLab","$m experimental backend=${runner.backend} totalMs=${p.total}")
             assertEquals(192,p.mask.width)
-            assertTrue(p.mask.data.all { it.toInt() in 0..2 })
+            assertTrue(p.mask.data.all { if (m.sanpo) it.toInt() in setOf(0,1,2,5,7,9,10,11) else it.toInt() in 0..2 })
         }
     }
 }
