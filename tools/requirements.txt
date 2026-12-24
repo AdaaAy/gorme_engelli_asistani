@@ -1,0 +1,5 @@
+# CPython 3.12, Windows x64
+numpy==1.26.4
+pillow==13.0.0
+onnx==1.17.0
+onnxruntime==1.22.0

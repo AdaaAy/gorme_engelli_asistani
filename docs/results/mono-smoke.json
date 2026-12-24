@@ -1,0 +1,87 @@
+{
+  "sha256": "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d",
+  "device": "PC CPU",
+  "metric_depth": false,
+  "results": [
+    {
+      "frame": "0001.jpg",
+      "rotate": false,
+      "size": [
+        280,
+        154
+      ],
+      "minimum": 0.09431570768356323,
+      "maximum": 6.248485088348389
+    },
+    {
+      "frame": "0001.jpg",
+      "rotate": true,
+      "size": [
+        154,
+        280
+      ],
+      "minimum": 0.0,
+      "maximum": 5.407583236694336
+    },
+    {
+      "frame": "0002.jpg",
+      "rotate": false,
+      "size": [
+        280,
+        154
+      ],
+      "minimum": 0.18406277894973755,
+      "maximum": 5.433654308319092
+    },
+    {
+      "frame": "0002.jpg",
+      "rotate": true,
+      "size": [
+        154,
+        280
+      ],
+      "minimum": 0.15921306610107422,
+      "maximum": 4.553877830505371
+    },
+    {
+      "frame": "0003.jpg",
+      "rotate": false,
+      "size": [
+        280,
+        154
+      ],
+      "minimum": 0.2900090217590332,
+      "maximum": 4.291837692260742
+    },
+    {
+      "frame": "0003.jpg",
+      "rotate": true,
+      "size": [
+        154,
+        280
+      ],
+      "minimum": 0.28172796964645386,
+      "maximum": 3.981179714202881
+    },
+    {
+      "frame": "0004.jpg",
+      "rotate": false,
+      "size": [
+        280,
+        154
+      ],
+      "minimum": 0.27363723516464233,
+      "maximum": 5.008437156677246
+    },
+    {
+      "frame": "0004.jpg",
+      "rotate": true,
+      "size": [
+        154,
+        280
+      ],
+      "minimum": 0.12896782159805298,
+      "maximum": 5.444453239440918
+    }
+  ]
+}

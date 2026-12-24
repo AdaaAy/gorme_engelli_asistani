@@ -1,0 +1,204 @@
+package dev.adim.lab.feedback
+
+import android.content.Context
+import android.media.*
+import android.os.*
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import dev.adim.core.*
+import dev.adim.lab.model.now
+import java.io.Closeable
+
+data class Feedback(val speech:Boolean=false,val tones:Boolean=false,val vibration:Boolean=false) {
+    val enabled get() = speech || tones || vibration
+}
+
+class Signals(
+    context:Context, private val prefs:Feedback, private val record:(String)->Unit,
+    private val info:(String)->Unit,private val guiding:Boolean=false,
+    private val profile:SoundProfile=SoundProfile(),private val invalidateAudio:()->Unit={}
+) :Closeable {
+    private val main=Handler(Looper.getMainLooper())
+    private val policy=CuePolicy()
+    private var tts:TextToSpeech?=null
+    private var speaker=false
+    private val vibrator=if (Build.VERSION.SDK_INT>=31) context.getSystemService(VibratorManager::class.java).defaultVibrator
+        else @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
+    private val tones=Tones(profile)
+    private var guideAt=0L
+    private var alertAt=0L
+    private var spokenAt=0L
+    private var previousSpoken:String?=null
+    private var lastRoute:RouteState?=null
+    private var lastStep=-1
+    private var phase=0
+    private var lastRefresh=Refresh.IDLE
+    private var lastDirection:Side?=null
+    private var notifiedLoss=false
+    private var audioValid=profile.calibrated
+    private val audio=context.getSystemService(AudioManager::class.java)
+    private val deviceChange=object:AudioDeviceCallback() {
+        private var initialized=false
+        override fun onAudioDevicesAdded(added:Array<out AudioDeviceInfo>) {
+            if(initialized && added.any { it.isSink }) disableDirections()
+            initialized=true
+        }
+        override fun onAudioDevicesRemoved(removed:Array<out AudioDeviceInfo>) {
+            if(removed.any { it.isSink }) disableDirections()
+        }
+        fun disableDirections() {
+            if(closed || !audioValid) return
+            audioValid=false
+            if(lastDirection!=null) tones.stop()
+            record("${now()},audio_device_changed,")
+            storeProfile(context,profile.copy(calibrated=false))
+            invalidateAudio()
+            info("Ses çıkışı değişti. Çift ton kapatıldı. Ses testini tekrarlayın.")
+        }
+    }
+    @Volatile private var currentGuide:Guide=Guide()
+    @Volatile private var closed=false
+    @Volatile private var current:Alert?=null
+    private var sounding:Alert?=null
+    init {
+        if(guiding && audioValid) audio.registerAudioDeviceCallback(deviceChange,main)
+        if(prefs.tones) runCatching { tones.prepare() }.onFailure { info("Ses hazırlığı başarısız") }
+        if (prefs.vibration && !vibrator.hasVibrator()) info("Titreşim desteklenmiyor")
+        if (prefs.speech) {
+            tts=TextToSpeech(context.applicationContext) { status ->
+                main.post {
+                    if (!closed) setup(status)
+                }
+            }
+        }
+    }
+
+    private fun setup(status:Int) {
+        val engine=tts ?: return
+        if (status==TextToSpeech.SUCCESS) {
+            val voice=engine.voices.orEmpty().firstOrNull {
+                it.locale.language=="tr" && !it.isNetworkConnectionRequired &&
+                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+            }
+            if (voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS) {
+                speaker=true
+                engine.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                @Suppress("OVERRIDE_DEPRECATION")
+                engine.setOnUtteranceProgressListener(object: UtteranceProgressListener() {
+                    override fun onStart(id:String?) { if (!closed) record("${now()},tts_start,$id") }
+                    override fun onDone(id:String?) { if (!closed) record("${now()},tts_done,$id") }
+                    @kotlin.Deprecated("Android legacy callback")
+                    override fun onError(id:String?) { if (!closed) record("${now()},tts_error,$id") }
+                })
+            }
+        }
+        info(if (speaker) "Türkçe çevrimdışı ses hazır" else "Türkçe çevrimdışı ses bulunamadı")
+    }
+
+    fun offer(a:Alert,time:Long,guide:Guide=Guide(),route:RouteHint=RouteHint()) {
+        if (closed || !prefs.enabled) return
+        current=a
+        currentGuide=guide
+        val fire=policy.accept(a,time)
+        main.post {
+            val latest=current
+            if (closed || latest==null) return@post
+            if (latest.risk!=a.risk || latest.side!=a.side || latest.band!=a.band ||
+                (!fire && currentGuide!=guide) || now()-time>250_000_000L) return@post
+            if (lastDirection!=null && lastDirection!=guide.side) {
+                tones.stop()
+                lastDirection=null
+            }
+            sounding?.let { old ->
+                if ((old.risk.priority>=2 && latest.risk.priority<2) ||
+                    (old.risk.priority==1 && latest.risk==Risk.OBSERVE) ||
+                    old.side!=latest.side || (old.band!=latest.band && old.risk.priority>=3)) silence()
+            }
+            val angle=guide.angle
+            var turnSpoken=false
+            if(guiding && speaker && !fire && a.risk==Risk.OBSERVE &&
+                (route.state==RouteState.FOLLOW || route.state==RouteState.ALIGN && route.turn?.phase==3)) {
+                if(route.refresh==Refresh.UPDATED && lastRefresh!=route.refresh) {
+                    lastStep=-1
+                    phase=0
+                }
+                lastRefresh=route.refresh
+                val turn=route.turn
+                if(turn!=null && turn.phase>0 && (turn.index!=lastStep || turn.phase>phase)) {
+                    lastStep=turn.index
+                    phase=turn.phase
+                    turnSpoken=tts?.speak(turn.prompt,TextToSpeech.QUEUE_FLUSH,null,time.toString())==TextToSpeech.SUCCESS
+                    record("${now()},turn_prompt,$time")
+                }
+            }
+            if(guiding && lastRoute!=route.state && route.state!=RouteState.LOCAL && a.risk.priority<2 && speaker) {
+                lastRoute=route.state
+                if(route.state!=RouteState.FOLLOW && !turnSpoken)
+                    tts?.speak(route.state.label,TextToSpeech.QUEUE_FLUSH,null,time.toString())
+            }
+            if (!fire) {
+                if(guiding && !turnSpoken && angle==null && guideAt>0 && !notifiedLoss && time-guideAt>1_800_000_000L &&
+                    guide.reason!=Hold.ROUTE && a.risk==Risk.OBSERVE) {
+                    notifiedLoss=true
+                    record("${now()},direction_lost,$time")
+                    if(speaker) tts?.speak("Yön önerisi yok",TextToSpeech.QUEUE_FLUSH,null,time.toString())
+                }
+                if (guiding && audioValid && prefs.tones && angle!=null &&
+                    a.risk in listOf(Risk.OBSERVE,Risk.OBSTACLE) &&
+                    time-alertAt>=350_000_000L && time-guideAt>=profile.intervalMs*1_000_000L) {
+                    guideAt=time
+                    runCatching {
+                        tones.play(0,angle)
+                        notifiedLoss=false
+                        lastDirection=guide.side
+                        record("${now()},direction_request,$time")
+                    }.onFailure { record("${now()},direction_error,$time"); info("Yön sesi çalınamadı") }
+                }
+                return@post
+            }
+            alertAt=time
+            lastDirection=null
+            val id=time.toString()
+            record("${now()},dispatch,$id")
+            if (prefs.vibration && vibrator.hasVibrator()) runCatching {
+                val pattern=when {
+                    a.risk==Risk.URGENT -> longArrayOf(0,95,50,95,50,140)
+                    a.risk.priority>=3 -> longArrayOf(0,100,60,100)
+                    else -> longArrayOf(0,70)
+                }
+                vibrator.vibrate(VibrationEffect.createWaveform(pattern,-1))
+                record("${now()},vibrate_request,$id")
+            }.onFailure { record("${now()},vibrate_error,$id") }
+            if (prefs.tones) runCatching {
+                val freq=when { a.risk==Risk.URGENT -> 1000; a.risk.priority>=3 -> 730; else -> 450 }
+                val pan=when { guiding -> 0; a.side==Side.LEFT -> -48; a.side==Side.RIGHT -> 48; else -> 0 }
+                tones.play(freq,pan)
+                record("${now()},tone_request,$id")
+            }.onFailure { record("${now()},tone_error,$id") }
+            if (prefs.speech && speaker && (previousSpoken!=a.message || time-spokenAt>3_000_000_000L)) {
+                spokenAt=time
+                previousSpoken=a.message
+                val code=tts?.speak(a.message,TextToSpeech.QUEUE_FLUSH,null,id)
+                record("${now()},tts_request_${code},$id")
+            }
+            sounding=a
+        }
+    }
+
+
+    private fun silence() {
+        tts?.stop()
+        if (prefs.vibration) runCatching { vibrator.cancel() }
+        tones.stop()
+        sounding=null
+    }
+    override fun close() {
+        closed=true
+        if(guiding && profile.calibrated) audio.unregisterAudioDeviceCallback(deviceChange)
+        silence()
+        tones.close()
+        tts?.shutdown()
+        tts=null
+    }
+}

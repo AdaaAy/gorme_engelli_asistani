@@ -6,6 +6,27 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Adım Lab 0.7'deki üç `OfflineFlowTest` hatası düzeltildi: sahte tahmincili
+testlerin model parmak izi kaydı artık gerçek SANPO dosyalarına bağlı değil.
+58 çekirdek ve 21 uygulama JVM testi yeniden çalıştırılıp geçti.
+[Tanı, komutlar ve sınırlar](../benchmark/results/adim-lab-offline-flow-2026-12-24.md).
+Model dosyaları eksik olduğu için bu kod doğrulamasında `checkModels` atlandı;
+gerçek model çıkarımı ve cihaz doğrulaması bekliyor.
+
+İki uygulamanın [derleme ve entegrasyon karşılaştırması](../benchmark/results/iki-uygulama-karsilastirmasi-2026-12-24.md)
+tamamlandı. İki Debug APK üretildi; ana projede seçilen 112 JVM testi,
+Adım Lab'da 76 JVM ve 12 rapor testi başarılı. Semantik yüzey + V3 nesne
+tespiti önceliğinde Adım Lab daha az taşıma işi gerektiren adaydır; iki model
+henüz birlikte çalıştırılmadı. Cihaz, P95 gecikme ve false-safe rate
+doğrulaması bekliyor. Uygulama tabanı bu incelemeyle değiştirilmedi.
+
+Ekip arkadaşının Adım Lab 0.5 araştırma projesi ve SANPO/PIDNet eğitim
+dosyaları depoya alındı. [Deney rehberi](../ADIM_LAB.md) ve
+[mimari açıklaması](MIMARI.md) ayrı uygulamanın kurulumunu anlatır.
+Ana uygulama `android/` altında, deney uygulaması kökteki `app/` ve `core/`
+altındadır; ana uygulamaya model veya davranış entegrasyonu yapılmadı.
+Bu birleştirmede derleme ve cihaz doğrulaması yapılmadı.
+
 Robotics Live için yalnızca debug APK'da ayrı kamera deneyi eklendi.
 [Kurulum ve kullanım](robotics-live.md), [karar ve sınırlar](adr/0009-robotics-live-debug-deneyi.md).
 Bulut deneyi ana algılama ve ses akışına bağlı değildir. İlk tablet denemesinde
