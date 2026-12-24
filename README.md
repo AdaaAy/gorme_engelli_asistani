@@ -6,6 +6,7 @@ Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve i
 
 | Nereden başlayayım? | İçerik |
 |---|---|
+| [0.9.5 devam notu](docs/DEVAM-0.9.5.md) | Güncel durum, bilinen sorunlar ve sıradaki işler |
 | [Mimari ve ilk katkı](docs/MIMARI.md) | Klonlama, veri akışı, karar gerekçeleri ve yeni model entegrasyonu |
 | [PIDNet-S eğitimi](sanpo_colab/README.md) | Veri hazırlığı, Colab, eğitim ayarları ve tur seçimi |
 | [Dört modelin sonuçları](docs/results/sanpo/dort_model.md) | Doğrulama ve stres ölçümleri, sınıf hataları ve sınırlamalar |
