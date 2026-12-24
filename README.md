@@ -2,6 +2,8 @@
 
 **Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.9.0
 
+**[main üzerinde çalışanlar için devir notu](docs/DEVIR.md)** · ARCore tanıları, son eğitim sonuçları, cihaz ölçümlerinin sınırları ve ayrı alınabilen üç commit. Aşağıdaki ekranlar ve yönlendirme seçenekleri bu deney dalına aittir.
+
 Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve isteğe bağlı GPS rotasıyla birlikte inceliyor. Göğüs kamerası görüntülerinde eğittiğimiz dört modelin taşıt yolunu ne sıklıkla kaldırım sandığını ölçüyoruz. Katkı isteklerini bu dala yönlendirin.
 
 | Nereden başlayayım? | İçerik |
