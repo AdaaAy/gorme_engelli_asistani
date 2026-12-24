@@ -46,19 +46,23 @@ fun FieldPanel(ui:Ui) {
         else Text(ui.title+"  ·  "+ui.engine,color=muted)
         Text("Yalnız gözetimli test. Sessizlik, geçişin açık olduğunu göstermez.",color=yellow,fontSize=15.sp)
     }
-    if (ui.running && scene!=null) MapPanel(ui)
+    if (ui.running) {
+        LiveMetrics(ui)
+        DiagnosticsPanel(ui)
+        if(scene!=null) MapPanel(ui)
+    }
 }
 
 @Composable
 fun MapPanel(ui:Ui) {
     val scene=ui.scene ?: return
     val a=scene.alert
-    val coverage=(scene.coverage*100).toInt()
+    val coverage=if(scene.stamp<=0 || scene.alert.risk==Risk.STALE) "—" else coverageText(scene.coverage)
     Column(Modifier.fillMaxWidth().background(surface,RoundedCornerShape(18.dp)).padding(16.dp),
         verticalArrangement=Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("Çevre haritası",color=white,modifier=Modifier.weight(1f),fontSize=17.sp,fontWeight=FontWeight.Bold)
-            Text("Kapsama %$coverage",color=muted,fontSize=12.sp)
+            Text("Kapsama $coverage",color=muted,fontSize=12.sp)
         }
         if (scene.radar.isNotEmpty()) {
             Canvas(Modifier.fillMaxWidth().height(178.dp).background(Color(0xff09161d),RoundedCornerShape(12.dp))

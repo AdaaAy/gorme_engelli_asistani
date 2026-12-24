@@ -40,6 +40,8 @@ class SessionTest {
         val source=SessionLog(ctx,"ARCORE",null,true,{ throw it })
         File(source.dir,"rgb").mkdirs()
         val jpg=File(source.dir,"rgb/0001.jpg").apply { writeText("raw") }
+        source.row("diagnostics",dev.adim.core.DepthMeter.header)
+        source.summary("Ölçüm özeti")
         File(source.dir,"private.csv").writeText("omit")
         assertTrue(sessionHistory(ctx).isEmpty())
         finish(source)
@@ -60,6 +62,8 @@ class SessionTest {
             assertTrue(dir.name+"/done" in names)
             assertTrue(dir.name+"/meta.json" in names)
         }
+        assertTrue(source.dir.name+"/diagnostics.csv" in names)
+        assertTrue(sessionHistory(ctx).any { it.summary=="Ölçüm özeti" })
         assertTrue(names.none { it.endsWith(".pgm") || it.endsWith(".jpg") || it.endsWith("private.csv") })
     }
 

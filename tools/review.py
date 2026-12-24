@@ -21,14 +21,14 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
     """Import only the numeric phone export, isolated from the ADB mask archive."""
     with zipfile.ZipFile(path) as archive:
         entries = archive.infolist()
-        if not 1 <= len(entries) <= 30 or sum(e.file_size for e in entries)>256*1024*1024:
+        if not 1 <= len(entries) <= 36 or sum(e.file_size for e in entries)>256*1024*1024:
             raise ValueError('Beklenmeyen ZIP boyutu.')
         names=set()
         runs=set()
@@ -48,7 +48,7 @@ def import_archive(path, folder):
             if info.file_size>65536:
                 raise ValueError('Geçersiz oturum bilgileri.')
             meta=json.loads(archive.read(info))
-            if meta.get('id')!=run or meta.get('source') not in ('ARCORE','RGB','REPLAY','AR_DAV2','AUDIO'):
+            if meta.get('id')!=run or meta.get('source') not in ('ARCORE','RGB','REPLAY','AR_DAV2','AUDIO','BENCH'):
                 raise ValueError('Oturum bilgileri uyuşmuyor.')
             if meta['source']=='REPLAY' and (meta.get('clip') not in runs or meta['clip']==run):
                 raise ValueError('Kaynak oturum eksik.')
@@ -504,6 +504,45 @@ def experiments(run,lines):
             lines.append(f"Rota yenileme · İstek {changes.count('REQUEST')}, güncelleme {changes.count('UPDATED')}, hata {changes.count('FAILED')}.")
 
 
+def device_diagnostics(run,lines):
+    records=rows(run,'diagnostics')
+    if not records:
+        return
+    r=max(records,key=lambda x:int(x['time_ns']))
+    lines.extend(['','### Derinlik kontrolü','',
+                  f"Ham kare {r['raw']}, nokta içeren {r['nonempty']}. "
+                  f"Takip dışı {r['no_track']}, henüz hazır değil {r['waiting']}, tekrar {r['duplicate']}.",
+                  f"Gecikmiş {r['late']}, eski {r['old']}, ileri zamanlı {r['future']}, güven karesi uyuşmayan {r['pair']}.",
+                  f"Örnek {r['samples']}, boş {r['missing']}, güven düşük {r['confidence']}, "
+                  f"mesafe dışı {r['range']}, komşusuz {r['isolated']}, kalan {r['kept']}."])
+    if not int(r['raw']):
+        lines.append("Ham veri ulaşmadı. AR takibini, cihaz desteğini ve zamanlamayı inceleyin.")
+    elif not int(r['nonempty']):
+        lines.append("Ham veri geldi ancak tüm noktalar elendi. Bunu boş yol olarak yorumlamayın.")
+    if r['compare']=='true':
+        if int(r.get('pairs') or 0)>0:
+            lines.append(f"Aynı zamanlı {r['pairs']} çiftin ortalama merkez kapsaması (0,2–6 m) · "
+                         f"ham %{100*float(r['paired_raw']):.2f}, işlenmiş %{100*float(r['paired_full']):.2f}.")
+        else:
+            lines.append("Eşzamanlı çift yok. Akışları doğrudan kıyaslamayın.")
+        def center(source):
+            samples=[100*float(x[source+'_center']) for x in records
+                     if x[source+'_center'] and x[source+'_age_ms'] and int(x[source+'_age_ms'])<=450]
+            return fmt(pct(samples,.5))
+        lines.append(f"İşlenmiş kare {r['full']}, bekleme {r['full_waiting']}, yinelenen veya eski {r['full_old']}. "
+                     f"Güncel anlık örneklerde ortanca merkez kapsaması · ham %{center('raw')}, işlenmiş %{center('full')}. "
+                     "İşlenmiş kapsama interpolasyon içerebilir. Engel doğruluğu değildir ve karara girmedi.")
+
+
+def benchmark_report(run,lines):
+    lines+=['','Kamera kapalı. İki yapay görüntü, 3 ısınma ve 12 ölçüm. Uyum aynı boyuttaki CPU çıktısına göredir.',
+            '', '| Model | Genişlik | İstenen | Motor | P50 ms | P95 ms | En az uyum | Durum |',
+            '|---|---:|---|---|---:|---:|---:|---|']
+    for r in rows(run,'bench'):
+        lines.append('| '+' | '.join(r[k] or '—' for k in ('model','width','requested','engine','p50_ms','p95_ms','agreement','state'))+' |')
+    lines.append('CPU_FALLBACK işlemciye dönüşü, MISMATCH çıktı uyuşmazlığını belirtir. Bu süreler canlı FPS değildir.')
+
+
 def summary(folder):
     lines = ['# Adım · Cihaz ölçümleri','',
              'Süreler milisaniye cinsindendir. İlk üç ısınma örneği süre dağılımına katılmadı.',
@@ -529,6 +568,10 @@ def summary(folder):
             lines.append('**'+notes[status[1]]+'**')
         if any('error_' in x['event'] for x in rows(run,'events')):
             lines.append('Oturumda hata var. Olay günlüğünü kontrol edin.')
+        if source=='BENCH':
+            benchmark_report(run,lines)
+            continue
+        device_diagnostics(run,lines)
         experiments(run,lines)
         if source=='AUDIO':
             continue

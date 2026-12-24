@@ -1,5 +1,7 @@
 package dev.adim.lab.model
 
+import ai.onnxruntime.providers.NNAPIFlags
+import java.util.EnumSet
 import ai.onnxruntime.OnnxJavaType
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
@@ -42,10 +44,21 @@ interface Predictor : Closeable {
     fun run(source:Bitmap):Prediction
 }
 
+enum class RuntimeMode(val title:String) {
+    CPU("CPU · 4 iş parçacığı"), XNN("XNNPACK · mobil CPU"), NN("NNAPI · standart"),
+    HALF("NNAPI · FP16 deneyi");
+    val nn get()=this==NN || this==HALF
+}
+
+const val SMALL_SWIFT="swift-e10-256.onnx"
+
 /** Created, run and closed on one dedicated thread, including any accelerated sessions. */
-class Engine(private val context: Context, override val model: Model, gpu: Boolean) : Predictor {
-    private val width = model.input
-    private val height = model.inputHeight
+class Engine(private val context: Context, override val model: Model, gpu: Boolean,
+             private val mode:RuntimeMode=if(gpu) RuntimeMode.NN else RuntimeMode.CPU,
+             private val compact:Boolean=false) : Predictor {
+    init { require(!compact || model==Model.SWIFT) }
+    private val width = if(compact) 256 else model.input
+    private val height = if(compact) 256 else model.inputHeight
     private val area = width * height
     private val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(image)
@@ -59,9 +72,9 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
         val std = floatArrayOf(.229f, .224f, .225f)[c]
         FloatArray(256) { (it/255f - mean)/std }
     }
-    private fun create(fast:Boolean) = Ort(context,model,fast,width,height)
+    private fun create(fast:Boolean) = Ort(context,model,if(fast) mode else RuntimeMode.CPU,width,height,compact)
     private var fallback=false
-    private var accelerated=gpu
+    private var accelerated=mode!=RuntimeMode.CPU
     private var runner:Ort=try { create(accelerated) } catch(e:Exception) {
         if(!accelerated) throw e
         fallback=true; accelerated=false; create(false)
@@ -108,24 +121,30 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
 }
 
 private data class Output(val labels: ByteArray, val finished: Long)
-private class Ort(private val ctx: Context, val model: Model, private val accelerated:Boolean,
-                  private val width:Int, private val height:Int) : Closeable {
-    private val split=accelerated && model.split
+private class Ort(private val ctx: Context, val model: Model, private val mode:RuntimeMode,
+                  private val width:Int, private val height:Int,compact:Boolean) : Closeable {
+    private val split=mode.nn && model.split
     val backend = when {
-        split -> "ORT 2-stage NNAPI+CPU"
-        accelerated -> "ORT NNAPI+CPU"
+        mode.nn -> "ORT "+(if(split) "2-stage " else "")+"NNAPI+CPU"+(if(mode==RuntimeMode.HALF) " FP16" else "")
+        mode==RuntimeMode.XNN -> "ORT XNNPACK+CPU"
         else -> "ORT CPU4"
-    } + " SANPO E${model.epoch}"
+    } + " SANPO E${model.epoch}" + if(compact) " 256" else ""
     private val env = OrtEnvironment.getEnvironment()
     private val shape = longArrayOf(1,3,height.toLong(),width.toLong())
     private val labels = ByteArray(width * height)
     private fun open(file:String) = OrtSession.SessionOptions().use { opt ->
-        opt.setIntraOpNumThreads(4)
+        opt.setIntraOpNumThreads(if(mode==RuntimeMode.XNN) 1 else 4)
         opt.setInterOpNumThreads(1)
-        if(accelerated) opt.addNnapi()
+        opt.addConfigEntry("session.intra_op.allow_spinning","0")
+        when(mode) {
+            RuntimeMode.XNN -> opt.addXnnpack(mapOf("intra_op_num_threads" to "4"))
+            RuntimeMode.NN -> opt.addNnapi()
+            RuntimeMode.HALF -> opt.addNnapi(EnumSet.of(NNAPIFlags.USE_FP16))
+            RuntimeMode.CPU -> Unit
+        }
         env.createSession(ctx.mappedGraph(file),opt)
     }
-    private val session=open(if(split) "${model.name}-1.onnx" else model.asset)
+    private val session=open(if(split) "${model.name}-1.onnx" else if(compact) SMALL_SWIFT else model.asset)
     private val second=try { if(split) open("${model.name}-2.onnx") else null }
         catch(e:Throwable) { session.close(); throw e }
     private val name = session.inputNames.single()

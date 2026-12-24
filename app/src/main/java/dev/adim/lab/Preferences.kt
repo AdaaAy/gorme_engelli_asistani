@@ -19,8 +19,10 @@ internal data class Preferences(
     val model: Model = Model.PP,
     val width: Int = 56,
     val speech: Boolean = true,
-    val vibration: Boolean = true
+    val vibration: Boolean = true,
+    val smallSwift:Boolean=false
 ) {
+    val compact get()=model==Model.SWIFT && smallSwift
     val corridor get()=Settings(bodyWidth=width/100f)
     val feedback get()=Feedback(speech,true,vibration)
     fun save(ctx:Context) {
@@ -29,6 +31,7 @@ internal data class Preferences(
             putInt("width",width)
             putBoolean("speech",speech)
             putBoolean("vibration",vibration)
+            putBoolean("smallSwift",smallSwift)
         }
     }
     companion object {
@@ -36,7 +39,7 @@ internal data class Preferences(
             val p=ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE)
             return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.PP,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
-                p.getBoolean("speech",true),p.getBoolean("vibration",true))
+                p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false))
         }
     }
 }
@@ -84,4 +87,4 @@ internal fun Preferences.guidance(ctx:Context,route:FootRoute?=null,reroute:Bool
                                   mono:Boolean=false,outdoor:Boolean=false) =
     FieldOptions(feedback=feedback,settings=corridor,guiding=true,route=route,
         profile=loadProfile(ctx),reroute=reroute && route?.onlineTarget!=null,
-        monocular=mono,outdoor=mono && outdoor)
+        monocular=mono,outdoor=mono && outdoor,compact=compact)

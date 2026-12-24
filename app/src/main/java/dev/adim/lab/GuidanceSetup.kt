@@ -41,8 +41,10 @@ import kotlin.math.roundToInt
     Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
 }
 
-@Composable internal fun ToolsPage(p:Preferences,advanced:(Boolean)->Unit,experiment:()->Unit,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,field:()->Unit) {
     Text("Aktif model · ${p.model.title}",color=MaterialTheme.colorScheme.primary)
+    MenuLink(Icons.Rounded.Speed,"Telefon hız testi","Seçili modeli CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
+    if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     MenuLink(Icons.Rounded.Radar,"Saha testini başlat","Sadece engel uyarısı. Ses tehlikenin geldiği tarafı bildirir. ARCore gerekir.",go=field)
     MenuLink(Icons.Rounded.Tune,"Saha ayarları","Ses, titreşim, model ve hızlandırma seçenekleri.") { advanced(true) }
     MenuLink(Icons.Rounded.Videocam,"Canlı test ve kayıtlar","Kamera, derinlik, gözlemci işaretleri, kayıtları oynatma ve silme.") { advanced(false) }
@@ -53,7 +55,7 @@ import kotlin.math.roundToInt
                                          ready:Boolean=true,cancel:()->Unit,accept:()->Unit) {
     AlertDialog(onDismissRequest=cancel,title={Text(if(mono) "Derinlik ölçümü" else "Gözetimli yönlendirme")},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(p.model.title,color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
+            Text(p.model.title+if(p.compact) " · 256 × 256" else "",color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
             Text(when {
                 mono -> "Bu deneyde ok, çift ton ve dönüş anonsu kapalı."
                 calibrated -> "Ok ve çift ton önerilen yönü, tek ton tehlikeyi bildirir."
@@ -70,7 +72,7 @@ import kotlin.math.roundToInt
 @Composable internal fun RoutePage(p:Preferences,experiment:Boolean,ar:ArStatus,live:StartLive) {
     val ctx=LocalContext.current
     val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
-    var accelerated by remember { mutableStateOf(false) }
+    var runtime by remember { mutableStateOf(dev.adim.lab.model.RuntimeMode.CPU) }
     var mono by remember { mutableStateOf(false) }
     var outdoor by remember { mutableStateOf(hasOutdoor) }
     var gps by remember { mutableStateOf(!experiment) }
@@ -80,12 +82,12 @@ import kotlin.math.roundToInt
     val ready=!gps || route!=null
     if(confirm) StartConfirmation(p,loadProfile(ctx).calibrated,ar,mono,ready,{confirm=false}) {
         confirm=false
-        if(ready) live(p.model,true,accelerated,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor))
+        if(ready) live(p.model,true,false,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor).copy(runtime=runtime))
     }
     Text("Aktif model · ${p.model.title}",color=MaterialTheme.colorScheme.primary)
     if(experiment) Block {
         Text("Yalnızca bu oturum için",fontWeight=Bold)
-        Toggle("Donanım hızlandırma","NNAPI ile işlem süresini dene. Destek telefona bağlı.",accelerated) { accelerated=it }
+        RuntimePicker(runtime,p.model) { runtime=it }
         Toggle("Tek kameradan derinlik","AR noktalarını kullanır. Ok, yön sesi ve dönüş anonsu kapalıdır.",mono) { mono=it }
         if(mono && hasOutdoor) {
             val variants=listOf("Dış mekân · 238 × 238","Göreli derinlik · 8 bit")

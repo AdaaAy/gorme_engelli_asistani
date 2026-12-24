@@ -84,11 +84,12 @@ internal enum class Screen(val title:String) {
 }
 
 @Composable internal fun Home(prefs:Preferences,ar:ArStatus,calibrated:Boolean,pick:(Model)->Unit,
-                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit) {
+                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit,small:(Boolean)->Unit) {
     val c=MaterialTheme.colorScheme
     val simple=ar==ArStatus.CAMERA
     val ink=Color(0xff062c2c)
     ModelPicker(prefs.model,pick)
+    if(prefs.model==Model.SWIFT) Block { SwiftOption(prefs.smallSwift,small) }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
         .background(Brush.linearGradient(listOf(Color(0xff84f2cf),Color(0xff46daca))))
         .clickable(role=Role.Button,onClick=if(simple) camera else guide)

@@ -15,7 +15,10 @@ data class FieldOptions(val feedback:Feedback=Feedback(), val settings:Settings=
                         val accessible:Boolean=false,val quickCapture:Boolean=false,
                         val guiding:Boolean=false,val route:FootRoute?=null,
                         val profile:SoundProfile=SoundProfile(),val reroute:Boolean=false,
-                        val monocular:Boolean=false,val outdoor:Boolean=false)
+                        val monocular:Boolean=false,val outdoor:Boolean=false,
+                        val compareDepth:Boolean=false,val compact:Boolean=false,
+                        val runtime:dev.adim.lab.model.RuntimeMode=dev.adim.lab.model.RuntimeMode.CPU,
+                        val previewAR:Boolean=false,val speedTest:Boolean=false)
 
 /** Owns all decisions. Only one writer at a time, independent of neural inference. */
 internal class Observation(
@@ -23,7 +26,7 @@ internal class Observation(
     private val options:FieldOptions,
     private val log:SessionLog,
     private val render:(Scene,Long)->Unit,
-    info:(String)->Unit,invalidateAudio:()->Unit={}
+    info:(String)->Unit,private val meter:DepthMeter?=null,invalidateAudio:()->Unit={}
 ):Closeable {
     private val nav=Navigator(options.settings)
     private val signals=Signals(ctx,options.feedback,{ log.row("signals",it) },info,options.guiding,options.profile,invalidateAudio)
@@ -88,6 +91,7 @@ internal class Observation(
         if (t-(captured ?: start)>350_000_000L || (captured!=null && captured>t)) {
             nav.reset()
             publish(Scene(c.stamp,Alert(Risk.STALE),c.coverage,c.points.size),t)
+            meter?.record(DepthEvent.LATE)
             log.row("events","$t,late_depth")
             return
         }

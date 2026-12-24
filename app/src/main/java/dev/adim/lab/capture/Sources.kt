@@ -29,6 +29,9 @@ data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val 
                   val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList())
 
 interface Sink {
+    val meter:DepthMeter? get()=null
+    val compareDepth:Boolean get()=false
+    fun preview(stream:androidx.camera.core.Preview?) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
     fun anchorChanged(session:Int) {}
@@ -54,6 +57,7 @@ class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
     private val worker = Executors.newSingleThreadExecutor()
     private val alive = AtomicBoolean(true)
     private var provider: ProcessCameraProvider? = null
+    private val stream=androidx.camera.core.Preview.Builder().build()
     @Suppress("DEPRECATION")
     private val analysis = ImageAnalysis.Builder()
         .setTargetResolution(Size(640,480))
@@ -66,7 +70,13 @@ class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
             try {
                 val p = future.get()
                 provider = p
-                val camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, analysis)
+                val camera = try {
+                    p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, analysis,stream)
+                        .also { sink.preview(stream) }
+                } catch (_:IllegalArgumentException) {
+                    p.unbind(stream,analysis)
+                    p.bindToLifecycle(owner,CameraSelector.DEFAULT_BACK_CAMERA,analysis)
+                }
                 val realtime = isRealtime(camera.cameraInfo)
                 var last = 0L
                 analysis.setAnalyzer(worker) { image ->
@@ -74,7 +84,7 @@ class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
                         val start = now()
                         if (!alive.get()) return@setAnalyzer
                         sink.cameraTick()
-                        if (start - last < 80_000_000 || !sink.wantRgb(start)) return@setAnalyzer
+                        if (start - last < 60_000_000 || !sink.wantRgb(start)) return@setAnalyzer
                         last = start
                         val stamp = image.imageInfo.timestamp
                         val bmp = image.toBitmap().oriented(image.imageInfo.rotationDegrees)
@@ -95,7 +105,8 @@ class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
     override fun close() {
         alive.set(false)
         analysis.clearAnalyzer()
-        provider?.unbind(analysis)
+        stream.setSurfaceProvider(null)
+        provider?.unbind(analysis,stream)
         worker.shutdown()
     }
 }
@@ -110,6 +121,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     private var anchor:Anchor?=null
     private var epoch=0
     private var lastDepthStamp=0L
+    private var lastFullStamp=0L
     private val thread = Thread(::read, "adim-raw-depth").apply { start() }
 
     private fun read() {
@@ -126,8 +138,16 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
             val degrees = props[CameraCharacteristics.SENSOR_ORIENTATION] ?: 90
             val realtime = props[CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE] ==
                 CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
+            val compare=sink.compareDepth && !sink.monocular
+            check(!compare || s.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                "İşlenmiş derinlik desteklenmiyor. Karşılaştırmayı kapatıp tekrar dene."
+            }
             s.configure(Config(s).apply {
-                depthMode = if(sink.monocular) Config.DepthMode.DISABLED else Config.DepthMode.RAW_DEPTH_ONLY
+                depthMode = when {
+                    sink.monocular -> Config.DepthMode.DISABLED
+                    compare -> Config.DepthMode.AUTOMATIC
+                    else -> Config.DepthMode.RAW_DEPTH_ONLY
+                }
                 textureUpdateMode = Config.TextureUpdateMode.EXPOSE_HARDWARE_BUFFER
                 planeFindingMode = Config.PlaneFindingMode.DISABLED
                 lightEstimationMode = Config.LightEstimationMode.DISABLED
@@ -174,6 +194,13 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     }
                 }
                 val ok=trackingCamera && anchor?.trackingState==TrackingState.TRACKING
+                val state=when {
+                    ok -> "TRACKING"
+                    trackingCamera -> "ANCHOR"
+                    else -> cam.trackingFailureReason.name
+                }
+                sink.meter?.track(state)
+                if(!ok) sink.meter?.record(DepthEvent.NO_TRACK)
                 if (tracking != ok) {
                     tracking = ok
                     sink.tracking(ok,if(ok) "VIO · Derinlik bekleniyor" else "Takip yok · ${cam.trackingFailureReason}")
@@ -183,7 +210,10 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     anchor!!.pose.inverse().compose(cameraPose).toMatrix(m,0)
                     View(m,epoch)
                 } else null
-                if (!sink.monocular && view!=null) readDepth(f,view,start,capture(f.androidCameraTimestamp,start,realtime))
+                if (!sink.monocular && view!=null) {
+                    readDepth(f,view,start,capture(f.androidCameraTimestamp,start,realtime))
+                    if(compare) measureFull(f,start)
+                }
                 if (start-lastRgb<80_000_000L || converting.get() || !sink.wantRgb(start)) continue
                 try {
                     val intr=cam.imageIntrinsics
@@ -235,13 +265,28 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
             }
         }
     }
+    private fun measureFull(frame:Frame,start:Long) {
+        try {
+            frame.acquireDepthImage16Bits().use { z ->
+                if(depthReject(frame.timestamp,z.timestamp,lastFullStamp)!=null) {
+                    sink.meter?.record(DepthEvent.FULL_OLD)
+                    return
+                }
+                lastFullStamp=z.timestamp
+                sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
+            }
+        } catch (_:NotYetAvailableException) { sink.meter?.record(DepthEvent.FULL_WAITING) }
+    }
     private fun readDepth(frame: Frame,view:View,start:Long,cameraTime:Long?) {
         try {
             frame.acquireRawDepthImage16Bits().use { z ->
                 val offset=frame.timestamp-z.timestamp
-                if (z.timestamp<=lastDepthStamp || offset !in -25_000_000L..250_000_000L) return
+                depthReject(frame.timestamp,z.timestamp,lastDepthStamp)?.let { sink.meter?.record(it); return }
                 frame.acquireRawDepthConfidenceImage().use { conf ->
-                    if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) return
+                    if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) {
+                        sink.meter?.record(DepthEvent.PAIR)
+                        return
+                    }
                     // Raw depth is registered to texture coordinates, not the rotated preview.
                     val intrinsics = frame.camera.textureIntrinsics
                     val dims = intrinsics.imageDimensions
@@ -251,11 +296,15 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val center = intrinsics.principalPoint
                     val k = Calibration(focal[0]*sx, focal[1]*sy, center[0]*sx, center[1]*sy)
                     lastDepthStamp=z.timestamp
-                    val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view)
+                    if(sink.compareDepth) sink.meter?.rangeSample(z.timestamp,
+                        DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()))
+                    val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view) { p,coverage ->
+                        sink.meter?.raw(start,p,coverage)
+                    }
                     sink.cloud(data,start,cameraTime?.minus(offset))
                 }
             }
-        } catch (_: NotYetAvailableException) { /* a missing measurement is not free space */ }
+        } catch (_: NotYetAvailableException) { sink.meter?.record(DepthEvent.WAITING) }
     }
     override fun close() { alive.set(false) }
 }

@@ -13,6 +13,33 @@ from review import counts, summary, pull, MODELS, observer_report, import_archiv
 
 
 class TestReview(unittest.TestCase):
+    def test_raw_and_smoothed_are_distinct_and_empty_is_not_clear(self):
+        from review import device_diagnostics
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'diagnostics.csv').write_text(
+                "time_ns,no_track,waiting,duplicate,old,future,pair,raw,full_waiting,full_old,full,late,samples,missing,confidence,range,isolated,kept,raw_center,full_center,raw_age_ms,full_age_ms,nonempty,compare\n"
+                "10,1,0,8,0,0,0,5,3,2,12,0,100,65,35,0,0,0,0,0.9,100,100,0,true\n")
+            lines=[]
+            device_diagnostics(p,lines)
+            self.assertIn("tüm noktalar elendi"," ".join(lines))
+            self.assertIn("işlenmiş %90.00"," ".join(lines))
+
+    def test_benchmark_report_survives_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp); run="1234567890123-abcdef"
+            with zipfile.ZipFile(p/"speed.zip","w") as z:
+                z.writestr(run+"/meta.json",json.dumps(dict(id=run,device="phone",source="BENCH")))
+                z.writestr(run+"/done","1\nSAVED")
+                z.writestr(run+"/bench.csv","model,width,requested,engine,p50_ms,p95_ms,agreement,state\nSWIFT,256,NN,CPU4,122,154,1,CPU_FALLBACK\n")
+            target=p/"test"
+            target.mkdir()
+            target=import_archive(p/"speed.zip",target)
+            summary(target)
+            report=(target/"rapor.md").read_text(encoding="utf-8")
+            self.assertIn("SWIFT | 256 | NN",report)
+            self.assertIn("CPU_FALLBACK",report)
+
     def test_sanpo_surface_shares_are_separate_from_walk8_and_other_engines(self):
         from review import experiments
         with tempfile.TemporaryDirectory() as tmp:

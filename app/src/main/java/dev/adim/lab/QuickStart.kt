@@ -58,7 +58,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             else -> Screen.HOME
         })
     }
-    fun camera()=live(prefs.model,false,false,false,FieldOptions())
+    fun camera()=live(prefs.model,false,false,false,FieldOptions(compact=prefs.compact))
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -129,6 +129,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                 fontWeight=Bold,modifier=Modifier.weight(1f).semantics { heading() })
             if(active) Text(when {
                 exporting || ui.saving -> "Kaydediliyor"
+                ui.benchmark -> "Hız testi"
+                ui.checkDepth -> "Derinlik"
                 ui.replay -> "Karşılaştırma"
                 ui.capture -> "Kayıt"
                 ui.guiding -> if(ui.routed) "Hedefe git" else "Yönlendirme"
@@ -183,12 +185,14 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana sayfaya dön") }
                     }
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,profile,::go)
-                    page==Screen.TOOLS -> ToolsPage(prefs,advanced,{go(Screen.EXPERIMENT)}) {
-                        live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
+                    page==Screen.TOOLS -> ToolsPage(prefs,advanced,{go(Screen.EXPERIMENT)},
+                        {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
+                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))})) {
+                        live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true,compact=prefs.compact))
                     }
                     page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                     else -> Home(prefs,ar,profile.calibrated,{save(prefs.copy(model=it))},
-                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)})
+                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},{save(prefs.copy(smallSwift=it))})
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -208,12 +212,25 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
 @Composable private fun Running(ui:Ui) {
     val colors=MaterialTheme.colorScheme
     when {
+        ui.benchmark -> {
+            Text(ui.title,fontSize=22.sp,fontWeight=Bold)
+            Text(ui.status)
+            LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+            Text("Kamera kapalı. Aynı iki yapay görüntü farklı motorlarda işleniyor. Test otomatik biter. Lütfen uygulamayı açık tut.")
+        }
+        ui.checkDepth -> {
+            Text("AR derinlik testi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
+            Text("Sabit bir yerde dur. Desenli zemini görecek şekilde telefonu yavaşça yana taşı. 30 saniye sonra durdur. Uyarı ve yönlendirme kapalı.")
+            DiagnosticsPanel(ui)
+            Preview(ui,false) {}
+        }
         ui.capture -> {
             Text(if(ui.image==null) "Kamera bekleniyor…" else "Kalan süre · ${(30-ui.elapsed).coerceAtLeast(0)} sn",
                 fontSize=24.sp,fontWeight=Bold)
             LinearProgressIndicator(progress={ (ui.elapsed/30f).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
             Text(if (ui.rgbOnly) "Yalnız kamera · Engel uyarısı kapalı" else "Kamera ve derinlik · Engel uyarısı kapalı")
             Preview(ui,false) {}
+            DiagnosticsPanel(ui)
             Text("Kayıt bitince karşılaştırma kendiliğinden başlar. Erken durdurursanız kaydı geçmişten seçebilirsiniz.")
         }
         ui.replay -> {
@@ -228,6 +245,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             var overlay by remember { mutableStateOf(true) }
             Text(ui.title,fontSize=20.sp,fontWeight=Bold)
             Preview(ui,overlay) { overlay=!overlay }
+            LiveMetrics(ui)
+            if(overlay && ui.preview!=null && ui.overlay!=null) Text("Tahmini büyütmek veya küçültmek için küçük görüntüye dokun.",fontSize=14.sp)
             Text("Yalnızca yüzey tahmini. Mesafe ölçümü ve engel uyarısı yok.",color=colors.tertiary)
             Text("${ui.frames} kare işlendi · ${ui.elapsed} sn")
         }
@@ -237,7 +256,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
         }
     }
-    if (!ui.replay && !ui.rgbOnly && !ui.hasDepth) Text("Derinlik bekleniyor. Telefonu yavaşça yana hareket ettirin.",color=colors.tertiary)
+    if (!ui.benchmark && !ui.replay && !ui.rgbOnly && !ui.hasDepth) Text("Derinlik bekleniyor. Telefonu yavaşça yana hareket ettirin.",color=colors.tertiary)
     ui.quality?.issue?.let { Text(it,color=colors.tertiary) }
 }
 
@@ -252,6 +271,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             ui.replay && ui.rgbOnly -> Text("Dört model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
+            ui.benchmark -> if(ui.review==null) Text("Hız testi tamamlanmadı.") else Unit
             ui.rgbOnly && !ui.capture && !ui.replay -> Text("Kamera testi · ${ui.frames} kare işlendi. Derinlik ölçülmedi.")
             ui.capture -> Text("Otomatik karşılaştırma başlamadı. Kayıt varsa geçmişten seçin.")
             (ui.accessible || ui.guiding) && !ui.hasDepth -> Text("Derinlik alınamadı. Engel testi doğrulanamadı.",color=colors.tertiary)
@@ -261,6 +281,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             ui.accessible && ui.frames==0 -> Text("Model sonucu yok. Testi tekrarlayın.",color=colors.tertiary)
             ui.accessible -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi.")
         }
+        ui.review?.let { Text(it) }
         Times(ui)
         Text("Ölçümler telefonda. ZIP raporunda görüntü bulunmaz.",
             fontSize=14.sp,lineHeight=20.sp,color=colors.onSurfaceVariant)
@@ -285,6 +306,13 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     }
     Block {
         Text(run.title,fontWeight=Bold)
+        run.summary?.let { summary ->
+            var expanded by remember(run.id) { mutableStateOf(false) }
+            Text(if(expanded) summary else summary.lineSequence().take(2).joinToString("\n"),fontSize=14.sp)
+            if(summary.lines().size>2) TextButton(onClick={expanded=!expanded}) {
+                Text(if(expanded) "Özeti daralt" else "Analizi göster")
+            }
+        }
         run.outcome?.hint?.let { Text(it,color=MaterialTheme.colorScheme.tertiary) }
         Text("$date · ${run.id.takeLast(6)}",color=MaterialTheme.colorScheme.onSurfaceVariant)
         Row(verticalAlignment=Alignment.CenterVertically) {

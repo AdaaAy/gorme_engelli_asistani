@@ -70,7 +70,8 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
     }
     var model by remember { mutableStateOf<Model?>(prefs.model) }
     var depth by remember { mutableStateOf(false) }
-    var gpu by remember { mutableStateOf(false) }
+    var runtime by remember { mutableStateOf(dev.adim.lab.model.RuntimeMode.CPU) }
+    var compareDepth by remember { mutableStateOf(false) }
     var save by remember { mutableStateOf(false) }
     var overlay by remember { mutableStateOf(true) }
     var compare by remember { mutableStateOf(false) }
@@ -149,10 +150,12 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                     MapPanel(ui)
                 }
                 if (ui.running) {
+                    if(!field) DiagnosticsPanel(ui)
                     ui.quality?.issue?.let { Text(it,color=amber,fontSize=16.sp) }
                     ui.feedback?.let { Text(it,color=muted,fontSize=13.sp) }
                 }
                 ui.error?.let { Text(it,color=coral,fontSize=14.sp) }
+                if(!ui.running) ui.review?.let { Block { Text(it,color=white) } }
                 if (ui.results.isNotEmpty() && compare) {
                     Block {
                         Text("İşlem süresi · ms",fontWeight=Bold,color=white)
@@ -173,12 +176,15 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                         Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
                             model=Model.entries.getOrNull(it)
                             model?.let { picked -> update(prefs.copy(model=picked)) }
-                            gpu=false
+                            runtime=dev.adim.lab.model.RuntimeMode.CPU
                         }
-                        model?.let { Text(it.description,color=muted,fontSize=13.sp) }
+                        model?.let {
+                            Text(if(prefs.compact) "SANPO · 10. tur · 256 × 256" else it.description,color=muted,fontSize=13.sp)
+                            if(it==Model.SWIFT) SwiftOption(prefs.smallSwift) { small -> update(prefs.copy(smallSwift=small)) }
+                        }
                         if (!field) Toggle("ARCore Raw Depth","Açıksa kamera görüntüsüne mesafe ölçümü ekler.",depth) { depth=it }
-                        if (model?.split==false) Toggle("NNAPI deneyi","Modeli cihazın hızlandırıcısıyla çalıştırmayı dener.",gpu) { gpu=it }
-                        else if(model!=null) Toggle("İki aşamalı ONNX","Modeli iki parçada işler. Hız farkını ölçmek için açın.",gpu) { gpu=it }
+                        if(depth && !field) Toggle("İşlenmiş derinliği de ölç","Ham ve işlenmiş kapsama aynı oturumda ölçülür. İşlenmiş veri yön kararına girmez.",compareDepth) { compareDepth=it }
+                        model?.let { RuntimePicker(runtime,it) { mode -> runtime=mode } }
                         if (!field) Toggle("Karşılaştırma kaydı","En çok 90 kare · cihazda saklanır",save) { save=it }
                         if (save && !field) Text("Yüz ve plaka içermeyen izinli sahneler seçin. AR açıksa kamera pozu ve 3B noktalar da kaydedilir. Kayıt siz silene kadar cihazda kalır.",fontSize=12.sp,color=amber)
                     }
@@ -212,9 +218,11 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
             Button(onClick={
                 if (ui.running) lab.stop()
                 else if (compare && current!=null) lab.start(null,false,false,false,current)
-                else live(model,field || depth,gpu,save && !field,
+                else live(model,field || depth,false,save && !field,
                     FieldOptions(if(field || (depth && cues)) Feedback(speech,sound,vibration) else Feedback(),
-                        Settings(bodyWidth=widths[body]),field))
+                        Settings(bodyWidth=widths[body]),field,
+                        compareDepth=!field && depth && compareDepth,
+                        compact=model==Model.SWIFT && prefs.compact,runtime=runtime,previewAR=depth && !field))
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)
@@ -234,12 +242,14 @@ private fun Clip.label(): String {
 @Composable internal fun Preview(ui: Ui,overlay: Boolean,toggle: ()->Unit) {
     var time by remember { mutableLongStateOf(now()) }
     LaunchedEffect(ui.running) { while (ui.running) { time=now();delay(150) } }
-    val old = ui.running && !ui.replay && ui.measuredAt>0 && time-ui.measuredAt>500_000_000
+    val old = ui.running && !ui.replay && ui.measuredAt>0 && time-ui.measuredAt>300_000_000
     val d = ui.depth?.takeIf { time-ui.depthAt<450_000_000 }
     Box(Modifier.fillMaxWidth().height(if(ui.running) 338.dp else 216.dp).clip(shape)
         .background(Brush.verticalGradient(listOf(panel,Color(0xff0c2026)))).border(1.dp,line,shape)) {
         val image = ui.image
-        if (image==null) {
+        if(ui.running && (ui.preview!=null || ui.liveFrame!=null)) {
+            LiveImages(ui,overlay,old)
+        } else if (image==null) {
             Canvas(Modifier.fillMaxSize()) {
                 for (i in -6..6) drawLine(line,Offset(size.width*.5f+i*size.width*.035f,size.height*.44f),
                     Offset(size.width*.5f+i*size.width*.24f,size.height),1.3f)
@@ -257,9 +267,9 @@ private fun Clip.label(): String {
             }
         }
         Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            Chip(if(old) "ESKİ KARE" else ui.title,if(old) amber else white)
+            Chip(if(old) "TAHMİN GECİKTİ" else ui.title,if(old) amber else white)
             Spacer(Modifier.weight(1f))
-            if (!ui.capture) IconButton(onClick=toggle,modifier=Modifier.background(bg.copy(.82f),CircleShape)) {
+            if (!ui.capture && !ui.checkDepth) IconButton(onClick=toggle,modifier=Modifier.background(bg.copy(.82f),CircleShape)) {
                 Icon(if(overlay) Icons.Rounded.Layers else Icons.Rounded.LayersClear,
                     if(overlay) "Maskeyi gizle" else "Maskeyi göster",tint=if(overlay) green else muted)
             }

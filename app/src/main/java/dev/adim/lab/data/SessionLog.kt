@@ -60,7 +60,7 @@ fun health(ctx: Context) = Health(
 
 /** Redacted numeric telemetry by default. Photos only for an explicit clip. */
 class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, val error: (Exception)->Unit,
-                 guiding:Boolean=false) : Closeable {
+                 guiding:Boolean=false, depthCheck:Boolean=false) : Closeable {
     private val id = System.currentTimeMillis().toString()+"-"+UUID.randomUUID().toString().take(6)
     val dir = File(root(ctx),id).apply { check(mkdirs()) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -74,10 +74,10 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
     private val pending=AtomicInteger()
     private val geometry=File(dir,"geometry")
     init {
-        val meta = JSONObject().put("schema",5).put("id",id).put("device",Build.MODEL)
+        val meta = JSONObject().put("schema",6).put("id",id).put("device",Build.MODEL)
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
-            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding)
+            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck)
         if (clip!=null) meta.put("rgbOnly",clip.rgbOnly)
             .put("comparisonModels",org.json.JSONArray(Model.entries.map { it.name }))
         File(dir,"meta.json").writeText(meta.toString(2))
@@ -154,9 +154,11 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         }
     }
 
-    fun fingerprint(ctx: Context, models: List<Model>, extras:Map<String,String> = emptyMap()) = enqueue {
+    fun summary(text:String) = enqueue { File(dir,"summary.txt").writeText(text) }
+
+    fun fingerprint(ctx: Context, models: List<Model>, extras:Map<String,String> = emptyMap(),compact:Boolean=false) = enqueue {
         val hashes = JSONObject()
-        for ((name,file) in models.associate { it.name to it.asset } + extras) {
+        for ((name,file) in models.associate { it.name to if(compact && it==Model.SWIFT) dev.adim.lab.model.SMALL_SWIFT else it.asset } + extras) {
             val digest = MessageDigest.getInstance("SHA-256")
             ctx.assets.open("models/"+file).use {
                 val block = ByteArray(65536)

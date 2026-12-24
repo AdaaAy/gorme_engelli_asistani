@@ -1,6 +1,6 @@
-# Adım Lab 0.8 · Dört SANPO modeliyle Android saha deneyi
+# Adım Lab 0.9 · Dört SANPO modeliyle Android saha deneyi
 
-**Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.8.0
+**Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.9.0
 
 Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve isteğe bağlı GPS rotasıyla birlikte inceliyor. Göğüs kamerası görüntülerinde eğittiğimiz dört modelin taşıt yolunu ne sıklıkla kaldırım sandığını ölçüyoruz. Katkı isteklerini bu dala yönlendirin.
 
@@ -10,6 +10,15 @@ Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve i
 | [PIDNet-S eğitimi](sanpo_colab/README.md) | Veri hazırlığı, Colab, eğitim ayarları ve tur seçimi |
 | [Dört modelin sonuçları](docs/results/sanpo/dort_model.md) | Doğrulama ve stres ölçümleri, sınıf hataları ve sınırlamalar |
 | [Android kurulumu](#yeniden-üretme) ve [deney planı](docs/YON-05.md) | APK üretimi, model karşılaştırma, GPS ve ses deneyleri |
+
+## 0.9.0 sürümünü deneme
+
+[APK dosyasını indir](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/adim-lab-v0.9.0-sanpo/Adim-Lab-0.9.0-SANPO-debug.apk) · [Geliştirici araçları](docs/screens/tools.png) · [Deneyler ve ölçümler](docs/ADIM-09.md)
+
+1. Ana sayfada **SwiftNet-R18** seçin. **SwiftNet · 256 × 256** seçeneği aynı ağırlıklarla daha küçük bir giriş kullanır. İlk kurulumda kapalıdır. Dört model karşılaştırması her zaman tam boyutlu modelleri kullanır.
+2. **Ayarlar → Geliştirici araçları → Telefon hız testi** seçili modeli gerçek kamerayı açmadan ölçer. SwiftNet için iki boyut da denenir. Sonuçlar yalnızca o telefona aittir. Çalışacak motoru **Canlı test ve kayıtlar** içinde ayrıca seçebilirsiniz.
+3. AR destekli telefonda **AR derinlik testi** ile 30 saniye ölçün. Gören bir gözlemciyle sabit bir noktada durun. Aydınlık ve dokulu zemini görecek şekilde telefonu yavaşça yana hareket ettirin. **Durdur ve kaydet** ardından **Son raporu ZIP olarak kaydet** seçin. Fotoğraf kaydedilmez. Yönlendirme için ayrıca gözetimli saha testi gerekir.
+4. Canlı kamerada tahmini kendi kaynak karesiyle birlikte büyütmek için küçük görüntüye dokunun. Kamera hızı ile güncel yüzey tahmini hızı ayrı gösterilir.
 
 ## Hangi modeli kullanıyoruz?
 
@@ -120,6 +129,7 @@ uv pip install --python .tools/surfaces-env/Scripts/python.exe onnx==1.17.0 onnx
 .\.tools\py\Scripts\python.exe tools/prepare_models.py
 .\.tools\py\Scripts\python.exe tools/smoke.py --samples-only
 .\.tools\surfaces-env\Scripts\python.exe tools/export_sanpo.py
+.\.tools\surfaces-env\Scripts\python.exe tools/swift_mobile.py
 .\.tools\py\Scripts\python.exe tools/smoke.py
 .\tools\prepare_experiments.ps1
 .\.tools\py\Scripts\python.exe tools/test_review.py

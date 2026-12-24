@@ -106,5 +106,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
         }
     }
     if(ui.routed) Attribution()
+    LiveMetrics(ui)
+    DiagnosticsPanel(ui)
     if(scene!=null) MapPanel(ui)
 }

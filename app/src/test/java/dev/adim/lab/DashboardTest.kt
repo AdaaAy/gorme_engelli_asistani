@@ -72,7 +72,7 @@ class DashboardTest {
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
             ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
-        ui.onNodeWithText("Donanım hızlandırma").assertIsOff()
+        ui.onNodeWithText("CPU · 4 iş parçacığı").assertExists()
         capture("experiments")
         ui.onNodeWithContentDescription("Geri").performClick()
         dev.adim.lab.feedback.storeProfile(ui.activity,SoundProfile(calibrated=true))
@@ -83,6 +83,49 @@ class DashboardTest {
         ui.onNodeWithContentDescription("Geri").performClick()
     }
 
+    @Test fun depthPanelShowsProcessedCoverageWithoutClaimingRawEvidence() {
+        val m=DepthMeter(true)
+        m.track("TRACKING")
+        m.raw(5,PixelStats(50,30,12,3,5,0),0f)
+        m.rangeSample(8,.36f)
+        m.smooth(5,.78f,8)
+        val state=Ui(diagnostics=m.snapshot(6),depthHz=5.0)
+        ui.runOnIdle {
+            ui.activity.setContent {
+                MaterialTheme(colorScheme=darkColorScheme()) {
+                    Surface { Column { DiagnosticsPanel(state) } }
+                }
+            }
+        }
+        ui.onNodeWithText("Kare geldi.",substring=true).assertExists()
+        ui.onNodeWithText("Ölçüm ayrıntıları").performClick()
+        ui.onNodeWithText("Düşük güven 12",substring=true).assertExists()
+        ui.onNodeWithText("Eşzamanlı 1 çift",substring=true).assertExists()
+    }
+
+    @Test fun diagnosticStartsWithoutModelRecordingOrGuidance() {
+        var checked=false
+        simulated(ArStatus.READY) { m,ar,fast,save,o ->
+            check(m==null && ar && !fast && !save && !o.guiding && o.compareDepth && !o.monocular)
+            checked=true
+        }
+        tools()
+        capture("tools")
+        ui.onNodeWithText("AR derinlik testi").performScrollTo().performClick()
+        ui.runOnIdle { check(checked) }
+    }
+    @Test fun smallSwiftIsOptInAndDoesNotLeakToAnotherModel() {
+        val options=mutableListOf<FieldOptions>()
+        simulated(ArStatus.CAMERA) { _,_,_,_,o -> options.add(o) }
+        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
+        ui.onNodeWithText("SwiftNet-R18").performClick()
+        ui.onNodeWithText("SwiftNet · 256 × 256").assertIsOff().performClick()
+        ui.onNodeWithText("Canlı kamerayı aç").performScrollTo().performClick()
+        ui.onNodeWithText("SwiftNet-R18").performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("Canlı kamerayı aç").performScrollTo().performClick()
+        ui.runOnIdle { check(options.map { it.compact }==listOf(true,false)) }
+    }
     @Test fun navigationRequiresConsentAndGpsIsOptional() {
         var start:FieldOptions?=null
         var selected:Model?=null

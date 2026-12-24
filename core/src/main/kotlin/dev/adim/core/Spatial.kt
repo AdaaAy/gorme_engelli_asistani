@@ -54,11 +54,31 @@ data class Semantics(val lens: Lens, val mask: Mask, val captureNs: Long, val ar
 
 data class Cloud(val stamp: Long,val view: View,val points: List<Point>,val coverage: Float)
 object DepthProjector {
-    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): Cloud {
+    // Diagnostic only. Never turn interpolated pixels into independent obstacle evidence.
+    fun fullCoverage(w:Int,h:Int,depth:Plane):Float {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val inc=ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
+        var n=0
+        var valid=0
+        for (v in 0 until h step inc) for (u in 0 until w step inc) {
+            if(u !in w/4 until 3*w/4 || v !in h/4 until 3*h/4) continue
+            n++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm in 200..6000) valid++
+        }
+        return valid.toFloat()/n.coerceAtLeast(1)
+    }
+    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View,
+               metrics:((PixelStats,Float)->Unit)?=null): Cloud {
         require(k.fx>0 && k.fy>0 && w>0 && h>0)
         val data = depth.buf.order(ByteOrder.LITTLE_ENDIAN)
         val inc = ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
         val points = ArrayList<Point>(min(w*h,22000))
+        var missing=0
+        var confidence=0
+        var range=0
+        var isolated=0
+        var samples=0
         var centre = 0
         var observed = 0
         fun distance(x:Int,y:Int):Int {
@@ -68,18 +88,23 @@ object DepthProjector {
         for (v in 0 until h step inc) for (u in 0 until w step inc) {
             val middle=u in w/4 until 3*w/4 && v in h/4 until 3*h/4
             if (middle) centre++
-            val mm=distance(u,v)
-            if (mm !in 200..6000) continue
+            samples++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm==0) { missing++; continue }
+            if((conf.buf[conf.index(u,v)].toInt() and 255)<128) { confidence++; continue }
+            if(mm !in 200..6000) { range++; continue }
             val tolerance = max(65,mm/20)
             if (!(u>0 && abs(distance(u-1,v)-mm)<tolerance ||
                     u+1<w && abs(distance(u+1,v)-mm)<tolerance ||
                     v>0 && abs(distance(u,v-1)-mm)<tolerance ||
-                    v+1<h && abs(distance(u,v+1)-mm)<tolerance)) continue
+                    v+1<h && abs(distance(u,v+1)-mm)<tolerance)) { isolated++; continue }
             if (middle) observed++
             val z = mm*.001f
             points.add(view.world((u-k.cx)*z/k.fx,(k.cy-v)*z/k.fy,z))
         }
-        return Cloud(stamp,view,points,observed.toFloat()/centre.coerceAtLeast(1))
+        val coverage=observed.toFloat()/centre.coerceAtLeast(1)
+        metrics?.invoke(PixelStats(samples,missing,confidence,range,isolated,points.size),coverage)
+        return Cloud(stamp,view,points,coverage)
     }
 }
 
