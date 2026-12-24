@@ -42,11 +42,11 @@ class TemporalRiskAssessorTest {
     private val person = obstacle(ObstacleClass.PERSON, 0.9f)
 
     @Test
-    fun warmUp_isStopAndScan_untilWindowIsFull() {
+    fun emptyDetections_neverApproveWalking() {
         repeat(thresholds.windowFrames - 1) {
             assertEquals(Reason.LOW_CONFIDENCE, (step() as Guidance.StopAndScan).reason)
         }
-        assertTrue(step() is Guidance.Clear)
+        assertTrue(step() is Guidance.StopAndScan)
     }
 
     @Test
@@ -99,7 +99,7 @@ class TemporalRiskAssessorTest {
     @Test
     fun veryLowConfidence_isIgnored() {
         warmUp()
-        assertTrue(step(obstacle(ObstacleClass.PERSON, 0.1f)) is Guidance.Clear)
+        assertTrue(step(obstacle(ObstacleClass.PERSON, 0.1f)) is Guidance.StopAndScan)
     }
 
     @Test
@@ -110,8 +110,8 @@ class TemporalRiskAssessorTest {
 
         // Titreme: tutarlı engel bir karede kayboldu → emin değiliz, "temiz" deme.
         assertEquals(Reason.LOW_CONFIDENCE, (step() as Guidance.StopAndScan).reason)
-        // Pencere yeniden boşalınca Clear.
-        assertTrue(step() is Guidance.Clear)
+        // Pencere boşalsa bile geçiş izni yok.
+        assertTrue(step() is Guidance.StopAndScan)
     }
 
     @Test

@@ -19,7 +19,7 @@ import com.gormeasistani.perception.detection.ObstacleClass
  *  2. Henüz tutarlı olmayan aday, az önce tutarlıyken kaybolan engel (titreme) veya düşük
  *     güvenli tespit varsa → `StopAndScan(LOW_CONFIDENCE)`.
  *  3. Pencere henüz dolmadıysa (açılış) → `StopAndScan(LOW_CONFIDENCE)`.
- *  4. Aksi halde `Clear`.
+ *  4. Boş tespit, geçilebilir alan kanıtı değildir → `StopAndScan(LOW_CONFIDENCE)`.
  *
  * Durumludur; tek thread'den, kare sırasıyla çağrılmalıdır.
  */
@@ -34,9 +34,6 @@ class TemporalRiskAssessor(private val thresholds: RiskThresholds) : RiskAssesso
     override fun update(detections: DetectionResult, depth: DepthMap?): Guidance {
         val timestampNs = detections.frameTimestampNs
         val confirmed = detections.detections.filter { it.confidence >= thresholds.confirmedConfidence }
-        val hasUncertain = detections.detections.any {
-            it.confidence >= thresholds.uncertainConfidence && it.confidence < thresholds.confirmedConfidence
-        }
 
         val currentKeys = confirmed.mapTo(mutableSetOf()) { keyOf(it) }
         remember(currentKeys)
@@ -46,12 +43,8 @@ class TemporalRiskAssessor(private val thresholds: RiskThresholds) : RiskAssesso
             return warnOrStop(timestampNs, consistent, depth)
         }
 
-        val unsettled = confirmed.isNotEmpty() || hasUncertain || lostConsistentObstacle(currentKeys)
-        return if (unsettled || window.size < thresholds.windowFrames) {
-            Guidance.StopAndScan(timestampNs, Guidance.StopAndScan.Reason.LOW_CONFIDENCE)
-        } else {
-            Guidance.Clear(timestampNs)
-        }
+        // Nesne yokluğu veya yalnız yüzey maskesi, geçilebilirlik kanıtı değildir.
+        return Guidance.StopAndScan(timestampNs, Guidance.StopAndScan.Reason.LOW_CONFIDENCE)
     }
 
     override fun reset() {
@@ -86,7 +79,4 @@ class TemporalRiskAssessor(private val thresholds: RiskThresholds) : RiskAssesso
 
     private fun hitsOf(key: ObstacleKey): Int = window.count { key in it }
 
-    /** Pencerede tutarlı sayılan ama bu karede görünmeyen engel var mı? (tek kare kaçırma = emin değiliz) */
-    private fun lostConsistentObstacle(currentKeys: Set<ObstacleKey>): Boolean =
-        window.flatten().toSet().any { it !in currentKeys && hitsOf(it) >= thresholds.requiredHits }
 }
