@@ -31,8 +31,10 @@ data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val 
 interface Sink {
     val meter:DepthMeter? get()=null
     val compareDepth:Boolean get()=false
-    val probeRejected:Boolean get()=false
+    val depthTest:Boolean get()=false
     fun rejected(frame:RejectedDepth) {}
+    fun centre(row:String) {}
+    fun testCloud(data:Cloud) {}
     fun preview(stream:androidx.camera.core.Preview?) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
@@ -276,6 +278,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 }
                 lastFullStamp=z.timestamp
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
+                if(sink.depthTest) sink.centre(DepthProjector.centre(z.width,z.height,z.planes[0].plane())
+                    .csv(start,"FULL",null,frame.timestamp,z.timestamp))
             }
         } catch (_:NotYetAvailableException) { sink.meter?.record(DepthEvent.FULL_WAITING) }
     }
@@ -285,7 +289,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 val offset=frame.timestamp-z.timestamp
                 depthReject(frame.timestamp,z.timestamp,lastDepthStamp)?.let {
                     sink.meter?.record(it)
-                    if(it==DepthEvent.OLD && sink.probeRejected) {
+                    if(it==DepthEvent.OLD && sink.depthTest) {
                         // Missing confidence must not turn an OLD frame into WAITING.
                         val conf=try { frame.acquireRawDepthConfidenceImage() } catch(_:NotYetAvailableException) { null }
                         if(conf==null) probe(it,frame,z,null) else conf.use { c -> probe(it,frame,z,c) }
@@ -293,9 +297,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     return
                 }
                 frame.acquireRawDepthConfidenceImage().use { conf ->
-                    if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) {
+                    val pairing=depthPairing(frame.timestamp,z.timestamp,conf.timestamp,
+                        z.width==conf.width && z.height==conf.height,sink.depthTest)
+                    if (pairing==null) {
                         sink.meter?.record(DepthEvent.PAIR)
-                        if(sink.probeRejected) probe(DepthEvent.PAIR,frame,z,conf)
+                        if(sink.depthTest) probe(DepthEvent.PAIR,frame,z,conf)
                         return
                     }
                     // Raw depth is registered to texture coordinates, not the rotated preview.
@@ -312,7 +318,17 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view) { p,coverage ->
                         sink.meter?.raw(start,p,coverage)
                     }
-                    sink.cloud(data,start,cameraTime?.minus(offset))
+                    if(sink.depthTest) {
+                        val d=z.planes[0].plane()
+                        val c=conf.planes[0].plane()
+                        fun note(name:String,m:CentreDepth,orphans:Int?=null)=
+                            sink.centre(m.csv(start,name,pairing,frame.timestamp,z.timestamp,orphans))
+                        note("RAW",DepthProjector.centre(z.width,z.height,d,c),DepthProjector.orphans(z.width,z.height,d,c))
+                        note("RAW_ANY",DepthProjector.centre(z.width,z.height,d))
+                    }
+                    // A frame-matched pair is measured but never enters the alert chain.
+                    if(pairing==DepthPairing.EXACT) sink.cloud(data,start,cameraTime?.minus(offset))
+                    else sink.testCloud(data)
                 }
             }
         } catch (_: NotYetAvailableException) { sink.meter?.record(DepthEvent.WAITING) }

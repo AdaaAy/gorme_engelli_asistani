@@ -124,6 +124,30 @@ data class RejectedDepth(
     }
 }
 
+enum class DepthPairing { EXACT, FRAME }
+
+/**
+ * ARCore reprojects the last raw depth to the current camera pose and keeps the older timestamp.
+ * On SM-X210 the confidence image carries the current frame time instead. FRAME accepts that case
+ * and is for the AR depth test only. Live guidance still requires EXACT.
+ */
+fun depthPairing(frame:Long,depth:Long,confidence:Long,sameSize:Boolean,depthTest:Boolean):DepthPairing? = when {
+    !sameSize -> null
+    depth==confidence -> DepthPairing.EXACT
+    depthTest && kotlin.math.abs(frame-confidence)<=10_000_000L -> DepthPairing.FRAME
+    else -> null
+}
+
+/** Optical-axis depth inside the central fifth of the image, for comparison with a tape measure. */
+data class CentreDepth(val samples:Int,val used:Int,val medianMm:Int?,val p10Mm:Int?,val p90Mm:Int?) {
+    fun csv(t:Long,source:String,pairing:DepthPairing?,frameNs:Long,depthNs:Long,orphans:Int?=null)=
+        listOf(t,source,pairing,frameNs,depthNs,(frameNs-depthNs)/1e6,samples,used,medianMm,p10Mm,p90Mm,orphans)
+            .joinToString(","){it?.toString() ?: ""}
+    companion object {
+        const val HEADER="time_ns,source,pairing,frame_ns,depth_ns,delay_ms,samples,used,median_mm,p10_mm,p90_mm,orphans"
+    }
+}
+
 /** Same timestamp is never new evidence. All values use the ARCore frame timebase. */
 fun depthReject(frame:Long,stamp:Long,last:Long):DepthEvent? = when {
     stamp<=0L -> DepthEvent.WAITING

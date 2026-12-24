@@ -92,6 +92,30 @@ object DepthProjector {
             if(conf==null || n==0) null else sum.toDouble()/n,
             if(conf==null || nonzero==0) null else sumNonzero.toDouble()/nonzero)
     }
+    /** Without confidence every pixel in range is used. Measurement only. */
+    fun centre(w:Int,h:Int,depth:Plane,conf:Plane?=null):CentreDepth {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val values=ArrayList<Int>()
+        var n=0
+        for (v in 2*h/5 until 3*h/5) for (u in 2*w/5 until 3*w/5) {
+            n++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm !in 200..6000) continue
+            if(conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
+            values.add(mm)
+        }
+        values.sort()
+        fun at(p:Double)=if(values.isEmpty()) null else values[((values.size-1)*p).toInt()]
+        return CentreDepth(n,values.size,at(.5),at(.1),at(.9))
+    }
+    /** Pixels with confidence but no depth. A correctly matched pair should have almost none. */
+    fun orphans(w:Int,h:Int,depth:Plane,conf:Plane):Int {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        var n=0
+        for (v in 0 until h) for (u in 0 until w)
+            if(conf.buf[conf.index(u,v)].toInt()!=0 && data.getShort(depth.index(u,v)).toInt()==0) n++
+        return n
+    }
     fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View,
                metrics:((PixelStats,Float)->Unit)?=null): Cloud {
         require(k.fx>0 && k.fy>0 && w>0 && h>0)

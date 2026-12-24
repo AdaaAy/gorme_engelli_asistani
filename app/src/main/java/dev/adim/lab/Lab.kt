@@ -155,8 +155,13 @@ class Lab(private val activity: ComponentActivity,
         val fused=AtomicInteger()
         val measured=AtomicInteger()
         override val compareDepth=options.compareDepth
-        override val probeRejected=ar && options.compareDepth && model==null && !options.monocular
+        override val depthTest=ar && options.compareDepth && model==null && !options.monocular
         override fun rejected(frame:RejectedDepth) { log.row("rejected",frame.csv(now())) }
+        override fun centre(row:String) { log.row("distance",row) }
+        override fun testCloud(data:Cloud) {
+            raw.incrementAndGet()
+            if(data.points.isNotEmpty() && !ui.value.hasDepth) show { it.copy(hasDepth=true) }
+        }
         override val meter=if(ar && !options.monocular) DepthMeter(compareDepth) else null
         private val mode=if(gpu) RuntimeMode.NN else options.runtime
         override fun preview(stream:androidx.camera.core.Preview?)=show { it.copy(preview=stream) }
@@ -182,6 +187,7 @@ class Lab(private val activity: ComponentActivity,
                 messages+=when {
                     total==0 -> d.message
                     d.usableFrames==0 -> "Hiçbir nokta filtrelerden geçmedi."
+                    depthTest -> "Derinlik ölçüldü. Mesafe doğruluğu henüz denetlenmedi."
                     measured.get()==0 -> "Güncel derinlik kararı üretilemedi."
                     model==null -> "Sensör kaydı. Model eşleşmesi aranmadı."
                     fused.get()==0 -> "Yüzey ve derinlik eşleşmedi. Gecikme ve takibi kontrol et."
@@ -292,7 +298,10 @@ class Lab(private val activity: ComponentActivity,
             }
             log.fingerprint(activity,models,extras,options.compact)
             if(meter!=null) log.row("diagnostics",DepthMeter.header)
-            if(probeRejected) log.row("rejected",RejectedDepth.HEADER)
+            if(depthTest) {
+                log.row("rejected",RejectedDepth.HEADER)
+                log.row("distance",CentreDepth.HEADER)
+            }
             log.row("events","${now()},runtime_${mode.name}_swift256_${options.compact}_compare_${options.compareDepth}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")

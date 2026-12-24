@@ -47,6 +47,30 @@ class DiagnosticsTest {
         assertEquals(size,missing.csv(1).split(',').size)
         assertTrue(missing.csv(1).endsWith(",,,"))
     }
+    @Test fun framePairingIsLimitedToTheDepthTest() {
+        val f=1_000_000_000L
+        val old=f-100_000_000
+        assertEquals(DepthPairing.EXACT,depthPairing(f,old,old,true,false))
+        assertNull(depthPairing(f,old,f,true,false))
+        assertEquals(DepthPairing.FRAME,depthPairing(f,old,f-1_700_000,true,true))
+        assertNull(depthPairing(f,old,f-33_000_000,true,true))
+        assertNull(depthPairing(f,old,f,false,true))
+        assertNull(depthPairing(f,old,old,false,true))
+    }
+    @Test fun centreDistanceKeepsTheConfidenceLimit() {
+        val raw=ByteBuffer.allocate(200).order(ByteOrder.LITTLE_ENDIAN)
+        val conf=ByteBuffer.allocate(100)
+        // Central fifth is x,y in 4..5.
+        fun put(x:Int,y:Int,mm:Int,c:Int) { raw.putShort((y*10+x)*2,mm.toShort()); conf.put(y*10+x,c.toByte()) }
+        put(4,4,1000,128); put(5,4,2000,127); put(4,5,3000,255); put(5,5,0,9); put(0,0,500,255)
+        val z=Plane(raw,20,2)
+        val c=Plane(conf,10,1)
+        assertEquals(CentreDepth(4,2,1000,1000,1000),DepthProjector.centre(10,10,z,c))
+        assertEquals(CentreDepth(4,3,2000,1000,2000),DepthProjector.centre(10,10,z))
+        assertEquals(1,DepthProjector.orphans(10,10,z,c))
+        val empty=CentreDepth(4,0,null,null,null)
+        assertEquals(CentreDepth.HEADER.split(',').size,empty.csv(1,"FULL",null,3,2).split(',').size)
+    }
     @Test fun verySparseReportsNeverRoundToZero() {
         assertEquals("%0",coverageText(0f))
         assertEquals("<%0,1",coverageText(.00001f))

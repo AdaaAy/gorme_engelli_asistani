@@ -46,6 +46,23 @@ class TestReview(unittest.TestCase):
             self.assertIn('| 1 | %25.00 | %50.00 | 120.0 |',text)
             self.assertIn('| PAIR | 1 | 1 | 200.0 | 200.0 | 0 | %0.00 | — | — |',text)
 
+    def test_distance_report_separates_sources(self):
+        from review import distance_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('distance.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'distance.csv').write_text(
+                "time_ns,source,pairing,frame_ns,depth_ns,delay_ms,samples,used,median_mm,p10_mm,p90_mm,orphans\n"
+                "1,RAW,EXACT,9,9,0,100,0,,,,0\n"
+                "2,RAW,FRAME,9,8,0,100,50,2000,1900,2100,0\n"
+                "2,FULL,,9,8,0,100,100,2100,1900,2200,\n")
+            lines=[]
+            distance_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('birebir eşleşen 1, aynı kameradan eşleşen 1',text)
+            self.assertIn('| Ham, güven ≥128 | 2 | 1 | 2.00 |',text)
+            self.assertIn('| İşlenmiş | 1 | 1 | 2.10 |',text)
+
     def test_benchmark_report_survives_zip(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); run="1234567890123-abcdef"

@@ -42,6 +42,7 @@ class SessionTest {
         val jpg=File(source.dir,"rgb/0001.jpg").apply { writeText("raw") }
         source.row("diagnostics",dev.adim.core.DepthMeter.header)
         source.row("rejected",dev.adim.core.RejectedDepth.HEADER)
+        source.row("distance",dev.adim.core.CentreDepth.HEADER)
         source.summary("Ölçüm özeti")
         File(source.dir,"private.csv").writeText("omit")
         assertTrue(sessionHistory(ctx).isEmpty())
@@ -65,6 +66,7 @@ class SessionTest {
         }
         assertTrue(source.dir.name+"/diagnostics.csv" in names)
         assertTrue(source.dir.name+"/rejected.csv" in names)
+        assertTrue(source.dir.name+"/distance.csv" in names)
         assertTrue(sessionHistory(ctx).any { it.summary=="Ölçüm özeti" })
         assertTrue(names.none { it.endsWith(".pgm") || it.endsWith(".jpg") || it.endsWith("private.csv") })
     }
