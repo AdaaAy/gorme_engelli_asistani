@@ -1,4 +1,4 @@
-# PIDNet-S ile SANPO eğitimi
+# SANPO eğitimleri ve model karşılaştırması
 
 [5. ve 6. tur ölçümleri](../docs/results/sanpo/PIDNet_05_06.md) · [Android entegrasyon planı](../docs/MIMARI.md) · [Kaynaklar](KAYNAK.txt) · [PIDNet özgün deposu](https://github.com/XuJiacong/PIDNet)
 
@@ -38,3 +38,16 @@ uv run --python 3.12.6 --with pillow==13.0.0 --with numpy --with requests --with
 **Neden iki turu da saklıyoruz?** 6. turda doğrulama mIoU artarken alt orta bölgede yolu kaldırım sanma oranı %7,07'den %13,01'e çıkıyor. Streste 6. tur gerçek kaldırımın %96,87'sini buluyor ama kaldırım dediği piksellerin yalnız %4,00'ü doğru. Gerçek kaldırım pikselleri tek oturumda toplanıyor. Oturum bazında yanlış pozitifleri incelemeden model seçmeyelim.
 
 [PP-MobileSeg deneyi](SANPO_PP_MobileSeg_Tiny.ipynb) aynı bölümlerde kıyas için hazırlandı. Dört karelik hazır model kontrolüyle bu eğitimin sonuçlarını tek tabloda sıralama. Defter kodunu değiştirirken ilgili `make_v2.py`, `make_compare.py` veya `make_pp.py` üreticisini güncelle ve defteri yeniden üret. `test_v2.py --skip` ve `test_compare.py` küçük örneklerle akışı sınar.
+
+## YOLO ve SwiftNet defterleri
+
+Yukarıdaki `SANPO.zip` paketini kullanırlar. [YOLO26n-sem](SANPO_YOLO26n_sem.ipynb) ve [SwiftNet-R18](SANPO_SwiftNet_R18.ipynb) tek başına çalıştırılabilir. [İki modeli sırayla eğiten defter](SANPO_Hizli_YOLO_Swift.ipynb) batch boyutunu cihazda ölçerek seçer. Sonuçları ayrı bir `hizli_v1` dizinine yazar. Bu defterleri yeniden üretmek için `sanpo_colab` içinde `nbformat` kurulu Python ile önce `make_sem.py`, ardından `make_fast.py` çalıştır.
+
+## Deney durumu
+
+- [Yerel eğitim kuyruğu](GECE.md) RTX 4070 üzerinde dört modeli sırayla çalıştırır. Model başına ayrı günlük ve kayıt tutulur.
+- [x] Dört modelin [doğrulama ve stres karşılaştırması](../docs/results/sanpo/dort_model.md) tamamlandı. SwiftNet-R18 10. tur genel performans için, 9. tur doğrulamadaki yol hatası için, PIDNet 5. tur stres grubundaki yol hatası için referans.
+- [x] YOLO26n-sem uzun koşusu 18. turda erken durdu. SwiftNet 10, PIDNet 5 ve PP 3 ağırlıklarından ince ayar tamamlandı. [Gece sonuçları](../docs/results/sanpo/dort_model.md) önceki SwiftNet 10 ve PIDNet 5 kayıtlarını karşılaştırmada tutmayı destekliyor.
+- [ ] Yeni rotalarda ve Android cihazda önceki adayları karşılaştır. Mapillary Vistas erişimi sağlandığında PP için ayrı bir ara eğitim deneyi yap.
+
+Model seçerken mIoU ile birlikte yol → kaldırım hatasını, alt orta bölgedeki aynı hatayı ve kaldırım yakalama oranını izle. Stres sonuçlarını ayrı raporla. Resmî test kümesini son değerlendirmeye sakla.
