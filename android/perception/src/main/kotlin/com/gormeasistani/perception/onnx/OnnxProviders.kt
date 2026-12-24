@@ -78,7 +78,7 @@ class OnnxMetricDepth(context: Context) : DepthProvider {
     override fun close() = model.close()
 }
 
-private inline fun <T> Frame.withUprightBitmap(block: (Bitmap) -> T): T {
+internal inline fun <T> Frame.withUprightBitmap(block: (Bitmap) -> T): T {
     require(format == PixelFormat.RGBA_8888)
     val raw = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     try {

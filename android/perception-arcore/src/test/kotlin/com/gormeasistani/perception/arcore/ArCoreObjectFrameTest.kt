@@ -23,6 +23,14 @@ class ArCoreObjectFrameTest {
     }
 
     @Test
+    fun depthAvailabilityAndValidSampleCountAreSeparate() {
+        assertEquals("UNAVAILABLE", snapshot(null).depthStatus)
+        assertEquals("MATCHED", snapshot(IntArray(32 * 32)).depthStatus)
+        assertEquals(0, snapshot(IntArray(32 * 32)).validDepthSamples)
+        assertEquals(1024, snapshot(IntArray(32 * 32) { 1500 }).validDepthSamples)
+    }
+
+    @Test
     fun widelyDispersedSamples_areRejected() {
         val depth = IntArray(32 * 32) { if (it % 2 == 0) 1000 else 3000 }
         assertNull(snapshot(depth).distanceMeters(box))

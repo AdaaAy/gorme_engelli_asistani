@@ -29,11 +29,13 @@ class ArCoreFrameSource(private val clock: MonotonicClock) : FrameSource, DepthP
     internal val hasSubscribers get() = output.subscriptionCount.value > 0
     private val snapshots = LinkedHashMap<Long, ArCoreObjectFrame>()
     private val latency = AtomicReference<LatencyRecorder>(NoOpLatencyRecorder)
+    private var lastTracking: String? = null
     override val id = "arcore-frame-depth"
     override val kind = DepthKind.METRIC
     override suspend fun availability() = Availability.Supported
 
     fun startLatencyRecording(recorder: LatencyRecorder) {
+        lastTracking = null
         latency.set(recorder)
     }
 
@@ -58,7 +60,18 @@ class ArCoreFrameSource(private val clock: MonotonicClock) : FrameSource, DepthP
             if (snapshots.size > 8) snapshots.remove(snapshots.keys.first())
         }
         latency.get().record(frame.timestampNs, PipelineStage.CAMERA_FRAME_AVAILABLE, readyAt)
+        latency.get().recordEvent(frame.timestampNs, PipelineStage.SENSOR_STATUS, readyAt,
+            mapOf("depth_status" to snapshot.depthStatus,
+                "valid_depth_samples" to snapshot.validDepthSamples.toString(), "depth_grid_samples" to "1024"))
         output.tryEmit(frame)
+    }
+
+    internal fun reportTracking(state: String, failure: String) {
+        val status = "$state:$failure"
+        if (lastTracking == status) return
+        lastTracking = status
+        latency.get().recordEvent(null, PipelineStage.SENSOR_STATUS, clock.nowNanos(),
+            mapOf("arcore_tracking" to state, "arcore_tracking_failure" to failure))
     }
 
     override suspend fun estimate(frame: Frame): DepthMap? {

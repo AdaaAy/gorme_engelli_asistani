@@ -14,7 +14,9 @@ class ArCoreObjectFrame internal constructor(
     val height: Int,
     val colors: IntArray,
     private val depthMm: IntArray?,
+    val depthStatus: String = if (depthMm == null) "UNAVAILABLE" else "MATCHED",
 ) {
+    val validDepthSamples: Int get() = depthMm?.count { it > 0 } ?: 0
     fun distanceMeters(box: NormRect): Double? {
         val samples = depthMm ?: return null
         val valid = mutableListOf<Int>()
@@ -76,8 +78,12 @@ internal fun Frame.copyObjectFrame(
         }
     }
     val depth = try { acquireDepthImage16Bits() } catch (_: NotYetAvailableException) { null }
+    var depthStatus = if (depth == null) "NOT_YET_AVAILABLE" else "MATCHED"
     val grid = depth?.use { map ->
-        if (map.timestamp != cameraTimestamp) return@use null
+        if (map.timestamp != cameraTimestamp) {
+            depthStatus = "TIMESTAMP_MISMATCH"
+            return@use null
+        }
         val mapping = viewTransform(Coordinates2d.TEXTURE_NORMALIZED)
         val plane = map.planes[0]
         val buffer = plane.buffer.order(ByteOrder.LITTLE_ENDIAN)
@@ -93,7 +99,8 @@ internal fun Frame.copyObjectFrame(
             }
         }
     }
-    return ArCoreObjectFrame(acquiredAt, width, height, colors, grid)
+    if (grid != null && grid.none { it > 0 }) depthStatus = "NO_VALID_SAMPLES"
+    return ArCoreObjectFrame(acquiredAt, width, height, colors, grid, depthStatus)
 }
 
 private fun Frame.viewTransform(output: Coordinates2d) = FloatArray(6).also {

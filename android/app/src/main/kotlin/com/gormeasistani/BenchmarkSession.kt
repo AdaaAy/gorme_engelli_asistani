@@ -16,6 +16,8 @@ internal fun benchmarkSession(context: Context, source: FrameSource, extended: B
     put("source_dirty", BuildConfig.SOURCE_DIRTY.toString())
     put("apk_version", "${BuildConfig.APPLICATION_ID}:${BuildConfig.VERSION_NAME}:${BuildConfig.VERSION_CODE}:${BuildConfig.BUILD_TYPE}")
     put("camera_source", if (source is ArCoreFrameSource) "ARCORE" else "CAMERAX")
+    put("semantic_candidate", BuildConfig.SEMANTIC_CANDIDATE)
+    put("depth_validated_for_guidance", "false")
     put("engine", "ONNX_RUNTIME_CPU:${BuildConfig.INFERENCE_ENGINE_VERSION};intra_threads=2;inter_threads=1")
     val manifest = runCatching {
         JSONObject(context.assets.open("models.json").bufferedReader().use { it.readText() })

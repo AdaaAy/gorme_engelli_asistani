@@ -119,7 +119,7 @@ private fun ObstacleWarningScreen(container: AppContainer, onStop: () -> Unit) {
 
     val speechState by container.speech.state.collectAsStateWithLifecycle()
     var extendedDetector by rememberSaveable { mutableStateOf(true) }
-    var depthComputationEnabled by rememberSaveable { mutableStateOf(true) }
+    var depthComputationEnabled by rememberSaveable { mutableStateOf(BuildConfig.DEBUG) }
 
     // ARCore yalnızca bilgi amaçlı sorgulanır; desteklenmese de uygulama normal çalışır.
     // ARCore oturumu açmak kamera izni ister: izin verilmeden sorarsak SecurityException alırız.
@@ -188,13 +188,13 @@ private fun ObstacleWarningScreen(container: AppContainer, onStop: () -> Unit) {
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
-                OutlinedButton(
+                if (BuildConfig.DEBUG) OutlinedButton(
                     onClick = { showTools = !showTools },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text(stringResource(if (showTools) R.string.main_tools_hide else R.string.main_tools_show))
                 }
-                if (showTools) {
+                if (BuildConfig.DEBUG && showTools) {
                     Column(
                         modifier = Modifier.heightIn(max = 240.dp)
                             .verticalScroll(rememberScrollState()),
@@ -233,7 +233,7 @@ private fun ObstacleWarningScreen(container: AppContainer, onStop: () -> Unit) {
                                     else R.string.perception_depth_computation_off))
                             }
                         }
-                        if (hasCameraPermission) {
+                        if (BuildConfig.DEBUG && hasCameraPermission) {
                             Button(
                                 onClick = { extendedDetector = !extendedDetector },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

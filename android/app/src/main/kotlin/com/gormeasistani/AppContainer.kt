@@ -21,6 +21,9 @@ import com.gormeasistani.perception.camera.CameraSession
 import com.gormeasistani.perception.detection.DetectionResult
 import com.gormeasistani.perception.onnx.OnnxDetector
 import com.gormeasistani.perception.onnx.OnnxMetricDepth
+import com.gormeasistani.perception.onnx.OnnxSegmenter
+import com.gormeasistani.perception.onnx.SemanticCandidate
+import com.gormeasistani.perception.segmentation.Segmenter
 import com.gormeasistani.perception.pipeline.PerceptionPipeline
 import com.gormeasistani.perception.risk.RiskThresholds
 import com.gormeasistani.perception.risk.TemporalRiskAssessor
@@ -78,6 +81,20 @@ class AppContainer(context: Context) {
     /** Yalnızca destekleyen cihazda kullanılır; önce `availability()` sorulmalı. */
     val arCoreDepth: DepthProvider by lazy { ArCoreDepthProvider(appContext) }
 
+    // Fiziksel mesafe ve false-safe doğrulaması yapılana kadar ARCore da anons yetkisi almaz.
+    private val depthValidatedForGuidance = false
+
+    private fun createSegmenter(latency: LatencyRecorder): Segmenter? = try {
+        if (BuildConfig.SEMANTIC_CANDIDATE == "none") null
+        else OnnxSegmenter(appContext, SemanticCandidate.valueOf(BuildConfig.SEMANTIC_CANDIDATE))
+    } catch (error: Exception) {
+        logPerceptionError(error)
+        latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+            mapOf("failure_reason" to "SEGMENTATION_INITIALIZATION_FAILED",
+                "semantic_candidate" to BuildConfig.SEMANTIC_CANDIDATE))
+        null
+    }
+
     fun createDetector(extended: Boolean, latency: LatencyRecorder = NoOpLatencyRecorder) =
         OnnxDetector(appContext, if (extended) "yoloe" else "yolo", clock, latency)
 
@@ -124,31 +141,34 @@ class AppContainer(context: Context) {
             arCore?.startLatencyRecording(latency)
             flow {
                 createDetector(extendedDetector, latency).use { detector ->
-                    val depth = arCore ?: if (!depthComputationEnabled) null else try {
-                        OnnxMetricDepth(appContext)
-                    } catch (error: Exception) {
-                        logPerceptionError(error)
-                        latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
-                            mapOf("failure_reason" to "DEPTH_INITIALIZATION_FAILED"))
-                        null
-                    }
-                    depth.use {
-                        val thresholds = RiskThresholds(
-                            confirmedConfidence = .5f, uncertainConfidence = .15f,
-                            windowFrames = 3, requiredHits = 2,
-                            criticalWithin = Meters(1.0), highWithin = Meters(2.0),
-                            mediumWithin = Meters(4.0), aheadHalfWidth = .15f, slightHalfWidth = .30f,
-                        )
-                        emitAll(PerceptionPipeline(
-                            source, detector, depth, TemporalRiskAssessor(thresholds),
-                            clock, 250.milliseconds, latency = latency, onError = ::logPerceptionError,
-                            decisions = decisions,
-                        ).liveGuidance(
-                            700.milliseconds, onDetection, onDepth,
-                            // ONNX metre tahminlerinin doğrulaması bekliyor.
-                            useDepthForGuidance = arCore != null,
-                            depthWithFrame = arCore != null,
-                        ))
+                    createSegmenter(latency).use { segmenter ->
+                        val depth = arCore ?: if (!depthComputationEnabled || !BuildConfig.DEBUG) null else try {
+                            OnnxMetricDepth(appContext)
+                        } catch (error: Exception) {
+                            logPerceptionError(error)
+                            latency.recordEvent(null, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+                                mapOf("failure_reason" to "DEPTH_INITIALIZATION_FAILED"))
+                            null
+                        }
+                        depth.use {
+                            val thresholds = RiskThresholds(
+                                confirmedConfidence = .5f, uncertainConfidence = .15f,
+                                windowFrames = 3, requiredHits = 2,
+                                criticalWithin = Meters(1.0), highWithin = Meters(2.0),
+                                mediumWithin = Meters(4.0), aheadHalfWidth = .15f, slightHalfWidth = .30f,
+                            )
+                            emitAll(PerceptionPipeline(
+                                source, detector, depth, TemporalRiskAssessor(thresholds),
+                                clock, 250.milliseconds, latency = latency, onError = ::logPerceptionError,
+                                decisions = decisions,
+                                segmenter = segmenter, requireSegmentation = true,
+                            ).liveGuidance(
+                                700.milliseconds, onDetection, onDepth,
+                                // ONNX metre tahminlerinin doğrulaması bekliyor.
+                                useDepthForGuidance = arCore != null && depthValidatedForGuidance,
+                                depthWithFrame = arCore != null,
+                            ))
+                        }
                     }
                 }
             }.catch { error ->

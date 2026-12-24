@@ -12,6 +12,7 @@ import com.gormeasistani.perception.detection.DetectionResult
 import com.gormeasistani.perception.frame.Frame
 import com.gormeasistani.perception.frame.FrameSource
 import com.gormeasistani.perception.risk.RiskAssessor
+import com.gormeasistani.perception.segmentation.Segmenter
 import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -57,6 +58,8 @@ class PerceptionPipeline(
     private val latency: LatencyRecorder = NoOpLatencyRecorder,
     private val onError: (Throwable) -> Unit = {},
     private val decisions: GuidanceEvents = GuidanceEvents(latency, clock),
+    private val segmenter: Segmenter? = null,
+    private val requireSegmentation: Boolean = false,
 ) {
     init {
         require(maxFrameAge.isPositive()) { "maxFrameAge pozitif olmalı: $maxFrameAge" }
@@ -64,7 +67,17 @@ class PerceptionPipeline(
 
     fun guidance(): Flow<Guidance> = flow {
         assessor.reset()
-        source.frames.conflate().collect { frame -> emit(process(frame)) }
+        var newestTimestamp = Long.MIN_VALUE
+        source.frames.conflate().collect { frame ->
+            if (frame.timestampNs <= newestTimestamp) {
+                assessor.reset()
+                recordNonMonotonicFrame(frame)
+                emit(finish(stalled(frame)))
+            } else {
+                newestTimestamp = frame.timestampNs
+                emit(process(frame))
+            }
+        }
     }.catch { cause ->
         onError(cause)
         emit(decisions.emitted(Guidance.StopAndScan(clock.nowNanos(), Guidance.StopAndScan.Reason.CAMERA_UNAVAILABLE, frameBased = false)))
@@ -90,6 +103,7 @@ class PerceptionPipeline(
         var lastDecisionAt = lastFrameAt
         var stalled = false
         var nextDepthAt = Long.MIN_VALUE
+        var newestTimestamp = Long.MIN_VALUE
 
         val watchdog = launch {
             while (true) {
@@ -145,13 +159,17 @@ class PerceptionPipeline(
             }.conflate().collect { frame ->
                 state.withLock { latest = null }
                 recordFrameStart(frame)
-                val result = if (isStale(frame)) null else guarded { detect(frame) }
+                val ordered = frame.timestampNs > newestTimestamp
+                if (!ordered) recordNonMonotonicFrame(frame)
+                else newestTimestamp = frame.timestampNs
+                val result = if (!ordered || isStale(frame)) null else guarded { detect(frame) }
                 if (result?.frameTimestampNs == frame.timestampNs) {
                     latency.record(frame.timestampNs, PipelineStage.INFERENCE_DONE, clock.nowNanos())
                     onDetection(result)
                 }
+                val semanticValid = result != null && validateSemantics(frame)
                 // Kaynağın aynı kareyle kopyaladığı derinlik ek çıkarım beklemez.
-                val frameDepth = if (depthWithFrame && useDepthForGuidance && result != null) {
+                val frameDepth = if (semanticValid && depthWithFrame && useDepthForGuidance) {
                     depth?.let { estimateDepth(frame, it) }
                 } else null
                 state.withLock {
@@ -160,6 +178,9 @@ class PerceptionPipeline(
                         recordInvalidFrame(frame, result)
                         assessor.reset()
                         stalled(frame)
+                    } else if (!semanticValid) {
+                        assessor.reset()
+                        Guidance.StopAndScan(frame.timestampNs, Guidance.StopAndScan.Reason.LOW_CONFIDENCE)
                     } else {
                         latest = result
                         stalled = false
@@ -214,6 +235,12 @@ class PerceptionPipeline(
             assessor.reset()
             return finish(stalled(frame))
         }
+        val semanticValid = validateSemantics(frame)
+        if (isStale(frame) || !semanticValid) {
+            assessor.reset()
+            return finish(if (isStale(frame)) stalled(frame) else
+                Guidance.StopAndScan(frame.timestampNs, Guidance.StopAndScan.Reason.LOW_CONFIDENCE))
+        }
         val matchedDepth = depthMap?.takeIf { it.frameTimestampNs == frame.timestampNs }
         return finish(assessor.update(detections, matchedDepth))
     }
@@ -248,6 +275,28 @@ class PerceptionPipeline(
 
     private fun finish(guidance: Guidance): Guidance = decisions.emitted(guidance)
 
+    private fun recordNonMonotonicFrame(frame: Frame) {
+        latency.recordEvent(frame.timestampNs, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+            mapOf("failure_reason" to "NON_MONOTONIC_FRAME"))
+    }
+
+    private suspend fun validateSemantics(frame: Frame): Boolean {
+        if (segmenter == null && !requireSegmentation) return true
+        val valid = guarded {
+            segmenter?.let { provider ->
+                latency.recordEvent(frame.timestampNs, PipelineStage.SEGMENTATION_STARTED, clock.nowNanos(),
+                    mapOf("semantic_model" to provider.id))
+                val result = provider.segment(frame)
+                latency.recordEvent(frame.timestampNs, PipelineStage.SEGMENTATION_FINISHED, clock.nowNanos(),
+                    mapOf("semantic_model" to provider.id))
+                result.matches(frame) && result.hasPathCandidate()
+            }
+        } == true
+        if (!valid) latency.recordEvent(frame.timestampNs, PipelineStage.ANALYSIS_FAILED, clock.nowNanos(),
+            mapOf("failure_reason" to "SEMANTIC_EVIDENCE_UNAVAILABLE_OR_VETO"))
+        return valid
+    }
+
     private suspend fun estimateDepth(frame: Frame, provider: DepthProvider) = guarded {
         try {
             provider.estimate(frame).also { estimate ->
@@ -268,8 +317,10 @@ class PerceptionPipeline(
     private fun stalled(frame: Frame) =
         Guidance.StopAndScan(frame.timestampNs, Guidance.StopAndScan.Reason.PIPELINE_STALLED)
 
-    private fun isStale(frame: Frame): Boolean =
-        clock.nowNanos() - frame.timestampNs > maxFrameAge.inWholeNanoseconds
+    private fun isStale(frame: Frame): Boolean {
+        val age = clock.nowNanos() - frame.timestampNs
+        return age < 0 || age > maxFrameAge.inWholeNanoseconds
+    }
 
     /** İptal dışındaki hataları bildirip null döner; hat tek bir hatayla çökmez. */
     private suspend fun <T> guarded(block: suspend () -> T?): T? =

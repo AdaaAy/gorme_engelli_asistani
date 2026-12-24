@@ -10,6 +10,7 @@ DETECTION_PHASES = {
     "frame_wait": ("FRAME_READY", "DETECTION_STARTED"),
     "input_preparation": ("DETECTION_STARTED", "MODEL_INFERENCE_STARTED"),
     "model_inference": ("MODEL_INFERENCE_STARTED", "MODEL_INFERENCE_FINISHED"),
+    "segmentation": ("SEGMENTATION_STARTED", "SEGMENTATION_FINISHED"),
     "output_processing": ("MODEL_INFERENCE_FINISHED", "INFERENCE_DONE"),
 }
 

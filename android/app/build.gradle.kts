@@ -13,6 +13,9 @@ val sourceDirty = providers.exec {
     commandLine("git", "status", "--porcelain", "--untracked-files=no")
 }.standardOutput.asText.map { it.isNotBlank() }
 
+val semanticCandidate = providers.gradleProperty("semanticCandidate").orElse("none").get()
+require(semanticCandidate in setOf("none", "PP", "YOLO")) { "semanticCandidate: none, PP veya YOLO olmalı" }
+
 android {
     namespace = "com.gormeasistani"
     compileSdk = libs.versions.compileSdk.get().toInt()
@@ -47,7 +50,11 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            buildConfigField("String", "SEMANTIC_CANDIDATE", "\"$semanticCandidate\"")
+        }
         getByName("release") {
+            buildConfigField("String", "SEMANTIC_CANDIDATE", "\"none\"")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -179,12 +179,13 @@ class ArCoreDepthProbeView(
 
         try {
             val frame = current.update()
+            frameSource?.reportTracking(frame.camera.trackingState.name, frame.camera.trackingFailureReason.name)
             background.draw(frame)
             if (frameSource == null) publishCenterDepth(frame)
             val wantsFrames = _objectFrames.subscriptionCount.value > 0 || frameSource?.hasSubscribers == true
             if (wantsFrames && frame.camera.trackingState == TrackingState.TRACKING &&
                 viewportWidth > 0 && viewportHeight > 0 &&
-                frame.timestamp - lastObjectFrame >= 150_000_000L
+                frame.timestamp > lastObjectFrame
             ) {
                 lastObjectFrame = frame.timestamp
                 frame.copyObjectFrame(viewportWidth, viewportHeight, clock)?.let {

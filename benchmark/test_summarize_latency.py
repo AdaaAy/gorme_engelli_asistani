@@ -4,6 +4,23 @@ from summarize_latency import camera_flow_stats, summarize
 
 
 class CameraFlowStatsTest(unittest.TestCase):
+    def test_segmentation_is_reported_separately_from_detector(self):
+        events = [
+            dict(run_id="joint", frame_ts_ns=1, stage=stage, t_ns=time)
+            for stage, time in [
+                ("FRAME_ANALYSIS_STARTED", 0),
+                ("MODEL_INFERENCE_FINISHED", 20_000_000),
+                ("INFERENCE_DONE", 25_000_000),
+                ("SEGMENTATION_STARTED", 25_000_000),
+                ("SEGMENTATION_FINISHED", 80_000_000),
+                ("AUDIO_REQUESTED", 90_000_000),
+            ]
+        ]
+        result = next(summarize(events))
+        self.assertEqual(result["detection_phases"]["segmentation"]["p95_ms"], 55)
+        self.assertEqual(result["detection_phases"]["output_processing"]["p95_ms"], 5)
+        self.assertEqual(result["analysis_to_audio_request_p95_ms"], 90)
+
     def test_detects_selection_of_an_older_ready_frame(self):
         frames = {
             10: {"CAMERA_FRAME_AVAILABLE": 12, "DETECTION_STARTED": 35},
