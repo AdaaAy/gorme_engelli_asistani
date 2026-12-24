@@ -55,7 +55,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         go(when(page) {
             Screen.AUDIO -> audioOrigin
             Screen.STUDY,Screen.TOOLS -> Screen.SETTINGS
-            Screen.EXPERIMENT -> Screen.TOOLS
+            Screen.EXPERIMENT,Screen.WALK -> Screen.TOOLS
             else -> Screen.HOME
         })
     }
@@ -131,7 +131,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             if(active) Text(when {
                 exporting || ui.saving -> "Kaydediliyor"
                 ui.benchmark -> "Hız testi"
-                ui.nearTest -> "Engel denemesi"
+                ui.nearTest -> if(ui.scanTest) "Rota ve tarama" else "Engel denemesi"
                 ui.checkDepth -> "Derinlik"
                 ui.replay -> "Karşılaştırma"
                 ui.capture -> "Kayıt"
@@ -181,7 +181,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         Text(if(exporting) "ZIP hazırlanıyor…" else "Kaydediliyor… Uygulamayı açık tut.")
                     }
                     ui.running && ui.guiding -> GuidancePanel(ui,lab::mark)
-                    ui.running -> Running(ui)
+                    ui.running -> Running(ui,lab::mark)
                     page==Screen.RECEIPT -> {
                         ui.written?.let { id -> Receipt(ui) { export(id) } }
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana sayfaya dön") }
@@ -190,9 +190,11 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     page==Screen.TOOLS -> ToolsPage(prefs,advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
-                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))})) {
+                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
+                        if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
                         live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true,compact=prefs.compact))
                     }
+                    page==Screen.WALK -> WalkPage(prefs,live)
                     page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                     else -> Home(prefs,ar,profile.calibrated,{save(prefs.copy(model=it))},
                         {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},{save(prefs.copy(smallSwift=it))})
@@ -212,7 +214,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     }
 }
 
-@Composable private fun Running(ui:Ui) {
+@Composable private fun Running(ui:Ui,mark:(String)->Unit) {
     val colors=MaterialTheme.colorScheme
     when {
         ui.benchmark -> {
@@ -222,13 +224,18 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             Text("Kamera kapalı. Aynı iki yapay görüntü farklı motorlarda işleniyor. Test otomatik biter. Lütfen uygulamayı açık tut.")
         }
         ui.nearTest -> {
-            Text("Engel uyarısı denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
+            Text("${if(ui.scanTest) "Rota ve tarama" else "Engel uyarısı"} denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
             Text(when(ui.near) {
                 NearState.NEAR -> "Dur. Önünde engel var"
                 NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
                 else -> "Dur. Önümü göremiyorum"
             },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
                 color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
+            ui.route?.let { r -> Block {
+                Text(r.turn?.takeIf { r.state==dev.adim.core.RouteState.FOLLOW }?.prompt ?: r.state.label,fontWeight=Bold,fontSize=18.sp)
+                Text(listOfNotNull(r.remaining?.let { "Kalan $it m" },r.accuracy?.let { "GPS ±$it m" }).joinToString(" · "),color=colors.onSurfaceVariant)
+            } }
+            if(ui.scanTest) ScanPanel(ui.scan,mark)
             Text("Tableti dik tut. Başlangıçta yavaşça sağa sola kaydır.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}

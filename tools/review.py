@@ -21,7 +21,7 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -602,6 +602,38 @@ def near_report(run,lines):
     lines.append("Sessiz ölçüm yolun boş olduğunu göstermez. Kaçırılan engeller yalnız gözlemci notuyla bulunur.")
 
 
+def scan_report(run,lines):
+    trials=[]
+    for r in rows(run,'events'):
+        m=re.fullmatch(r'truth_([A-Z+]+)_shown_([A-Z+]+)',r['event'])
+        if m:
+            trials.append(m.groups())
+    if not trials:
+        return
+    wrong=undecided=0
+    lines+=['','### Dur ve tara denemesi','','| # | Gerçekte açık | Ekranda | Sonuç |','|---:|---|---|---|']
+    for i,(truth,shown) in enumerate(trials,1):
+        sides=set() if shown in ('NONE','PENDING') else set(shown.split('+'))
+        bad=bool(sides-set(truth.split('+')))
+        wrong+=bad
+        undecided+=not sides
+        lines.append(f"| {i} | {truth} | {shown} | {'KAPALI TARAFI ÖNERDİ' if bad else 'doğru' if sides else 'öneri yok'} |")
+    lines+=['',f"{len(trials)} deneme, {wrong} yanlış öneri, {undecided} önerisiz.",
+            'Yanlış öneri yoksa bile bu sayı güvenliği kanıtlamaz.' if not wrong else 'Sesli yön açılmamalı.']
+
+
+def walk_report(run,lines):
+    data=rows(run,'walk')
+    if not data:
+        return
+    states={}
+    for r in data:
+        states[r['route']]=states.get(r['route'],0)+1
+    said=sum(r['event']=='route_request_0' for r in rows(run,'signals'))
+    lines+=['','### Rota tarifi','',', '.join(f'{k} %{100*v/len(data):.0f}' for k,v in sorted(states.items(),key=lambda x:-x[1]))+'.',
+            f'{said} rota cümlesi istendi. Dönüşlerin doğruluğu yalnız gözlemci notuyla değerlendirilir.']
+
+
 def benchmark_report(run,lines):
     lines+=['','Kamera kapalı. İki yapay görüntü, 3 ısınma ve 12 ölçüm. Uyum aynı boyuttaki CPU çıktısına göredir.',
             '', '| Model | Genişlik | İstenen | Motor | P50 ms | P95 ms | En az uyum | Durum |',
@@ -643,6 +675,8 @@ def summary(folder):
         rejected_report(run,lines)
         distance_report(run,lines)
         near_report(run,lines)
+        walk_report(run,lines)
+        scan_report(run,lines)
         experiments(run,lines)
         if source=='AUDIO':
             continue

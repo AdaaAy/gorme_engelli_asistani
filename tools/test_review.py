@@ -77,6 +77,22 @@ class TestReview(unittest.TestCase):
             self.assertIn('uyarısı 1.0 sn, göremiyorum 2.0 sn, sessiz ölçüm 3.0 sn',text)
             self.assertIn('5.0. sn uyarı başladı, merkezde ölçülen 1.43 m',text)
 
+    def test_scan_report_flags_a_closed_side(self):
+        from review import scan_report, walk_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('scan.csv') and ALLOWED.fullmatch('walk.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'events.csv').write_text("time_ns,event\n1,truth_LEFT+CENTRE_shown_LEFT\n2,truth_LEFT_shown_RIGHT\n3,truth_NONE_shown_NONE\n4,truth_NONE_shown_LEFT\n5,truth_LEFT_shown_PENDING\n")
+            (p/'walk.csv').write_text("time_ns,near,route\n1,WATCH,FOLLOW\n2,WATCH,FIX\n")
+            (p/'signals.csv').write_text("time_ns,event,decision_ns\n1,route_request_0,route-1\n")
+            lines=[]
+            scan_report(p,lines); walk_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('5 deneme, 2 yanlış öneri, 2 önerisiz',text)
+            self.assertIn('Sesli yön açılmamalı',text)
+            self.assertIn('FOLLOW %50',text)
+            self.assertIn('1 rota cümlesi',text)
+
     def test_benchmark_report_survives_zip(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); run="1234567890123-abcdef"

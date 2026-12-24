@@ -22,7 +22,7 @@ import dev.adim.core.Model
 internal enum class Screen(val title:String) {
     HOME("Ana sayfa"), HISTORY("Sonuçlar"), SETTINGS("Ayarlar"),
     ROUTE("Hedefe git"), AUDIO("Yön sesi"), STUDY("Kişisel ses deneyi"),
-    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), RECEIPT("Sonuç")
+    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç")
 }
 
 @Composable internal fun BottomTabs(page:Screen,select:(Screen)->Unit) {

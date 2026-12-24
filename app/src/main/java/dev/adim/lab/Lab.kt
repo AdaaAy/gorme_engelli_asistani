@@ -42,7 +42,8 @@ data class Ui(
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
-    val nearTest:Boolean=false,val near:NearState?=null
+    val nearTest:Boolean=false,val near:NearState?=null,
+    val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint?=null
 )
 
 private fun Mask.overlay(): Bitmap {
@@ -51,6 +52,8 @@ private fun Mask.overlay(): Bitmap {
         0xb0f2462d.toInt(),0x9041a0ff.toInt(),0xa0ffb445.toInt())
     return Bitmap.createBitmap(IntArray(data.size) { colors[data[it].toInt()] },width,height,Bitmap.Config.ARGB_8888)
 }
+
+private val openSides=listOf("NONE","LEFT","CENTRE","RIGHT","LEFT+CENTRE","LEFT+RIGHT","CENTRE+RIGHT","LEFT+CENTRE+RIGHT")
 
 class Lab(private val activity: ComponentActivity,
           private val rgbSource:(Sink)->Closeable={ RgbSource(activity,activity,it) },
@@ -66,6 +69,11 @@ class Lab(private val activity: ComponentActivity,
     fun message(text: String) { ui.update { it.copy(error=text) } }
     fun mark(value:String?) {
         val run=active ?: return
+        if(value!=null && value.startsWith("truth:")) {
+            val open=value.removePrefix("truth:")
+            if(run.options.scanTest && open in openSides) run.truth(open)
+            return
+        }
         if(run.options.guiding && value!=null && value in incidentLabels.keys+"undo") {
             val stack=ui.value.incidents
             if(value=="undo" && stack.isEmpty()) return
@@ -82,11 +90,12 @@ class Lab(private val activity: ComponentActivity,
         if (active != null || ui.value.saving || !foreground) return
         require(!options.compact || (model==Model.SWIFT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && !options.guiding && !options.accessible))
-        require(!options.nearTest || (ar && model==null && options.compareDepth && clip==null && !save))
+        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || options.scanTest && model==Model.YOLO)))
+        require(!options.scanTest || options.nearTest)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
         val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
-            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,rgbOnly=clip?.rgbOnly ?: !ar,
+            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,scanTest=options.scanTest,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
             monoStatus=if(options.monocular) "AR noktaları bekleniyor" else null)
         try {
@@ -157,7 +166,7 @@ class Lab(private val activity: ComponentActivity,
         val fused=AtomicInteger()
         val measured=AtomicInteger()
         override val compareDepth=options.compareDepth
-        override val depthTest=ar && options.compareDepth && model==null && !options.monocular
+        override val depthTest=ar && options.compareDepth && (model==null || options.nearTest) && !options.monocular
         override fun rejected(frame:RejectedDepth) { log.row("rejected",frame.csv(now())) }
         override fun centre(row:String) { log.row("distance",row) }
         override fun testCloud(data:Cloud) {
@@ -202,9 +211,12 @@ class Lab(private val activity: ComponentActivity,
         @Volatile var firstFrame=0L
         @Volatile var disabled=false
         override val monocular=options.monocular
-        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,options.compareDepth && model==null,options.nearTest)
+        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,depthTest,options.nearTest,options.scanTest)
         override val nearTest=options.nearTest
-        private var monitor:NearMonitor?=null
+        override val scanTest=options.scanTest
+        @Volatile private var monitor:NearMonitor?=null
+        fun truth(open:String) { monitor?.truth(open) }
+        override fun scan(cloud:Cloud,processed:Boolean) { monitor?.scan(cloud,processed) }
         override fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) { monitor?.sample(processed,frame,stamp,view) }
         private val depthWorker=if(monocular) Executors.newSingleThreadExecutor() else null
         private val monoBusy=AtomicBoolean()
@@ -233,8 +245,8 @@ class Lab(private val activity: ComponentActivity,
             show { it.copy(status=text, depth=null) }
         }
         override fun cameraTick() { camera.incrementAndGet() }
-        override fun odometry(pose:Odom) { observer?.odometry(pose) }
-        override fun odometryLost() { observer?.odometryLost() }
+        override fun odometry(pose:Odom) { observer?.odometry(pose); monitor?.pose(pose) }
+        override fun odometryLost() { observer?.odometryLost(); monitor?.poseLost() }
         override fun anchorChanged(session:Int) { epoch=session }
         override fun tracking(ok:Boolean, reason:String) {
             if(!ok) epoch=0
@@ -272,6 +284,7 @@ class Lab(private val activity: ComponentActivity,
             if (!ar || clip!=null) { fail(e); return }
             disabled=true
             observer?.semantic=null
+            monitor?.semantic=null
             Log.e("AdimLab","Model disabled",e)
             log.row("events","${now()},error_semantic_${e.javaClass.simpleName}")
             show { it.copy(engine="Yalnız derinlik",overlay=null,
@@ -311,12 +324,14 @@ class Lab(private val activity: ComponentActivity,
             }
             if(nearTest) {
                 log.row("near",NearGuard.HEADER)
-                val m=NearMonitor(activity,log,{ text -> show { it.copy(feedback=text) } }) { state -> show { it.copy(near=state) } }
+                val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
+                    { hint -> show { it.copy(route=hint) } },{ r -> show { it.copy(scan=r) } }) { state -> show { it.copy(near=state) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
                     try { if(alive.get()) m.tick() } catch(e:Exception) { fail(e) }
                 },0,50,TimeUnit.MILLISECONDS)
+                if(options.route!=null) sampler.scheduleWithFixedDelay({ if(alive.get()) m.route() },500,250,TimeUnit.MILLISECONDS)
             }
             log.row("events","${now()},runtime_${mode.name}_swift256_${options.compact}_compare_${options.compareDepth}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
@@ -324,7 +339,7 @@ class Lab(private val activity: ComponentActivity,
             if(models.isNotEmpty())
                 log.row("surfaces","time_ns,index,other,road,sidewalk,plain,striped,curb,cut,terrain,cover,stairs,paved_path,crossing,model")
             if (ar) {
-                observer=Observation(activity,options,log,{ scene,t ->
+                observer=Observation(activity,if(nearTest) options.copy(route=null) else options,log,{ scene,t ->
                     val a=scene.alert
                     if(scene.stamp>0 && scene.alert.risk!=Risk.STALE) {
                         measured.incrementAndGet()
@@ -432,7 +447,7 @@ class Lab(private val activity: ComponentActivity,
                 lastQuality=f.arrival
                 show { it.copy(quality=q,interval=period/1_000_000) }
                 log.row("quality","${f.arrival},${q.mean},${q.contrast},${q.detail},${period/1_000_000}")
-                if(q.issue!=null) observer?.semantic=null
+                if(q.issue!=null) { observer?.semantic=null; monitor?.semantic=null }
             }
             log.record(f) { value -> show { it.copy(saved=value) } }
             if(monocular) reconstruct(f)
@@ -457,7 +472,9 @@ class Lab(private val activity: ComponentActivity,
                         average=if (average==0.0) p.total else average*.8+p.total*.2
                         period=intervalNs(thermal,average)
                         if(f.lens!=null && ui.value.quality?.issue==null && (age ?: delivery)<=300.0) {
-                            observer?.semantic=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
+                            val s=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
+                            observer?.semantic=s
+                            monitor?.semantic=s
                         }
                         val i = delivered.incrementAndGet()
                         if(i>3) speed.add(done,age)

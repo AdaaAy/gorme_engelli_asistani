@@ -17,7 +17,7 @@ class Signals(
     context:Context, private val prefs:Feedback, private val record:(String)->Unit,
     private val info:(String)->Unit,private val guiding:Boolean=false,
     private val profile:SoundProfile=SoundProfile(),private val invalidateAudio:()->Unit={},
-    private val gate:((Alert,Long)->Boolean)?=null
+    private val gate:((Alert,Long)->Boolean)?=null,private val sentenceDone:()->Unit={}
 ) :Closeable {
     private val main=Handler(Looper.getMainLooper())
     private val policy=CuePolicy()
@@ -88,13 +88,32 @@ class Signals(
                 @Suppress("OVERRIDE_DEPRECATION")
                 engine.setOnUtteranceProgressListener(object: UtteranceProgressListener() {
                     override fun onStart(id:String?) { if (!closed) record("${now()},tts_start,$id") }
-                    override fun onDone(id:String?) { if (!closed) record("${now()},tts_done,$id") }
+                    override fun onDone(id:String?) {
+                        if(id?.startsWith("route-")==true) sentenceDone()
+                        if (!closed) record("${now()},tts_done,$id")
+                    }
                     @kotlin.Deprecated("Android legacy callback")
-                    override fun onError(id:String?) { if (!closed) record("${now()},tts_error,$id") }
+                    override fun onError(id:String?) {
+                        if(id?.startsWith("route-")==true) sentenceDone()
+                        if (!closed) record("${now()},tts_error,$id")
+                    }
                 })
             }
         }
         info(if (speaker) "Türkçe çevrimdışı ses hazır" else "Türkçe çevrimdışı ses bulunamadı")
+    }
+
+    /** Low priority speech. It never cuts anything, and the next warning flushes it. */
+    fun say(text:String,time:Long,allowed:()->Boolean,started:()->Unit) {
+        if(closed || !prefs.speech) return
+        main.post {
+            if(closed || !speaker || now()-time>250_000_000L || tts?.isSpeaking==true || !allowed()) return@post
+            // Before speak, so a fast completion callback cannot arrive first.
+            started()
+            val code=tts?.speak(text,TextToSpeech.QUEUE_ADD,null,"route-$time")
+            if(code!=TextToSpeech.SUCCESS) sentenceDone()
+            record("${now()},route_request_$code,route-$time")
+        }
     }
 
     fun offer(a:Alert,time:Long,guide:Guide=Guide(),route:RouteHint=RouteHint()) {

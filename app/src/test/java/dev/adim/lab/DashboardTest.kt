@@ -128,6 +128,34 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle { check(started.map { it.nearTest }==listOf(false,true)) }
     }
+    @Test fun walkTrialNeedsConsentAndUsesTheSingleSurfaceModel() {
+        val started=mutableListOf<Pair<Model?,FieldOptions>>()
+        simulated(ArStatus.READY) { m,ar,_,save,o -> check(ar && !save && !o.guiding); started.add(m to o) }
+        tools()
+        ui.onNodeWithText("Rota ve tarama denemesi").performScrollTo().performClick()
+        ui.onNodeWithText("Rotayı başlat").performScrollTo().assertIsNotEnabled()
+        ui.onNodeWithText("GPS rotası").performScrollTo().performClick()
+        ui.onNodeWithText("Taramayı başlat").performScrollTo().performClick()
+        ui.runOnIdle { check(started.isEmpty()) }
+        ui.onNodeWithText("Gözlemciyle başlat").performClick()
+        ui.runOnIdle {
+            val (m,o)=started.single()
+            check(m==Model.YOLO && o.nearTest && o.scanTest && o.compareDepth && o.route==null && !o.feedback.enabled)
+        }
+    }
+    @Test fun scanResultIsHiddenFromTalkBackAndTruthIsReported() {
+        val marks=mutableListOf<String>()
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme(colorScheme=darkColorScheme()) { Surface { Column {
+            ScanPanel(ScanResult(Sector.BLOCKED,Sector.BLOCKED,Sector.OPEN,true,90,listOf(Side.RIGHT))) { marks.add(it) }
+        } } } } }
+        ui.onNodeWithText("açık görünüyor",substring=true).assertDoesNotExist()
+        ui.onNodeWithContentDescription("Tarama sonucu sesli bildirilmez").assertExists()
+        ui.onNodeWithText("Sağ").performClick()
+        ui.onNodeWithText("Sol").performClick()
+        ui.onNodeWithText("Kaydet ve yeniden tara").performClick()
+        ui.onNodeWithText("Hepsi kapalı · Kaydet ve yeniden tara").performClick()
+        ui.runOnIdle { check(marks==listOf("truth:LEFT+RIGHT","truth:NONE")) }
+    }
     @Test fun smallSwiftIsOptInAndDoesNotLeakToAnotherModel() {
         val options=mutableListOf<FieldOptions>()
         simulated(ArStatus.CAMERA) { _,_,_,_,o -> options.add(o) }

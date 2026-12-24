@@ -26,6 +26,14 @@ Harita ve uyarılar için ham ölçümde ayrıca güven en az 128/255 olmalı ve
 
 **0.9.3 engel uyarısı denemesi.** Geliştirici araçlarından ayrıca onaylanarak başlar. Görüntünün ortasındaki beşte üçlük alan dokuz hücreye bölünür. Bir hücrenin işlenmiş derinlikte %20'si veya 128 güveni geçen ham derinlikte %10'u 1,5 metreden yakınsa ve bu 0,3 saniye (ham derinlikte 0,5 saniye) içinde en az üç ölçümde, ölçümlerin en az üçte ikisinde görülürse uyarı verir. İşlenmiş derinlik burada yalnız uyarı ekler. Uyarının veya "göremiyorum" durumunun bitmesi için 1,8 metreden yakın bir şey görülmeyen bir saniyelik güncel ölçüm gerekir. 0,6 saniye geçerli işlenmiş derinlik gelmezse "Dur. Önümü göremiyorum" der. Uygulama yol temiz demez, yön veya mesafe söylemez. Sayılar ilk deneme değerleridir. Diğer modlar değişmedi.
 
+**0.9.4 rota ve tarama denemesi.** Geliştirici araçlarında ayrı bir sayfadan, onayla başlar. Üç parçası vardır.
+
+- **Rota tarifi:** GPS, rota ve pusuladan gelir, derinlik gerektirmez. Engel uyarısı sürerken ve herhangi bir uyarıdan sonraki 3 saniyede rota konuşmaz. Kesilen cümle sonra yeniden söylenir. Rota hatası engel uyarısını durdurmaz. Rota açıkken "Önümü göremiyorum" 8 saniyede bir yinelenir.
+- **Engel uyarısı:** 0.9.3 ile aynıdır ve her zaman önce gelir.
+- **Dur ve tara:** Uyarı gelince o anki bakış yönüne göre sol, orta ve sağ geçiş ayrı değerlendirilir. Bir tarafın açık sayılması için 0,9–2,1 metre arasında, seçilen omuz genişliği ve paylar boyunca ham derinlikle ölçülmüş zemin gerekir. Aynı koridorda engel olmamalıdır. İşlenmiş derinlik yalnız engel ekler, yüzey modeli yalnız iptal eder. Kullanıcının hemen önündeki 0,9 metrede zemin denetlenmez, yalnız engel aranır. Sonuç sesle, tonla veya TalkBack ile verilmez, ekranda gözlemciye gösterilir ve kaydedilir.
+
+ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama sonucunun ekranda gösterilmesi bu karardan bilinçli ve sınırlı bir sapmadır, amacı doğrulama verisi toplamaktır. Sesli yön için gözlemcili deneme sonuçları ve danışman onayı gerekir. Bu dalda ADR 0012'nin `PrototypeSafety` kapısı yoktur.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

@@ -60,7 +60,7 @@ fun health(ctx: Context) = Health(
 
 /** Redacted numeric telemetry by default. Photos only for an explicit clip. */
 class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, val error: (Exception)->Unit,
-                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false) : Closeable {
+                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false,scanTest:Boolean=false) : Closeable {
     private val id = System.currentTimeMillis().toString()+"-"+UUID.randomUUID().toString().take(6)
     val dir = File(root(ctx),id).apply { check(mkdirs()) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -77,7 +77,7 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         val meta = JSONObject().put("schema",6).put("id",id).put("device",Build.MODEL)
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
-            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest)
+            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest).put("scanTest",scanTest)
         if (clip!=null) meta.put("rgbOnly",clip.rgbOnly)
             .put("comparisonModels",org.json.JSONArray(Model.entries.map { it.name }))
         File(dir,"meta.json").writeText(meta.toString(2))

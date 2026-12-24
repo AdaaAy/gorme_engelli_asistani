@@ -143,7 +143,7 @@ object DepthProjector {
             if(conf.buf[conf.index(u,v)].toInt()!=0 && data.getShort(depth.index(u,v)).toInt()==0) n++
         return n
     }
-    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View,
+    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane?,k: Calibration,view: View,
                metrics:((PixelStats,Float)->Unit)?=null): Cloud {
         require(k.fx>0 && k.fy>0 && w>0 && h>0)
         val data = depth.buf.order(ByteOrder.LITTLE_ENDIAN)
@@ -157,7 +157,7 @@ object DepthProjector {
         var centre = 0
         var observed = 0
         fun distance(x:Int,y:Int):Int {
-            if ((conf.buf[conf.index(x,y)].toInt() and 255) < 128) return 0
+            if (conf!=null && (conf.buf[conf.index(x,y)].toInt() and 255) < 128) return 0
             return data.getShort(depth.index(x,y)).toInt() and 65535
         }
         for (v in 0 until h step inc) for (u in 0 until w step inc) {
@@ -166,7 +166,7 @@ object DepthProjector {
             samples++
             val mm=data.getShort(depth.index(u,v)).toInt() and 65535
             if(mm==0) { missing++; continue }
-            if((conf.buf[conf.index(u,v)].toInt() and 255)<128) { confidence++; continue }
+            if(conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) { confidence++; continue }
             if(mm !in 200..6000) { range++; continue }
             val tolerance = max(65,mm/20)
             if (!(u>0 && abs(distance(u-1,v)-mm)<tolerance ||

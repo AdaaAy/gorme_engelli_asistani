@@ -14,7 +14,7 @@ enum class NearState(val message:String) {
  * Either raw or processed depth may raise NEAR. Leaving NEAR or BLIND needs a full second of
  * fresh depth without anything near, so losing data never counts as the obstacle going away.
  */
-class NearGuard(start:Long) {
+class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     private data class Seen(val t:Long,val near:Boolean,val close:Boolean)
     private val raw=ArrayDeque<Seen>()
     private val full=ArrayDeque<Seen>()
@@ -55,7 +55,7 @@ class NearGuard(start:Long) {
     @Synchronized fun tick(t:Long):Boolean {
         update(t)
         val sent=cuedAt
-        val repeat=when(state) { NearState.NEAR -> 1_500_000_000L; NearState.BLIND -> 4_000_000_000L; NearState.WATCH -> Long.MAX_VALUE }
+        val repeat=when(state) { NearState.NEAR -> 1_500_000_000L; NearState.BLIND -> blindRepeat; NearState.WATCH -> Long.MAX_VALUE }
         if(sent!=null && sent>=changedAt && t-sent<repeat) return false
         cuedAt=t
         return true

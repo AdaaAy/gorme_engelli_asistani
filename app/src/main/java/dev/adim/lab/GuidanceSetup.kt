@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
     Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
 }
 
-@Composable internal fun ToolsPage(p:Preferences,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
     Text("Aktif model · ${p.model.title}",color=MaterialTheme.colorScheme.primary)
     MenuLink(Icons.Rounded.Speed,"Telefon hız testi","Seçili modeli CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
@@ -53,6 +53,7 @@ import kotlin.math.roundToInt
             confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
     }
+    if(walk!=null) MenuLink(Icons.Rounded.Route,"Rota ve tarama denemesi","Dönüşleri ve yakın engeli sesle bildirir. Açık tarafı yalnız ekranda gözlemciye gösterir.",go=walk)
     MenuLink(Icons.Rounded.Radar,"Saha testini başlat","Sadece engel uyarısı. Ses tehlikenin geldiği tarafı bildirir. ARCore gerekir.",go=field)
     MenuLink(Icons.Rounded.Tune,"Saha ayarları","Ses, titreşim, model ve hızlandırma seçenekleri.") { advanced(true) }
     MenuLink(Icons.Rounded.Videocam,"Canlı test ve kayıtlar","Kamera, derinlik, gözlemci işaretleri, kayıtları oynatma ve silme.") { advanced(false) }
@@ -115,6 +116,53 @@ import kotlin.math.roundToInt
     }
     Button(onClick={confirm=true},enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {
         Text(if(gps) "Rotayı başlat" else "Deneyi başlat",fontWeight=Bold,fontSize=17.sp)
+    }
+}
+
+@Composable internal fun WalkPage(p:Preferences,live:StartLive) {
+    var gps by remember { mutableStateOf(true) }
+    var route by remember { mutableStateOf<FootRoute?>(null) }
+    var ask by remember { mutableStateOf(false) }
+    val ready=!gps || route!=null
+    if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Rota ve tarama denemesi")},
+        text={Text("Gören bir gözlemciyle, trafiğe kapalı ve boş bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Dönüş anonsu yolun geçilebilir olduğu anlamına gelmez.",
+            modifier=Modifier.verticalScroll(rememberScrollState()))},
+        confirmButton={Button(enabled=ready,onClick={
+            ask=false
+            live(Model.YOLO,true,false,false,FieldOptions(settings=p.corridor,route=route.takeIf { gps },
+                compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
+        }) { Text("Gözlemciyle başlat") }},
+        dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
+    Text("Engel uyarısı her zaman önce gelir ve rota konuşmasını keser. Açık taraf sesle söylenmez.")
+    Block {
+        Toggle("GPS rotası","Kapalıysa yalnız engel uyarısı ve tarama çalışır.",gps) { gps=it; route=null }
+        if(gps) RouteSetup { route=it }
+    }
+    Button(onClick={ask=true},enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {
+        Text(if(gps) "Rotayı başlat" else "Taramayı başlat",fontWeight=Bold,fontSize=17.sp)
+    }
+}
+
+/** For the sighted observer. TalkBack must not turn the silent result into spoken guidance. */
+@Composable internal fun ScanPanel(scan:ScanResult?,mark:(String)->Unit) {
+    val c=MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(emptySet<Side>()) }
+    Block {
+        Text("Tarama · Yalnız gözlemci için",fontWeight=Bold,fontSize=18.sp)
+        Column(Modifier.clearAndSetSemantics { contentDescription="Tarama sonucu sesli bildirilmez" }) {
+            Text(scan?.message ?: "Engel uyarısı gelince tarama başlar.",fontSize=20.sp,fontWeight=Bold,
+                color=if(scan?.open.isNullOrEmpty()) c.onSurface else c.primary)
+            if(scan!=null) Text("Sol: ${scan.left.label} · Orta: ${scan.centre.label} · Sağ: ${scan.right.label}",color=c.onSurfaceVariant)
+        }
+        Text("Gerçekte açık olan tarafları seç, sonra kaydet.",color=c.onSurfaceVariant,fontSize=14.sp)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            for((side,name) in listOf(Side.LEFT to "Sol",Side.CENTRE to "Orta",Side.RIGHT to "Sağ"))
+                FilterChip(selected=side in open,onClick={ open=if(side in open) open-side else open+side },label={Text(name)})
+        }
+        OutlinedButton(onClick={
+            mark("truth:"+Side.entries.filter { it in open }.joinToString("+") { it.name }.ifEmpty { "NONE" })
+            open=emptySet()
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(if(open.isEmpty()) "Hepsi kapalı · Kaydet ve yeniden tara" else "Kaydet ve yeniden tara") }
     }
 }
 

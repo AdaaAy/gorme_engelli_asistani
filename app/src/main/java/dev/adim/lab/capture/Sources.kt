@@ -37,6 +37,8 @@ interface Sink {
     fun testCloud(data:Cloud) {}
     val nearTest:Boolean get()=false
     fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) {}
+    val scanTest:Boolean get()=false
+    fun scan(cloud:Cloud,processed:Boolean) {}
     fun preview(stream:androidx.camera.core.Preview?) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
@@ -128,6 +130,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     private var epoch=0
     private var lastDepthStamp=0L
     private var lastFullStamp=0L
+    private var lastScan=0L
     private val thread = Thread(::read, "adim-raw-depth").apply { start() }
 
     private fun read() {
@@ -218,7 +221,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 } else null
                 if (!sink.monocular && view!=null) {
                     readDepth(f,view,start,capture(f.androidCameraTimestamp,start,realtime))
-                    if(compare) measureFull(f,start)
+                    if(compare) measureFull(f,start,view)
                 }
                 if (start-lastRgb<80_000_000L || converting.get() || !sink.wantRgb(start)) continue
                 try {
@@ -271,7 +274,17 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
             }
         }
     }
-    private fun measureFull(frame:Frame,start:Long) {
+    private fun calibration(frame:Frame,z:Image):Calibration {
+        // Depth is registered to texture coordinates, not the rotated preview.
+        val intrinsics=frame.camera.textureIntrinsics
+        val dims=intrinsics.imageDimensions
+        val sx=z.width.toFloat()/dims[0]
+        val sy=z.height.toFloat()/dims[1]
+        val focal=intrinsics.focalLength
+        val center=intrinsics.principalPoint
+        return Calibration(focal[0]*sx,focal[1]*sy,center[0]*sx,center[1]*sy)
+    }
+    private fun measureFull(frame:Frame,start:Long,view:View) {
         try {
             frame.acquireDepthImage16Bits().use { z ->
                 if(depthReject(frame.timestamp,z.timestamp,lastFullStamp)!=null) {
@@ -282,6 +295,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
                 if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
                     DepthProjector.near(z.width,z.height,z.planes[0].plane()))
+                // Processed depth may only block a side, so five frames a second are enough.
+                if(sink.scanTest && start-lastScan>=200_000_000L) {
+                    lastScan=start
+                    sink.scan(DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view),true)
+                }
                 if(sink.depthTest) sink.centre(DepthProjector.centre(z.width,z.height,z.planes[0].plane())
                     .csv(start,"FULL",null,frame.timestamp,z.timestamp))
             }
@@ -308,14 +326,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         if(sink.depthTest) probe(DepthEvent.PAIR,frame,z,conf)
                         return
                     }
-                    // Raw depth is registered to texture coordinates, not the rotated preview.
-                    val intrinsics = frame.camera.textureIntrinsics
-                    val dims = intrinsics.imageDimensions
-                    val sx = z.width.toFloat()/dims[0]
-                    val sy = z.height.toFloat()/dims[1]
-                    val focal = intrinsics.focalLength
-                    val center = intrinsics.principalPoint
-                    val k = Calibration(focal[0]*sx, focal[1]*sy, center[0]*sx, center[1]*sy)
+                    val k = calibration(frame,z)
                     lastDepthStamp=z.timestamp
                     if(sink.compareDepth) sink.meter?.rangeSample(z.timestamp,
                         DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()))
@@ -332,6 +343,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         note("RAW",DepthProjector.centre(z.width,z.height,d,c),DepthProjector.orphans(z.width,z.height,d,c))
                         note("RAW_ANY",DepthProjector.centre(z.width,z.height,d))
                     }
+                    if(sink.scanTest) sink.scan(data,false)
                     // A frame-matched pair is measured but never enters the alert chain.
                     if(pairing==DepthPairing.EXACT) sink.cloud(data,start,cameraTime?.minus(offset))
                     else sink.testCloud(data)
