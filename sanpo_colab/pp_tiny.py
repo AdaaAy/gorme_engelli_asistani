@@ -159,7 +159,7 @@ def pretrained_pp(path,classes=8):
     net=PPTiny(classes)
     state={k.replace('._mean','.running_mean').replace('._variance','.running_var'):torch.from_numpy(v)
            for k,v in src.items() if isinstance(v,np.ndarray)}
-    skip={'decode_head.conv_seg.weight','decode_head.conv_seg.bias'} if classes==8 else set()
+    skip={'decode_head.conv_seg.weight','decode_head.conv_seg.bias'} if classes in (8,9) else set()
     assert len(state)==453
     for key in skip:del state[key]
     missing,extra=net.load_state_dict(state,strict=False)
