@@ -6,6 +6,16 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Danışman geri bildirimiyle güncel öncelik **mevcut Adım Lab üzerinde tek
+semantik model + derinlik + GPS + ses prototipi** olarak değişti. Ayrı nesne
+modeli/V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
+Tek canlı aday YOLO26n-sem SANPO 7. turdur; seçim gerekçesi ve stres kümesi
+sınırları [ADR 0012](adr/0012-semantik-derinlik-yaya-prototipi.md) içindedir.
+Kaçınma yönleri ve mesafe anonsu fiziksel doğrulama tamamlanana kadar kapalıdır.
+GPS güncellemesi derinlikten ayrıldı; ARCore filtre tanıları eklendi.
+[Testler ve cihaz sınırları](../benchmark/results/semantik-yaya-prototipi-2026-12-24.md).
+
+
 Adım Lab 0.7, Samsung SM-X210 tablette kuruldu ve ilk model karşılaştırması
 alındı. Aynı 70 karede toplam işlem P95: YOLO 78 ms, PP 83 ms, PIDNet 220 ms,
 SwiftNet 1027 ms. SwiftNet canlı denemede 0,91 maske/sn ve 1194 ms P95 maske

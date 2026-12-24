@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
@@ -22,7 +23,7 @@ import kotlin.math.roundToInt
 internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,FieldOptions)->Unit,exit:()->Unit) {
     val ctx=LocalContext.current
     val palette=MaterialTheme.colorScheme
-    var model by remember { mutableStateOf(Model.PP) }
+    val model = Model.LIVE
     var gps by remember { mutableStateOf(false) }
     var reroute by remember { mutableStateOf(false) }
     var accelerated by remember { mutableStateOf(false) }
@@ -45,7 +46,7 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
     if(confirm) AlertDialog(onDismissRequest={confirm=false},
         title={Text("Gözetimli yön deneyi")},
         text={Text(if(mono) "Deneysel derinlik ölçümü. Ok, yön sesi ve dönüş anonsu kapalı. Gören bir gözlemciyle trafiğe kapalı alanda sabit durarak ölçün. Bu sürüm tehlikeleri kaçırabilir."
-            else "Gören bir gözlemciyle trafiğe kapalı alanda, önce sabit durarak deneyin. Ok ve çift ton yön önerisidir. Yola çıkmayın. Bu sürüm tehlikeleri kaçırabilir.\n\nTek ton ve titreşim uyarı verir. Yön belirsizleşirse ok ve çift ton kesilir.")},
+            else stringResource(R.string.prototype_safety))},
         dismissButton={TextButton(onClick={confirm=false}){Text("Vazgeç")}},
         confirmButton={TextButton(enabled=!gps || route!=null,onClick={
             confirm=false
@@ -74,19 +75,18 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
             return@Column
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-            Text("Ok ve çift ton önerilen yönü gösterir. Tek ton merkezden gelir ve tehlikeyi bildirir.",
+            Text(stringResource(R.string.prototype_safety),
                 color=palette.onSurfaceVariant)
             Block {
                 Text("Model ve geçiş genişliği",fontWeight=Bold)
-                Choice(model.title,Model.entries.map { it.title }) { model=Model.entries[it] }
+                Text(stringResource(R.string.prototype_model))
                 Text(model.description,fontSize=14.sp)
                 val labels=widths.map { "Gövde $it cm + 28 cm pay" }
                 Choice(labels[width],labels) { width=it }
             }
             Block {
                 Text("Yön sesi",fontWeight=Bold)
-                Text(if(profile.calibrated) "Etkin · ${profile.frequency} Hz · ${profile.intervalMs} ms aralık"
-                     else "Çift ton kapalı. Yönleri ayırt edebildiğinizi ses testinde doğrulayın. Ok ve engel uyarıları açık.",
+                Text(stringResource(R.string.prototype_safety),
                     color=if(profile.calibrated) palette.primary else palette.tertiary,fontSize=14.sp)
                 OutlinedButton(onClick={route=null; reroute=false; tune=true},modifier=Modifier.fillMaxWidth()) {
                     Text("Sesi ayarla ve dene",color=palette.primary)

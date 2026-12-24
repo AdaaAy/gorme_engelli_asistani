@@ -1,5 +1,10 @@
 # Proje çalışma kuralları
 
+Güncel prototip aşaması: danışman kararıyla Adım Lab (`app/`, `core/`)
+üzerinde tek semantik segmentasyon + derinlik + GPS + ses geliştirilir
+(ADR 0012). Ayrı nesne modeli/V3 entegrasyonu durduruldu. Ana `android/`
+uygulaması ve önceki deneyler korunur; yeni uygulama veya eğitim başlatılmaz.
+
 Bu depo, görme engelli kullanıcılar için Android toplu taşıma asistanıdır. Yolculuk akışı durağa yürüme ve engel uyarısı, ESHOT hat numarası okuma, durak takibi ve sesli iniş bildirimidir. Kapsam kararları `docs/adr/` içindedir. Ayrıntılı mimari ve güvenlik kuralları için `CLAUDE.md` geçerlidir.
 
 ## Yapı ve önemli dosyalar

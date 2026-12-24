@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,8 +51,9 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
             }
         }
         if(ui.routed) {
-            val r=scene?.route?.takeUnless { it.state==RouteState.LOCAL }
-            Text(r?.state?.label ?: "GPS ve derinlik bekleniyor",fontWeight=Bold)
+            val r=(ui.route.takeUnless { it.state==RouteState.LOCAL } ?: scene?.route)
+                ?.takeUnless { it.state==RouteState.LOCAL }
+            Text(r?.state?.label ?: stringResource(R.string.prototype_gps_waiting),fontWeight=Bold)
             if(r?.remaining!=null) Text("Kalan ${r.remaining} m · Sapma ${r.deviation ?: "—"} m · GPS ±${r.accuracy} m")
             if(r?.state==RouteState.ALIGN) {
                 val diff=r.aim ?: 0
@@ -73,7 +75,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
             path.branch?.let { b -> Text("Olası ${if(b.delta<0) "sol" else "sağ"} ayrım · %.1f m".format(b.distance)) }
         }
         ui.monoStatus?.let { Text("Tek kamera · $it",fontWeight=Bold) }
-        Text(if(ui.monoStatus!=null) "Ölçüm deneyi · Ok ve çift ton kapalı." else if(ui.calibrated) "Çift ton yönü, tek ton uyarıyı bildirir." else "Çift ton kapalı · Görsel yön ve uyarılar açık.",
+        Text(stringResource(R.string.prototype_safety),
             fontSize=14.sp,color=palette.onSurfaceVariant)
         Text("Yalnız gözetimli deney · Ok geçiş izni vermez.",fontSize=14.sp,color=palette.tertiary)
     }

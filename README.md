@@ -7,6 +7,13 @@ Ana uygulamada cihaz üzerinde ONNX algılama ve sesli engel uyarısı var.
 Özelliklerin doğrulama durumunu ve sıradaki işleri [proje dokümantasyonundan](docs/README.md)
 takip edin.
 
+**Güncel prototip kararı:** Danışman geri bildirimiyle mevcut Adım Lab üzerinde
+tek semantik segmentasyon + derinlik + GPS + ses hattı geliştiriliyor.
+Canlı aday YOLO26n-sem 7. tur; ayrı nesne modeli/V3 entegrasyonu durduruldu.
+Ana `android/` uygulaması korunuyor. Kaçınma yönleri ve mesafe anonsu
+doğrulama bekliyor. [Karar](docs/adr/0012-semantik-derinlik-yaya-prototipi.md)
+ve [test/cihaz raporu](benchmark/results/semantik-yaya-prototipi-2026-12-24.md).
+
 ## Klasörler
 
 | Klasör | İçerik |

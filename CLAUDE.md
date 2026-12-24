@@ -1,5 +1,16 @@
 # CLAUDE.md
 
+## Güncel prototip kararı — 24 Aralık 2026
+
+Danışman geri bildirimiyle bu aşama mevcut Adım Lab (`app/`, `core/`)
+segmentasyon/derinlik/GPS/ses bileşenleri üzerinde yürür (ADR 0012).
+Ayrı nesne modeli ve V3 entegrasyonu durduruldu. Tek canlı semantik aday
+YOLO26n-sem 7. turdur; yeni uygulama/eğitim başlatılmaz. Ana `android/`
+uygulaması ve önceki çalışmalar korunur. Aşağıdaki AGP 9 ve modül kuralları
+ana uygulamaya aittir; Adım Lab'ın mevcut AGP 8/JDK 21 yapısı yeniden yazılmaz.
+Adım Lab testleri için `android/` içinden `../gradlew.bat -p ..` kullanılabilir.
+Doğrulanmamış derinlikten kaçınma yönü/mesafe üretilmez.
+
 Görme engelli kullanıcılar için Android **toplu taşıma asistanı** (bitirme projesi + TÜBİTAK
 2209-A, 2 kişi). Kapsam yalnızca toplu taşıma yolculuğudur (ADR 0004): durağa yürüme (durağa
 yaya yönlendirmesi + yürürken engel uyarısı), doğru hattı bulma (ESHOT hat numarası OCR),

@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
@@ -122,9 +123,9 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
                 else -> {
                     ui.written?.let { id -> Receipt(ui) { export(id) } }
                     Action(Icons.Rounded.Radar,"Canlı engel uyarıları",
-                        "PP-MobileSeg-Tiny · SANPO 3. tur. ARCore gerekir. Telefonu göğüs hizasında dik tutun.",
+                        stringResource(R.string.prototype_live_description),
                         "Saha testini başlat",true) {
-                        live(Model.PP,true,false,false,FieldOptions(feedback=Feedback(true,true,true),accessible=true))
+                        live(Model.LIVE,true,false,false,FieldOptions(feedback=Feedback(true,true,true),accessible=true))
                     }
                     Action(Icons.Rounded.Compare,"Aynı sahne, dört model",
                         "30 saniye kaydedin. PIDNet, PP, YOLO ve SwiftNet aynı kareleri işlesin. ARCore isteğe bağlı.",

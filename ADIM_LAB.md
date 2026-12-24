@@ -1,5 +1,10 @@
 # Adım Lab 0.5 · Android dış mekân algılama ve SANPO ile PIDNet-S eğitimi
 
+Bu belge 0.5 sürümünün tarihsel rehberidir. Güncel tek model prototipi ve
+kapalı kaçınma/mesafe yetkisi için [ADR 0012](docs/adr/0012-semantik-derinlik-yaya-prototipi.md)
+ve [doğrulama raporunu](benchmark/results/semantik-yaya-prototipi-2026-12-24.md)
+esas alın; aşağıdaki eski varsayılanları güncel saha ayarı olarak kullanmayın.
+
 **Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.5.0
 
 Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve isteğe bağlı GPS rotasıyla birlikte inceliyor. Aynı zamanda göğüs kamerası görüntülerinde eğittiğimiz PIDNet-S'in yolu ne sıklıkla kaldırım sandığını ölçüyoruz. Eski dallardan bağımsız bir geçmişle başlıyoruz. Katkı isteklerini bu dala yönlendirin.
