@@ -21,7 +21,7 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -581,6 +581,27 @@ def distance_report(run,lines):
     lines.append("P10 ve P90 kareler arasındaki değişimdir. Doğruluk için metreyle ölçülen mesafeyle karşılaştırın.")
 
 
+def near_report(run,lines):
+    states=[(int(r['time_ns']),r['event'][5:]) for r in rows(run,'events') if r['event'] in ('near_BLIND','near_WATCH','near_NEAR')]
+    if not states:
+        return
+    end=max([int(r['time_ns']) for r in rows(run,'near')]+[states[-1][0]])
+    total=dict(BLIND=0,WATCH=0,NEAR=0)
+    for (t,state),(after,_) in zip(states,states[1:]+[(end,'')]):
+        total[state]+=(after-t)/1e9
+    centre=[(int(r['time_ns']),int(r['median_mm'])) for r in rows(run,'distance') if r['source']=='FULL' and r['median_mm']]
+    lines+=['','### Engel uyarısı denemesi','',
+            f"Engel uyarısı {total['NEAR']:.1f} sn, göremiyorum {total['BLIND']:.1f} sn, sessiz ölçüm {total['WATCH']:.1f} sn.",'']
+    start=states[0][0]
+    for t,state in states:
+        if state=='NEAR':
+            before=[m for at,m in centre if 0<=t-at<=300_000_000]
+            lines.append(f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkezde ölçülen {before[-1]/1000:.2f} m." if before
+                         else f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkez ölçümü yok.")
+    lines.append('')
+    lines.append("Sessiz ölçüm yolun boş olduğunu göstermez. Kaçırılan engeller yalnız gözlemci notuyla bulunur.")
+
+
 def benchmark_report(run,lines):
     lines+=['','Kamera kapalı. İki yapay görüntü, 3 ısınma ve 12 ölçüm. Uyum aynı boyuttaki CPU çıktısına göredir.',
             '', '| Model | Genişlik | İstenen | Motor | P50 ms | P95 ms | En az uyum | Durum |',
@@ -621,6 +642,7 @@ def summary(folder):
         device_diagnostics(run,lines)
         rejected_report(run,lines)
         distance_report(run,lines)
+        near_report(run,lines)
         experiments(run,lines)
         if source=='AUDIO':
             continue

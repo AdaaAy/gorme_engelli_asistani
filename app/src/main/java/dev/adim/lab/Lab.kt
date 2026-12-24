@@ -41,7 +41,8 @@ data class Ui(
     val marker:String?=null,val saving:Boolean=false,val written:String?=null,
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
-    val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null
+    val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
+    val nearTest:Boolean=false,val near:NearState?=null
 )
 
 private fun Mask.overlay(): Bitmap {
@@ -81,10 +82,11 @@ class Lab(private val activity: ComponentActivity,
         if (active != null || ui.value.saving || !foreground) return
         require(!options.compact || (model==Model.SWIFT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && !options.guiding && !options.accessible))
+        require(!options.nearTest || (ar && model==null && options.compareDepth && clip==null && !save))
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
         val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
-            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,rgbOnly=clip?.rgbOnly ?: !ar,
+            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
             monoStatus=if(options.monocular) "AR noktaları bekleniyor" else null)
         try {
@@ -177,6 +179,7 @@ class Lab(private val activity: ComponentActivity,
                     score.p95?.let { "P95 $it ms" }, "Isınma sonrası ${score.samples} kare").joinToString(" · ")
                 messages+=score.summary
             }
+            monitor?.let { messages+="Engel uyarısı ${it.warnings} kez başladı. Kaçırılan engel sayılmadı." }
             meter?.snapshot(now())?.let { d ->
                 val total=d.count(DepthEvent.RAW)
                 messages+="Ham derinlik $total kare · Nokta içeren ${d.usableFrames} kare"
@@ -199,7 +202,10 @@ class Lab(private val activity: ComponentActivity,
         @Volatile var firstFrame=0L
         @Volatile var disabled=false
         override val monocular=options.monocular
-        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,options.compareDepth && model==null)
+        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,options.compareDepth && model==null,options.nearTest)
+        override val nearTest=options.nearTest
+        private var monitor:NearMonitor?=null
+        override fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) { monitor?.sample(processed,frame,stamp,view) }
         private val depthWorker=if(monocular) Executors.newSingleThreadExecutor() else null
         private val monoBusy=AtomicBoolean()
         @Volatile private var monoLast=0L
@@ -234,6 +240,7 @@ class Lab(private val activity: ComponentActivity,
             if(!ok) epoch=0
             status(reason)
             observer?.tracking(ok)
+            monitor?.tracking(ok)
         }
         override fun wantRgb(start:Long):Boolean {
             if (!alive.get()) return false
@@ -301,6 +308,15 @@ class Lab(private val activity: ComponentActivity,
             if(depthTest) {
                 log.row("rejected",RejectedDepth.HEADER)
                 log.row("distance",CentreDepth.HEADER)
+            }
+            if(nearTest) {
+                log.row("near",NearGuard.HEADER)
+                val m=NearMonitor(activity,log,{ text -> show { it.copy(feedback=text) } }) { state -> show { it.copy(near=state) } }
+                monitor=m
+                // A silent warning loop would look like a clear path, so any error ends the test visibly.
+                sampler.scheduleWithFixedDelay({
+                    try { if(alive.get()) m.tick() } catch(e:Exception) { fail(e) }
+                },0,50,TimeUnit.MILLISECONDS)
             }
             log.row("events","${now()},runtime_${mode.name}_swift256_${options.compact}_compare_${options.compareDepth}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
@@ -585,6 +601,7 @@ class Lab(private val activity: ComponentActivity,
             sampler.shutdown()
             meter?.let { val t=now(); log.row("diagnostics",it.snapshot(t).csv(t)) }
             observer?.close()
+            monitor?.close()
             val closing=depthWorker?.submit { depthEngine?.close() }
             depthWorker?.shutdown()
             inference.execute { try { engine?.close(); closing?.get() } finally { log.finish(outcome,finished) } }

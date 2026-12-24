@@ -41,10 +41,18 @@ import kotlin.math.roundToInt
     Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
 }
 
-@Composable internal fun ToolsPage(p:Preferences,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,field:()->Unit) {
     Text("Aktif model · ${p.model.title}",color=MaterialTheme.colorScheme.primary)
     MenuLink(Icons.Rounded.Speed,"Telefon hız testi","Seçili modeli CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
+    if(near!=null) {
+        var ask by remember { mutableStateOf(false) }
+        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Yaklaşık 1,5 metreden yakın engelde sesle ve titreşimle uyarır. Deneyseldir.") { ask=true }
+        if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
+            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez.")},
+            confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
+            dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
+    }
     MenuLink(Icons.Rounded.Radar,"Saha testini başlat","Sadece engel uyarısı. Ses tehlikenin geldiği tarafı bildirir. ARCore gerekir.",go=field)
     MenuLink(Icons.Rounded.Tune,"Saha ayarları","Ses, titreşim, model ve hızlandırma seçenekleri.") { advanced(true) }
     MenuLink(Icons.Rounded.Videocam,"Canlı test ve kayıtlar","Kamera, derinlik, gözlemci işaretleri, kayıtları oynatma ve silme.") { advanced(false) }

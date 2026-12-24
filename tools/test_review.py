@@ -63,6 +63,20 @@ class TestReview(unittest.TestCase):
             self.assertIn('| Ham, güven ≥128 | 2 | 1 | 2.00 |',text)
             self.assertIn('| İşlenmiş | 1 | 1 | 2.10 |',text)
 
+    def test_near_report_lists_warnings_and_blind_time(self):
+        from review import near_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('near.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'events.csv').write_text("time_ns,event\n0,near_BLIND\n2000000000,near_WATCH\n5000000000,near_NEAR\n")
+            (p/'near.csv').write_text("time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state\n6000000000,FULL,1,1,1,1,1,4,NEAR\n")
+            (p/'distance.csv').write_text("time_ns,source,median_mm\n4900000000,FULL,1430\n")
+            lines=[]
+            near_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('uyarısı 1.0 sn, göremiyorum 2.0 sn, sessiz ölçüm 3.0 sn',text)
+            self.assertIn('5.0. sn uyarı başladı, merkezde ölçülen 1.43 m',text)
+
     def test_benchmark_report_survives_zip(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); run="1234567890123-abcdef"

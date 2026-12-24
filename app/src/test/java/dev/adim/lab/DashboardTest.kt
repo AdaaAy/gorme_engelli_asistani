@@ -114,6 +114,20 @@ class DashboardTest {
         ui.onNodeWithText("AR derinlik testi").performScrollTo().performClick()
         ui.runOnIdle { check(checked) }
     }
+    @Test fun obstacleTrialNeedsConsentAndStaysOutOfTheDepthTest() {
+        val started=mutableListOf<FieldOptions>()
+        simulated(ArStatus.READY) { m,ar,_,save,o ->
+            check(m==null && ar && !save && !o.guiding && o.compareDepth)
+            started.add(o)
+        }
+        tools()
+        ui.onNodeWithText("AR derinlik testi").performScrollTo().performClick()
+        ui.onNodeWithText("Engel uyarısı denemesi").performScrollTo().performClick()
+        ui.runOnIdle { check(started.map { it.nearTest }==listOf(false)) }
+        ui.onNodeWithText("Uyarı gelmemesi yolun boş olduğunu göstermez",substring=true).assertExists()
+        ui.onNodeWithText("Gözlemciyle başlat").performClick()
+        ui.runOnIdle { check(started.map { it.nearTest }==listOf(false,true)) }
+    }
     @Test fun smallSwiftIsOptInAndDoesNotLeakToAnotherModel() {
         val options=mutableListOf<FieldOptions>()
         simulated(ArStatus.CAMERA) { _,_,_,_,o -> options.add(o) }

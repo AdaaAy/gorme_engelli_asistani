@@ -17,8 +17,8 @@ enum class Risk(val text:String,val priority:Int) {
 enum class Side(val nameTr:String) { LEFT("Solda"), CENTRE("Önde"), RIGHT("Sağda") }
 
 data class Alert(val risk:Risk, val side:Side=Side.CENTRE, val band:Band=Band.UNKNOWN,
-                 val distance:Float?=null, val ttc:Float?=null) {
-    val message:String get() = when {
+                 val distance:Float?=null, val ttc:Float?=null,val note:String?=null) {
+    val message:String get() = note ?: when {
         risk.priority<3 -> risk.text
         band==Band.DROP -> "${side.nameTr} seviye düşüşü olabilir"
         band==Band.HEAD -> "${side.nameTr} baş hizasında engel"

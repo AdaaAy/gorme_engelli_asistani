@@ -35,6 +35,8 @@ interface Sink {
     fun rejected(frame:RejectedDepth) {}
     fun centre(row:String) {}
     fun testCloud(data:Cloud) {}
+    val nearTest:Boolean get()=false
+    fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) {}
     fun preview(stream:androidx.camera.core.Preview?) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
@@ -278,6 +280,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 }
                 lastFullStamp=z.timestamp
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
+                if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
+                    DepthProjector.near(z.width,z.height,z.planes[0].plane()))
                 if(sink.depthTest) sink.centre(DepthProjector.centre(z.width,z.height,z.planes[0].plane())
                     .csv(start,"FULL",null,frame.timestamp,z.timestamp))
             }
@@ -318,6 +322,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view) { p,coverage ->
                         sink.meter?.raw(start,p,coverage)
                     }
+                    if(sink.nearTest) sink.near(false,frame.timestamp,z.timestamp,
+                        DepthProjector.near(z.width,z.height,z.planes[0].plane(),conf.planes[0].plane()))
                     if(sink.depthTest) {
                         val d=z.planes[0].plane()
                         val c=conf.planes[0].plane()

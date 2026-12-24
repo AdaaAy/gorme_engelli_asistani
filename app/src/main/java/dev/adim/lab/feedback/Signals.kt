@@ -16,7 +16,8 @@ data class Feedback(val speech:Boolean=false,val tones:Boolean=false,val vibrati
 class Signals(
     context:Context, private val prefs:Feedback, private val record:(String)->Unit,
     private val info:(String)->Unit,private val guiding:Boolean=false,
-    private val profile:SoundProfile=SoundProfile(),private val invalidateAudio:()->Unit={}
+    private val profile:SoundProfile=SoundProfile(),private val invalidateAudio:()->Unit={},
+    private val gate:((Alert,Long)->Boolean)?=null
 ) :Closeable {
     private val main=Handler(Looper.getMainLooper())
     private val policy=CuePolicy()
@@ -100,7 +101,7 @@ class Signals(
         if (closed || !prefs.enabled) return
         current=a
         currentGuide=guide
-        val fire=policy.accept(a,time)
+        val fire=gate?.invoke(a,time) ?: policy.accept(a,time)
         main.post {
             val latest=current
             if (closed || latest==null) return@post

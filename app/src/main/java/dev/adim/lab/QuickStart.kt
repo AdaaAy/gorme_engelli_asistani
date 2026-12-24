@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.adim.core.Model
+import dev.adim.core.NearState
 import dev.adim.lab.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -130,6 +131,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             if(active) Text(when {
                 exporting || ui.saving -> "Kaydediliyor"
                 ui.benchmark -> "Hız testi"
+                ui.nearTest -> "Engel denemesi"
                 ui.checkDepth -> "Derinlik"
                 ui.replay -> "Karşılaştırma"
                 ui.capture -> "Kayıt"
@@ -187,7 +189,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,profile,::go)
                     page==Screen.TOOLS -> ToolsPage(prefs,advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
-                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))})) {
+                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
+                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))})) {
                         live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true,compact=prefs.compact))
                     }
                     page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
@@ -217,6 +220,19 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             Text(ui.status)
             LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
             Text("Kamera kapalı. Aynı iki yapay görüntü farklı motorlarda işleniyor. Test otomatik biter. Lütfen uygulamayı açık tut.")
+        }
+        ui.nearTest -> {
+            Text("Engel uyarısı denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
+            Text(when(ui.near) {
+                NearState.NEAR -> "Dur. Önünde engel var"
+                NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
+                else -> "Dur. Önümü göremiyorum"
+            },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
+                color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
+            Text("Tableti dik tut. Başlangıçta yavaşça sağa sola kaydır.")
+            ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
+            Preview(ui,false) {}
+            DiagnosticsPanel(ui)
         }
         ui.checkDepth -> {
             Text("AR derinlik testi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)

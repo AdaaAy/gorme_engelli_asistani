@@ -24,6 +24,8 @@ Harita ve uyarılar için ham ölçümde ayrıca güven en az 128/255 olmalı ve
 
 **0.9.2 eşleştirme denemesi.** ARCore ham derinliği güncel kamera konumuna yeniden yansıtır, zaman damgası ise son yeni derinliğe aittir ([Google açıklaması](https://developers.google.com/ar/develop/java/depth/raw-depth)). SM-X210 kayıtlarında güven görüntüsü güncel kare zamanını taşıdı ve birebir eşitlik koşulu tüm dolu kareleri eledi. Yalnız AR derinlik testi, aynı kareden alınan ve kare zamanına en çok 10 ms uzak güven görüntüsünü kabul eder. 250 ms ve 128/255 sınırları korunur. Bu kareler ölçülür, uyarı zincirine girmez. distance.csv merkezdeki beşte birlik alanın ortanca mesafesini ham ve işlenmiş derinlik için ayrı yazar.
 
+**0.9.3 engel uyarısı denemesi.** Geliştirici araçlarından ayrıca onaylanarak başlar. Görüntünün ortasındaki beşte üçlük alan dokuz hücreye bölünür. Bir hücrenin işlenmiş derinlikte %20'si veya 128 güveni geçen ham derinlikte %10'u 1,5 metreden yakınsa ve bu 0,3 saniye (ham derinlikte 0,5 saniye) içinde en az üç ölçümde, ölçümlerin en az üçte ikisinde görülürse uyarı verir. İşlenmiş derinlik burada yalnız uyarı ekler. Uyarının veya "göremiyorum" durumunun bitmesi için 1,8 metreden yakın bir şey görülmeyen bir saniyelik güncel ölçüm gerekir. 0,6 saniye geçerli işlenmiş derinlik gelmezse "Dur. Önümü göremiyorum" der. Uygulama yol temiz demez, yön veya mesafe söylemez. Sayılar ilk deneme değerleridir. Diğer modlar değişmedi.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

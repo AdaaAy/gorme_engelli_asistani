@@ -108,6 +108,33 @@ object DepthProjector {
         fun at(p:Double)=if(values.isEmpty()) null else values[((values.size-1)*p).toInt()]
         return CentreDepth(n,values.size,at(.5),at(.1),at(.9))
     }
+    /** Middle three fifths of the image in nine cells. A tilt under about 20 degrees keeps the floor beyond 1.5 m. */
+    fun near(w:Int,h:Int,depth:Plane,conf:Plane?=null):NearView {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        var valid=0
+        var total=0
+        var near=0f
+        var close=0f
+        var cell=-1
+        for(j in 1..3) for(i in 1..3) {
+            var n=0
+            var a=0
+            var b=0
+            for (v in j*h/5 until (j+1)*h/5) for (u in i*w/5 until (i+1)*w/5) {
+                n++
+                val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+                if(mm==0 || conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
+                valid++
+                if(mm<=NearGuard.LIMIT_MM) a++
+                if(mm<=NearGuard.CLOSE_MM) b++
+            }
+            total+=n
+            val share=a.toFloat()/n.coerceAtLeast(1)
+            if(share>near) { near=share; cell=(j-1)*3+i-1 }
+            close=max(close,b.toFloat()/n.coerceAtLeast(1))
+        }
+        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell)
+    }
     /** Pixels with confidence but no depth. A correctly matched pair should have almost none. */
     fun orphans(w:Int,h:Int,depth:Plane,conf:Plane):Int {
         val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
