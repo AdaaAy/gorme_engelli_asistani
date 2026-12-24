@@ -22,7 +22,7 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -49,7 +49,7 @@ def import_archive(path, folder):
             if info.file_size>65536:
                 raise ValueError('Geçersiz oturum bilgileri.')
             meta=json.loads(archive.read(info))
-            if meta.get('id')!=run or meta.get('source') not in ('ARCORE','RGB','REPLAY','AR_DAV2','AUDIO'):
+            if meta.get('id')!=run or meta.get('source') not in ('ARCORE','RGB','REPLAY','AR_DAV2','AUDIO','BENCH'):
                 raise ValueError('Oturum bilgileri uyuşmuyor.')
             if meta['source']=='REPLAY' and (meta.get('clip') not in runs or meta['clip']==run):
                 raise ValueError('Kaynak oturum eksik.')
@@ -522,6 +522,145 @@ def experiments(run,lines):
             lines.append(f"Rota yenileme · İstek {changes.count('REQUEST')}, güncelleme {changes.count('UPDATED')}, hata {changes.count('FAILED')}.")
 
 
+def device_diagnostics(run,lines):
+    records=rows(run,'diagnostics')
+    if not records:
+        return
+    r=max(records,key=lambda x:int(x['time_ns']))
+    lines.extend(['','### Derinlik kontrolü','',
+                  f"Ham kare {r['raw']}, nokta içeren {r['nonempty']}. "
+                  f"Takip dışı {r['no_track']}, henüz hazır değil {r['waiting']}, tekrar {r['duplicate']}.",
+                  f"Gecikmiş {r['late']}, eski {r['old']}, ileri zamanlı {r['future']}, güven karesi uyuşmayan {r['pair']}.",
+                  f"Örnek {r['samples']}, boş {r['missing']}, güven düşük {r['confidence']}, "
+                  f"mesafe dışı {r['range']}, komşusuz {r['isolated']}, kalan {r['kept']}."])
+    if not int(r['raw']):
+        lines.append("Ham veri ulaşmadı. AR takibini, cihaz desteğini ve zamanlamayı inceleyin.")
+    elif not int(r['nonempty']):
+        lines.append("Ham veri geldi ancak tüm noktalar elendi. Bunu boş yol olarak yorumlamayın.")
+    if r['compare']=='true':
+        if int(r.get('pairs') or 0)>0:
+            lines.append(f"Aynı zamanlı {r['pairs']} çiftin ortalama merkez kapsaması (0,2–6 m) · "
+                         f"ham %{100*float(r['paired_raw']):.2f}, işlenmiş %{100*float(r['paired_full']):.2f}.")
+        else:
+            lines.append("Eşzamanlı çift yok. Akışları doğrudan kıyaslamayın.")
+        def center(source):
+            samples=[100*float(x[source+'_center']) for x in records
+                     if x[source+'_center'] and x[source+'_age_ms'] and int(x[source+'_age_ms'])<=450]
+            return fmt(pct(samples,.5))
+        lines.append(f"İşlenmiş kare {r['full']}, bekleme {r['full_waiting']}, yinelenen veya eski {r['full_old']}. "
+                     f"Güncel anlık örneklerde ortanca merkez kapsaması · ham %{center('raw')}, işlenmiş %{center('full')}. "
+                     "İşlenmiş kapsama interpolasyon içerebilir. Engel doğruluğu değildir ve karara girmedi.")
+
+
+def rejected_report(run,lines):
+    records=rows(run,'rejected')
+    if not records:
+        return
+    lines+=['','### Atılan ham derinlik kareleri','',
+            '| Neden | Satır | Farklı görüntü | Gecikme P50 ms | Gecikme P95 ms | Dolu görüntü | Sıfır olmayan piksel | Dolu piksellerde güven ≥128 | Dolu piksel ortalama güveni |',
+            '|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    for reason in ('OLD','PAIR'):
+        group=[r for r in records if r['reason']==reason]
+        if not group:
+            continue
+        # ARCore may return the same image for many camera frames.
+        unique=list({r['depth_ns']:r for r in group}.values())
+        delays=[float(r['delay_ms']) for r in group]
+        total=sum(int(r['samples']) for r in unique)
+        filled=sum(int(r['nonzero']) for r in unique)
+        known=[r for r in unique if r['trusted']]
+        base=sum(int(r['nonzero']) for r in known)
+        trust=f"%{100*sum(int(r['trusted']) for r in known)/base:.2f}" if base else '—'
+        mean=f"{sum(float(r['confidence_mean_nonzero'])*int(r['nonzero']) for r in known if r['confidence_mean_nonzero'])/base:.1f}" if base else '—'
+        lines.append(f"| {reason} | {len(group)} | {len(unique)} | {pct(delays,.5):.1f} | {pct(delays,.95):.1f} | "
+                     f"{sum(int(r['nonzero'])>0 for r in unique)} | %{100*filled/max(1,total):.2f} | {trust} | {mean} |")
+    lines.append('')
+    lines.append("Yalnız ölçümdür. Bu kareler karara girmedi. PAIR satırlarında güven farklı zamana ait olabilir.")
+
+
+def distance_report(run,lines):
+    records=rows(run,'distance')
+    if not records:
+        return
+    exact=sum(r['source']=='RAW' and r['pairing']=='EXACT' for r in records)
+    matched=sum(r['source']=='RAW' and r['pairing']=='FRAME' for r in records)
+    lines+=['','### Merkez mesafesi','',f"Zamanı birebir eşleşen {exact}, aynı kameradan eşleşen {matched} ham kare.",'',
+            '| Kaynak | Kare | Mesafe veren | Ortanca m | P10 m | P90 m | Ortanca dolu piksel |','|---|---:|---:|---:|---:|---:|---:|']
+    names=dict(RAW='Ham, güven ≥128',RAW_ANY='Ham, tüm güvenler',FULL='İşlenmiş')
+    for source,name in names.items():
+        group=[r for r in records if r['source']==source]
+        if not group:
+            continue
+        values=[int(r['median_mm'])/1000 for r in group if r['median_mm']]
+        fill=[100*int(r['used'])/max(1,int(r['samples'])) for r in group]
+        cells=[f"{pct(values,p):.2f}" if values else '—' for p in (.5,.1,.9)]
+        lines.append(f"| {name} | {len(group)} | {len(values)} | {' | '.join(cells)} | %{pct(fill,.5):.1f} |")
+    lines.append('')
+    lines.append("P10 ve P90 kareler arasındaki değişimdir. Doğruluk için metreyle ölçülen mesafeyle karşılaştırın.")
+
+
+def near_report(run,lines):
+    states=[(int(r['time_ns']),r['event'][5:]) for r in rows(run,'events') if r['event'] in ('near_BLIND','near_WATCH','near_NEAR')]
+    if not states:
+        return
+    end=max([int(r['time_ns']) for r in rows(run,'near')]+[states[-1][0]])
+    total=dict(BLIND=0,WATCH=0,NEAR=0)
+    for (t,state),(after,_) in zip(states,states[1:]+[(end,'')]):
+        total[state]+=(after-t)/1e9
+    centre=[(int(r['time_ns']),int(r['median_mm'])) for r in rows(run,'distance') if r['source']=='FULL' and r['median_mm']]
+    lines+=['','### Engel uyarısı denemesi','',
+            f"Engel uyarısı {total['NEAR']:.1f} sn, göremiyorum {total['BLIND']:.1f} sn, sessiz ölçüm {total['WATCH']:.1f} sn.",'']
+    start=states[0][0]
+    for t,state in states:
+        if state=='NEAR':
+            before=[m for at,m in centre if 0<=t-at<=300_000_000]
+            lines.append(f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkezde ölçülen {before[-1]/1000:.2f} m." if before
+                         else f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkez ölçümü yok.")
+    lines.append('')
+    lines.append("Sessiz ölçüm yolun boş olduğunu göstermez. Kaçırılan engeller yalnız gözlemci notuyla bulunur.")
+
+
+def scan_report(run,lines):
+    trials=[]
+    for r in rows(run,'events'):
+        m=re.fullmatch(r'truth_([A-Z+]+)_shown_([A-Z+]+)',r['event'])
+        if m:
+            trials.append(m.groups())
+    if not trials:
+        return
+    wrong=undecided=0
+    lines+=['','### Dur ve tara denemesi','','| # | Gerçekte açık | Ekranda | Sonuç |','|---:|---|---|---|']
+    for i,(truth,shown) in enumerate(trials,1):
+        sides=set() if shown in ('NONE','PENDING') else set(shown.split('+'))
+        bad=bool(sides-set(truth.split('+')))
+        wrong+=bad
+        undecided+=not sides
+        lines.append(f"| {i} | {truth} | {shown} | {'KAPALI TARAFI ÖNERDİ' if bad else 'doğru' if sides else 'öneri yok'} |")
+    lines+=['',f"{len(trials)} deneme, {wrong} yanlış öneri, {undecided} önerisiz.",
+            'Yanlış öneri yoksa bile bu sayı güvenliği kanıtlamaz.' if not wrong else 'Sesli yön açılmamalı.']
+
+
+def walk_report(run,lines):
+    data=rows(run,'walk')
+    if not data:
+        return
+    states={}
+    for r in data:
+        states[r['route']]=states.get(r['route'],0)+1
+    said=sum(r['event']=='route_request_0' for r in rows(run,'signals'))
+    lines+=['','### Rota tarifi','',', '.join(f'{k} %{100*v/len(data):.0f}' for k,v in sorted(states.items(),key=lambda x:-x[1]))+'.',
+            f'{said} rota cümlesi istendi. Dönüşlerin doğruluğu yalnız gözlemci notuyla değerlendirilir.']
+
+
+def benchmark_report(run,lines):
+    lines+=['','Kamera kapalı. İki yapay görüntü, 3 ısınma ve 12 ölçüm. Uyum aynı boyuttaki CPU çıktısına göredir.',
+            '', '| Model | Genişlik | İstenen | Motor | P50 ms | P95 ms | En az uyum | Durum |',
+            '|---|---:|---|---|---:|---:|---:|---|']
+    for r in rows(run,'bench'):
+        lines.append('| '+' | '.join(r[k] or '—' for k in ('model','width','requested','engine','p50_ms','p95_ms','agreement','state'))+' |')
+    lines.append('CPU_FALLBACK işlemciye dönüşü, MISMATCH çıktı uyuşmazlığını belirtir. Bu süreler canlı FPS değildir.')
+
+
 def summary(folder):
     lines = ['# Adım · Cihaz ölçümleri','',
              'Süreler milisaniye cinsindendir. İlk üç ısınma örneği süre dağılımına katılmadı.',
@@ -547,6 +686,15 @@ def summary(folder):
             lines.append('**'+notes[status[1]]+'**')
         if any('error_' in x['event'] for x in rows(run,'events')):
             lines.append('Oturumda hata var. Olay günlüğünü kontrol edin.')
+        if source=='BENCH':
+            benchmark_report(run,lines)
+            continue
+        device_diagnostics(run,lines)
+        rejected_report(run,lines)
+        distance_report(run,lines)
+        near_report(run,lines)
+        walk_report(run,lines)
+        scan_report(run,lines)
         experiments(run,lines)
         if source=='AUDIO':
             continue

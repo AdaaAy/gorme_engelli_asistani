@@ -37,6 +37,6 @@ data class Quality(val mean:Int,val contrast:Int,val detail:Int) {
 
 /** Thermal adaptation is restricted to live semantic work. Never delay the depth lane. */
 fun intervalNs(thermal:Int,inferenceMs:Double):Long {
-    val base=when { thermal>=4 -> 900; thermal>=3 -> 400; thermal>=2 -> 220; else -> 80 }
-    return maxOf(base,(inferenceMs*.85).toInt().coerceAtMost(1000))*1_000_000L
+    val base=when { thermal>=4 -> 900; thermal>=3 -> 400; thermal>=2 -> 220; thermal==1 -> 130; thermal<0 -> 130; else -> 80 }
+    return maxOf(base,(inferenceMs*1.03).toInt().coerceAtMost(1000))*1_000_000L
 }

@@ -64,14 +64,114 @@ data class DepthCounts(val sampled:Int,val nonzero:Int,val inRange:Int,val confi
 }
 data class DepthProjection(val cloud:Cloud,val counts:DepthCounts)
 object DepthProjector {
-    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): Cloud =
-        inspect(stamp,w,h,depth,conf,k,view).cloud
+    // Diagnostic only. Never turn interpolated pixels into independent obstacle evidence.
+    fun fullCoverage(w:Int,h:Int,depth:Plane):Float {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val inc=ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
+        var n=0
+        var valid=0
+        for (v in 0 until h step inc) for (u in 0 until w step inc) {
+            if(u !in w/4 until 3*w/4 || v !in h/4 until 3*h/4) continue
+            n++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm in 200..6000) valid++
+        }
+        return valid.toFloat()/n.coerceAtLeast(1)
+    }
+    // Diagnostic only. The two images may differ in size, so confidence is read at the matching relative position.
+    fun probe(w:Int,h:Int,depth:Plane,cw:Int=0,ch:Int=0,conf:Plane?=null):PixelProbe {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val inc=ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
+        var n=0
+        var nonzero=0
+        var inRange=0
+        var trusted=0
+        var sum=0L
+        var sumNonzero=0L
+        for (v in 0 until h step inc) for (u in 0 until w step inc) {
+            n++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm!=0) nonzero++
+            if(mm in 200..6000) inRange++
+            if(conf==null) continue
+            val c=conf.buf[conf.index(u*cw/w,v*ch/h)].toInt() and 255
+            sum+=c
+            if(mm!=0) { sumNonzero+=c; if(c>=128) trusted++ }
+        }
+        return PixelProbe(n,nonzero,inRange,if(conf==null) null else trusted,
+            if(conf==null || n==0) null else sum.toDouble()/n,
+            if(conf==null || nonzero==0) null else sumNonzero.toDouble()/nonzero)
+    }
+    /** Without confidence every pixel in range is used. Measurement only. */
+    fun centre(w:Int,h:Int,depth:Plane,conf:Plane?=null):CentreDepth {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val values=ArrayList<Int>()
+        var n=0
+        for (v in 2*h/5 until 3*h/5) for (u in 2*w/5 until 3*w/5) {
+            n++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm !in 200..6000) continue
+            if(conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
+            values.add(mm)
+        }
+        values.sort()
+        fun at(p:Double)=if(values.isEmpty()) null else values[((values.size-1)*p).toInt()]
+        return CentreDepth(n,values.size,at(.5),at(.1),at(.9))
+    }
+    /** Middle three fifths of the image in nine cells. A tilt under about 20 degrees keeps the floor beyond 1.5 m. */
+    fun near(w:Int,h:Int,depth:Plane,conf:Plane?=null,k:Calibration?=null,view:View?=null,ground:Ground?=null):NearView {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        var valid=0
+        var total=0
+        var near=0f
+        var close=0f
+        var cell=-1
+        for(j in 1..3) for(i in 1..3) {
+            var n=0
+            var a=0
+            var b=0
+            for (v in j*h/5 until (j+1)*h/5) for (u in i*w/5 until (i+1)*w/5) {
+                n++
+                val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+                if(mm==0 || conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
+                valid++
+                if(mm>NearGuard.CLOSE_MM) continue
+                if(ground!=null && k!=null && view!=null) {
+                    val z=mm*.001f
+                    if(abs(ground.height(view.world((u-k.cx)*z/k.fx,(k.cy-v)*z/k.fy,z)))<FloorGuard.HEIGHT) continue
+                }
+                if(mm<=NearGuard.LIMIT_MM) a++
+                if(mm<=NearGuard.CLOSE_MM) b++
+            }
+            total+=n
+            val share=a.toFloat()/n.coerceAtLeast(1)
+            if(share>near) { near=share; cell=(j-1)*3+i-1 }
+            close=max(close,b.toFloat()/n.coerceAtLeast(1))
+        }
+        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,ground!=null)
+    }
+    /** Pixels with confidence but no depth. A correctly matched pair should have almost none. */
+    fun orphans(w:Int,h:Int,depth:Plane,conf:Plane):Int {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        var n=0
+        for (v in 0 until h) for (u in 0 until w)
+            if(conf.buf[conf.index(u,v)].toInt()!=0 && data.getShort(depth.index(u,v)).toInt()==0) n++
+        return n
+    }
+    fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane?,k: Calibration,view: View,
+               metrics:((PixelStats,Float)->Unit)?=null): Cloud =
+        inspect(stamp,w,h,depth,conf,k,view,metrics).cloud
 
-    fun inspect(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View): DepthProjection {
+    fun inspect(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane?,k: Calibration,view: View,
+                metrics:((PixelStats,Float)->Unit)?=null): DepthProjection {
         require(k.fx>0 && k.fy>0 && w>0 && h>0)
         val data = depth.buf.order(ByteOrder.LITTLE_ENDIAN)
         val inc = ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
         val points = ArrayList<Point>(min(w*h,22000))
+        var missing=0
+        var confidence=0
+        var range=0
+        var isolated=0
         var centre = 0
         var observed = 0
         var sampled=0
@@ -79,7 +179,7 @@ object DepthProjector {
         var inRange=0
         var confident=0
         fun distance(x:Int,y:Int):Int {
-            if ((conf.buf[conf.index(x,y)].toInt() and 255) < 128) return 0
+            if (conf!=null && (conf.buf[conf.index(x,y)].toInt() and 255) < 128) return 0
             return data.getShort(depth.index(x,y)).toInt() and 65535
         }
         for (v in 0 until h step inc) for (u in 0 until w step inc) {
@@ -87,21 +187,25 @@ object DepthProjector {
             if (middle) centre++
             sampled++
             val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            val ranged=mm in 200..6000
             if(mm>0) nonzero++
-            if (mm !in 200..6000) continue
-            inRange++
-            if((conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
+            if(ranged) inRange++
+            if(mm==0) { missing++; continue }
+            if(conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) { confidence++; continue }
+            if(!ranged) { range++; continue }
             confident++
             val tolerance = max(65,mm/20)
             if (!(u>0 && abs(distance(u-1,v)-mm)<tolerance ||
                     u+1<w && abs(distance(u+1,v)-mm)<tolerance ||
                     v>0 && abs(distance(u,v-1)-mm)<tolerance ||
-                    v+1<h && abs(distance(u,v+1)-mm)<tolerance)) continue
+                    v+1<h && abs(distance(u,v+1)-mm)<tolerance)) { isolated++; continue }
             if (middle) observed++
             val z = mm*.001f
             points.add(view.world((u-k.cx)*z/k.fx,(k.cy-v)*z/k.fy,z))
         }
-        return DepthProjection(Cloud(stamp,view,points,observed.toFloat()/centre.coerceAtLeast(1)),
+        val coverage=observed.toFloat()/centre.coerceAtLeast(1)
+        metrics?.invoke(PixelStats(sampled,missing,confidence,range,isolated,points.size),coverage)
+        return DepthProjection(Cloud(stamp,view,points,coverage),
             DepthCounts(sampled,nonzero,inRange,confident,points.size))
     }
 }

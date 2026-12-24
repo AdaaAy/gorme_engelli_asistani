@@ -1,9 +1,9 @@
 package dev.adim.lab
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,116 +19,161 @@ import dev.adim.lab.feedback.*
 import dev.adim.lab.route.RouteSetup
 import kotlin.math.roundToInt
 
-@Composable
-internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,FieldOptions)->Unit,exit:()->Unit) {
-    val ctx=LocalContext.current
-    val palette=MaterialTheme.colorScheme
-    val model = Model.LIVE
-    var gps by remember { mutableStateOf(false) }
-    var reroute by remember { mutableStateOf(false) }
-    var accelerated by remember { mutableStateOf(false) }
-    var mono by remember { mutableStateOf(false) }
-    val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
-    var outdoor by remember { mutableStateOf(hasOutdoor) }
-    var route by remember { mutableStateOf<FootRoute?>(null) }
-    var speech by remember { mutableStateOf(true) }
-    var width by remember { mutableIntStateOf(1) }
-    var profile by remember { mutableStateOf(loadProfile(ctx)) }
-    var tune by remember { mutableStateOf(false) }
-    var study by remember { mutableStateOf(false) }
-    var proposed by remember { mutableStateOf<SoundProfile?>(null) }
-    var confirm by remember { mutableStateOf(false) }
-    val widths=listOf(46,56,66,76)
-    fun back() {
-        if(tune || study) { tune=false; study=false; proposed=null } else exit()
+@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,profile:SoundProfile,
+                                     go:(Screen)->Unit) {
+    val c=MaterialTheme.colorScheme
+    MenuLink(Icons.Rounded.GraphicEq,"Yön sesini ayarla",
+        stringResource(R.string.prototype_direction_sound)) { go(Screen.AUDIO) }
+    if(profile.calibrated) MenuLink(Icons.Rounded.Headphones,"Kişisel ses deneyi","İsteğe bağlı · Sana uygun sesleri karşılaştır.") { go(Screen.STUDY) }
+    Block {
+        Text("Uyarılar",fontWeight=Bold,fontSize=18.sp)
+        Toggle("Türkçe konuşma","Engel ve rota bilgilerini seslendir.",p.speech) { save(p.copy(speech=it)) }
+        Toggle("Titreşim","Yakın engellerde titreşimle uyar.",p.vibration) { save(p.copy(vibration=it)) }
     }
-    BackHandler { back() }
-    if(confirm) AlertDialog(onDismissRequest={confirm=false},
-        title={Text("Gözetimli yön deneyi")},
-        text={Text(if(mono) "Deneysel derinlik ölçümü. Ok, yön sesi ve dönüş anonsu kapalı. Gören bir gözlemciyle trafiğe kapalı alanda sabit durarak ölçün. Bu sürüm tehlikeleri kaçırabilir."
-            else stringResource(R.string.prototype_safety))},
-        dismissButton={TextButton(onClick={confirm=false}){Text("Vazgeç")}},
-        confirmButton={TextButton(enabled=!gps || route!=null,onClick={
-            confirm=false
-            val activeRoute=if(gps) route ?: return@TextButton else null
-            live(model,true,accelerated,false,FieldOptions(feedback=Feedback(speech,true,true),
-                settings=Settings(widths[width]/100f),guiding=true,route=activeRoute,profile=profile,
-                reroute=reroute && activeRoute?.onlineTarget!=null,monocular=mono,
-                outdoor=mono && outdoor))
-        }) { Text(if(gps && route==null) "GPS bekleniyor" else "Gözlemciyle başlat") }})
-    Column(Modifier.fillMaxSize().background(palette.background).safeDrawingPadding().padding(horizontal=18.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text(if(tune || study) "Ses ayarı" else "Yön deneyi",fontWeight=Bold,fontSize=23.sp,
-                modifier=Modifier.weight(1f).semantics { heading() })
-            TextButton(onClick={back()}) { Text(if(tune || study) "Geri" else "Ana ekran") }
+    Block {
+        Text("Geçiş genişliği",fontWeight=Bold,fontSize=18.sp)
+        Text("Omuz genişliğini seç. Uygulama her iki yana 14 cm ekler.",color=c.onSurfaceVariant,fontSize=15.sp)
+        val options=widthsCm.map { "Omuz genişliği · $it cm" }
+        Choice(options[widthsCm.indexOf(p.width)],options) { save(p.copy(width=widthsCm[it])) }
+        Text("Hesaplanan genişlik ${p.width+28} cm",color=c.primary,
+            modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
+    }
+    MenuLink(Icons.Rounded.Tune,"Geliştirici araçları","Saha testi, canlı görüntü ve işlem deneyleri") { go(Screen.TOOLS) }
+    Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
+}
+
+@Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
+    Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
+    ModelPicker(p.model,pick)
+    if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
+    MenuLink(Icons.Rounded.Speed,"Telefon hız testi","Araştırma modelini CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
+    if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
+    if(near!=null) {
+        var ask by remember { mutableStateOf(false) }
+        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Yaklaşık 1,5 metreden yakın engelde sesle ve titreşimle uyarır. Deneyseldir.") { ask=true }
+        if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
+            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez.")},
+            confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
+            dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
+    }
+    if(walk!=null) MenuLink(Icons.Rounded.Route,"Rota ve tarama denemesi","Dönüşleri ve yakın engeli sesle bildirir. Açık tarafı yalnız ekranda gözlemciye gösterir.",go=walk)
+    MenuLink(Icons.Rounded.Radar,"Saha testini başlat","Sadece engel uyarısı. Ses tehlikenin geldiği tarafı bildirir. ARCore gerekir.",go=field)
+    MenuLink(Icons.Rounded.Tune,"Saha ayarları","Ses, titreşim ve hızlandırma seçenekleri.") { advanced(true) }
+    MenuLink(Icons.Rounded.Videocam,"Canlı test ve kayıtlar","Kamera, derinlik, gözlemci işaretleri, kayıtları oynatma ve silme.") { advanced(false) }
+    MenuLink(Icons.Rounded.Memory,"İşlem deneyleri","Hızlandırmayı veya tek kameradan derinlik tahminini dene.",go=experiment)
+}
+
+@Composable internal fun StartConfirmation(ar:ArStatus,mono:Boolean=false,
+                                         ready:Boolean=true,cancel:()->Unit,accept:()->Unit) {
+    AlertDialog(onDismissRequest=cancel,title={Text(if(mono) "Derinlik ölçümü" else "Gözetimli yönlendirme")},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
+            Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
+            if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
+            if(!mono) Text("Derinlik desteği başlangıçta kontrol edilir.")
+            Text("Gören bir gözlemciyle, trafiğe kapalı alanda sabit durarak dene. Uygulama engelleri kaçırabilir. Yola çıkma.",color=MaterialTheme.colorScheme.tertiary)
+        }},
+        confirmButton={Button(enabled=ready,onClick=accept) { Text(if(ready) "Gözlemciyle başlat" else "GPS bekleniyor") }},
+        dismissButton={TextButton(onClick=cancel){Text("Vazgeç")}})
+}
+
+@Composable internal fun RoutePage(p:Preferences,experiment:Boolean,ar:ArStatus,live:StartLive) {
+    val ctx=LocalContext.current
+    val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
+    var runtime by remember { mutableStateOf(dev.adim.lab.model.RuntimeMode.CPU) }
+    var mono by remember { mutableStateOf(false) }
+    var outdoor by remember { mutableStateOf(hasOutdoor) }
+    var gps by remember { mutableStateOf(!experiment) }
+    var reroute by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf<FootRoute?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    val ready=!gps || route!=null
+    if(confirm) StartConfirmation(ar,mono,ready,{confirm=false}) {
+        confirm=false
+        if(ready) live(Model.LIVE,true,false,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor).copy(runtime=runtime))
+    }
+    Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
+    Text(stringResource(R.string.prototype_safety),color=MaterialTheme.colorScheme.onSurfaceVariant)
+    if(experiment) Block {
+        Text("Yalnızca bu oturum için",fontWeight=Bold)
+        RuntimePicker(runtime,Model.LIVE) { runtime=it }
+        Toggle("Tek kameradan derinlik","AR noktalarını kullanır. Ok, yön sesi ve dönüş anonsu kapalıdır.",mono) { mono=it }
+        if(mono && hasOutdoor) {
+            val variants=listOf("Dış mekân · 238 × 238","Göreli derinlik · 8 bit")
+            Choice(variants[if(outdoor) 0 else 1],variants) { outdoor=it==0 }
+            Text(if(outdoor) "Kameranın orta alanını ölçer." else "Tam görüntüden tahmin eder.",fontSize=14.sp)
         }
-        if(study) {
-            ListeningPanel(profile,{ proposed=it; study=false; tune=true },{
-                profile=profile.copy(calibrated=false)
-                storeProfile(ctx,profile)
-                study=false
-            })
-            return@Column
+        Toggle("GPS ile rota izle","Deneye hedef ve konum ekler.",gps) {
+            route=null; reroute=false; gps=it
         }
-        if(tune) {
-            Calibration(proposed ?: profile) { profile=it; storeProfile(ctx,it); proposed=null; tune=false }
-            return@Column
-        }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-            Text(stringResource(R.string.prototype_safety),
-                color=palette.onSurfaceVariant)
-            Block {
-                Text("Model ve geçiş genişliği",fontWeight=Bold)
-                Text(stringResource(R.string.prototype_model))
-                Text(model.description,fontSize=14.sp)
-                val labels=widths.map { "Gövde $it cm + 28 cm pay" }
-                Choice(labels[width],labels) { width=it }
-            }
-            Block {
-                Text("Yön sesi",fontWeight=Bold)
-                Text(stringResource(R.string.prototype_safety),
-                    color=if(profile.calibrated) palette.primary else palette.tertiary,fontSize=14.sp)
-                OutlinedButton(onClick={route=null; reroute=false; tune=true},modifier=Modifier.fillMaxWidth()) {
-                    Text("Sesi ayarla ve dene",color=palette.primary)
-                }
-                if(profile.calibrated) OutlinedButton(onClick={route=null; reroute=false; study=true},modifier=Modifier.fillMaxWidth()) {
-                    Text("Kişisel ses deneyi")
-                }
-                Toggle("Türkçe konuşma","Engel ve rota durumu",speech) { speech=it }
-            }
-            Block {
-                Toggle("GPS ile rota izle","Kapalıyken yalnızca kamera ve derinlik kullanılır",gps) {
-                    reroute=false
-                    route=null
-                    gps=it
-                }
-                if(gps) RouteSetup { if(it==null) reroute=false; route=it }
-                if(gps && route?.onlineTarget!=null) Toggle("Otomatik rota yenile",
-                    "Kalıcı sapmada konum ve hedef FOSSGIS sunucusuna yeniden gönderilir.",reroute) { reroute=it }
-            }
-            Block {
-                Text("İşlem deneyleri",fontWeight=Bold)
-                Toggle("Donanım hızlandırma","NNAPI deneyi · PP ve YOLO iki aşamalı. Destek cihaza bağlı.",accelerated) { accelerated=it }
-                Toggle("Tek kameradan derinlik","Depth Anything V2 ve AR noktaları. Yalnız ölçüm, ok ve çift ton kapalı.",mono) { mono=it }
-                if(mono && hasOutdoor) {
-                    val variants=listOf("Outdoor · 238 × 238","Göreli · 8 bit")
-                    Choice(variants[if(outdoor) 0 else 1],variants) { outdoor=it==0 }
-                    Text(if(outdoor) "Merkez kare kırpılır. Dış mekân modeli AR noktalarına göre düzeltilir."
-                        else "Tam görüntünün göreli derinliği AR noktalarıyla ölçeklenir.",fontSize=14.sp)
-                }
-            }
-            Text("Deneysel · Geçiş güvenliğini garanti etmez. Yalnızca gözlemciyle kullanın.",color=palette.tertiary)
-            Spacer(Modifier.height(8.dp))
-        }
-        error?.let { Text(it,color=palette.error) }
-        Button(onClick={confirm=true},enabled=!gps || route!=null,
-            modifier=Modifier.fillMaxWidth().padding(vertical=12.dp).heightIn(min=54.dp),shape=RoundedCornerShape(14.dp)) {
-            Text(if(gps) "Rotalı deneyi başlat" else "Yerel deneyi başlat",fontWeight=Bold,fontSize=16.sp)
-        }
+    }
+    if(gps) Block {
+        Text("Yürüyüş rotası",fontWeight=Bold,fontSize=18.sp)
+        Text("Hedefini söyle, yaz veya GPX rota dosyası seç. Başlamak için konumun ve rota başlangıcı eşleşmeli.")
+        RouteSetup { if(it==null) reroute=false; route=it }
+        if(route?.onlineTarget!=null) Toggle("Otomatik rota yenile",
+            "Rotadan uzaklaşırsan konum ve hedef FOSSGIS sunucusuna tekrar gönderilir.",reroute) { reroute=it }
+    }
+    Button(onClick={confirm=true},enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {
+        Text(if(gps) "Rotayı başlat" else "Deneyi başlat",fontWeight=Bold,fontSize=17.sp)
     }
 }
 
-@Composable private fun Calibration(initial:SoundProfile,save:(SoundProfile)->Unit) {
+@Composable internal fun WalkPage(p:Preferences,live:StartLive) {
+    var gps by remember { mutableStateOf(true) }
+    var route by remember { mutableStateOf<FootRoute?>(null) }
+    var ask by remember { mutableStateOf(false) }
+    val ready=!gps || route!=null
+    if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Rota ve tarama denemesi")},
+        text={Text("Gören bir gözlemciyle, trafiğe kapalı ve boş bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Dönüş anonsu yolun geçilebilir olduğu anlamına gelmez.",
+            modifier=Modifier.verticalScroll(rememberScrollState()))},
+        confirmButton={Button(enabled=ready,onClick={
+            ask=false
+            live(Model.LIVE,true,false,false,FieldOptions(settings=p.corridor,route=route.takeIf { gps },
+                compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
+        }) { Text("Gözlemciyle başlat") }},
+        dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
+    Text("Engel uyarısı her zaman önce gelir ve rota konuşmasını keser. Açık taraf sesle söylenmez.")
+    Block {
+        Toggle("GPS rotası","Kapalıysa yalnız engel uyarısı ve tarama çalışır.",gps) { gps=it; route=null }
+        if(gps) RouteSetup { route=it }
+    }
+    Button(onClick={ask=true},enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {
+        Text(if(gps) "Rotayı başlat" else "Taramayı başlat",fontWeight=Bold,fontSize=17.sp)
+    }
+}
+
+/** For the sighted observer. TalkBack must not turn the silent result into spoken guidance. */
+@Composable internal fun ScanPanel(scan:ScanResult?,mark:(String)->Unit) {
+    val c=MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(emptySet<Side>()) }
+    Block {
+        Text("Tarama · Yalnız gözlemci için",fontWeight=Bold,fontSize=18.sp)
+        Column(Modifier.clearAndSetSemantics { contentDescription="Tarama sonucu sesli bildirilmez" }) {
+            Text(scan?.message ?: "Engel uyarısı gelince tarama başlar.",fontSize=20.sp,fontWeight=Bold,
+                color=if(scan?.open.isNullOrEmpty()) c.onSurface else c.primary)
+            if(scan!=null) Text("Sol: ${scan.left.label} · Orta: ${scan.centre.label} · Sağ: ${scan.right.label}",color=c.onSurfaceVariant)
+        }
+        Text("Gerçekte açık olan tarafları seç, sonra kaydet.",color=c.onSurfaceVariant,fontSize=14.sp)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            for((side,name) in listOf(Side.LEFT to "Sol",Side.CENTRE to "Orta",Side.RIGHT to "Sağ"))
+                FilterChip(selected=side in open,onClick={ open=if(side in open) open-side else open+side },label={Text(name)})
+        }
+        OutlinedButton(onClick={
+            mark("truth:"+Side.entries.filter { it in open }.joinToString("+") { it.name }.ifEmpty { "NONE" })
+            open=emptySet()
+        },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(if(open.isEmpty()) "Hepsi kapalı · Kaydet ve yeniden tara" else "Kaydet ve yeniden tara") }
+    }
+}
+
+@Composable private fun ToneControl(title:String,display:String,value:Float,range:ClosedFloatingPointRange<Float>,
+                                   steps:Int=0,adjust:(Float)->Unit) {
+    Text("$title · $display")
+    Slider(value,adjust,modifier=Modifier.semantics { contentDescription=title; stateDescription=display },
+        valueRange=range,steps=steps)
+}
+
+@Composable internal fun Calibration(initial:SoundProfile,save:(SoundProfile)->Unit) {
     val colors=MaterialTheme.colorScheme
     var p by remember { mutableStateOf(initial) }
     val tones=remember(p) { Tones(p) }
@@ -141,6 +186,7 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
     var failed by remember { mutableStateOf(false) }
     var heard by remember { mutableStateOf(false) }
     val active=step<order.size
+    var details by remember { mutableStateOf(false) }
     fun play(i:Int) {
         failed=runCatching { tones.play(0,angles[i]) }.isFailure
         heard=!failed
@@ -153,18 +199,16 @@ internal fun GuidanceSetup(error:String?,live:(Model?,Boolean,Boolean,Boolean,Fi
         heard=false
     }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Sabit durun. Kullanacağınız stereo çıkışla düşük ses düzeyinden başlayın. Ses çıkışı değişirse testi tekrarlayın.")
+        Text("Oturarak ve düşük sesle başla. Altı sesin hangi yönden geldiğini seç. Altısını da doğru bilirsen çift tonu açabilirsin. Kulaklık veya hoparlör değişirse testi tekrarla.")
         if(!active) Block {
-            Text("Perde · ${p.frequency} Hz")
-            Slider(p.frequency.toFloat(),{ adjust(p.copy(frequency=it.roundToInt())) },valueRange=400f..1100f,steps=6)
-            Text("Sağ ve sol ayrımı · %${(p.spread*100).roundToInt()}")
-            Slider(p.spread,{ adjust(p.copy(spread=it)) },valueRange=.4f..1f)
-            Text("Tekrar aralığı · ${p.intervalMs} ms")
-            Slider(p.intervalMs.toFloat(),{ adjust(p.copy(intervalMs=it.roundToInt())) },valueRange=300f..1600f)
-            Text("Açıya göre perde değişimi · %${(p.pitchRange*100).roundToInt()}")
-            Slider(p.pitchRange,{ adjust(p.copy(pitchRange=it)) },valueRange=.1f.. .7f)
-            Text("Uygulama ses düzeyi · %${(p.volume*100).roundToInt()}")
-            Slider(p.volume,{ adjust(p.copy(volume=it)) },valueRange=.1f.. .9f)
+            Toggle("İnce ayarlar","Sesleri ayırt etmekte zorlanırsan değiştir.",details) { details=it }
+            if(details) {
+                ToneControl("Sesin inceliği", "${p.frequency} Hz",p.frequency.toFloat(),400f..1100f,6) { adjust(p.copy(frequency=it.roundToInt())) }
+                ToneControl("Sağ ve sol ayrımı","%${(p.spread*100).roundToInt()}",p.spread,.4f..1f) { adjust(p.copy(spread=it)) }
+                ToneControl("İki sinyal arası süre","${p.intervalMs} ms",p.intervalMs.toFloat(),300f..1600f) { adjust(p.copy(intervalMs=it.roundToInt())) }
+                ToneControl("Döndükçe sesin incelmesi","%${(p.pitchRange*100).roundToInt()}",p.pitchRange,.1f.. .7f) { adjust(p.copy(pitchRange=it)) }
+                ToneControl("Ses düzeyi","%${(p.volume*100).roundToInt()}",p.volume,.1f.. .9f) { adjust(p.copy(volume=it)) }
+            }
             Text("Ön dinleme",color=colors.primary)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                 options.forEachIndexed { i,s -> OutlinedButton(onClick={play(i)}) { Text(s) } }

@@ -82,10 +82,10 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
     ui.feedback?.let { Text(it,fontSize=14.sp,color=palette.onSurfaceVariant) }
     Text("${ui.engine} · ${ui.frames} kare · ${ui.total?.toInt() ?: "—"} ms",color=palette.onSurfaceVariant,fontSize=13.sp)
     if((ui.age ?: ui.total ?: 0.0)>300.0)
-        Text("Yüzey sonucu geç geldi. Daha küçük bir model veya çözünürlük deneyin.",color=palette.tertiary)
+        Text("Yüzey tahmini gecikti. Ana sayfada daha hızlı bir model dene.",color=palette.tertiary)
     ui.quality?.issue?.let { Text(it,color=palette.tertiary) }
     Block {
-        Text("Gözlemci kaydı",fontWeight=Bold)
+        Text("Gözlemci kaydı",fontWeight=Bold,modifier=Modifier.semantics { heading() })
         if(ui.marker==null) {
             Text("Düzenekte beklenen yönü işaretleyin. Sahne değişmeden aralığı bitirin.",fontSize=14.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
@@ -108,5 +108,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
         }
     }
     if(ui.routed) Attribution()
+    LiveMetrics(ui)
+    DiagnosticsPanel(ui)
     if(scene!=null) MapPanel(ui)
 }

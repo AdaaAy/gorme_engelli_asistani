@@ -1,0 +1,76 @@
+# Adım Lab 0.9.0 · Derinlik ve işlem süresi
+
+Bu sürüm iki soruyu ayrı ölçer. Telefon güncel mesafe verisi üretiyor mu? Model tahmini o veriyle eşleşecek kadar erken hazır oluyor mu? Bu ölçümler engel kaçırma oranını veya bağımsız kullanım güvenliğini belirlemez.
+
+## AR destekli telefonda ilk deneme
+
+[Ayarlar → Geliştirici araçları](screens/tools.png) içinde **AR derinlik testi** başlatın. Bu deneyde model, yönlendirme, GPS, titreşim ve fotoğraf kaydı kapalıdır. Aydınlık bir ortamda, gören gözlemciyle sabit bir yerde 30 saniye ölçün. Zeminde ayrıntı bulunan bir bölgeyi görecek şekilde telefonu yavaşça yana kaydırın. Hareketli trafik, merdiven ve düşme tehlikesinden uzak durun.
+
+Sonuçlar bölümünde **Analizi göster** seçeneği ölçüm özetini açar. **ZIP kaydet** sayısal verileri içerir. Aynı yerde önce **Canlı test ve kayıtlar → Yalnız sensör → ARCore Raw Depth**, sonra PP veya PIDNet ile ikinci bir ölçüm alın. Bu iki ölçümde ek işlenmiş derinlik seçeneğini kapatın. Böylece karşılaştırma modunun ek yükünü ayırabilirsiniz.
+
+| Gözlem | Kontrol |
+|---|---|
+| Ham kare sayısı sıfır | Takip, ışık, hareket, cihaz desteği, zaman damgaları ve güven karesi uyuşması. |
+| Ham kare var, kabul edilen nokta yok | Boş, düşük güvenli, mesafe dışı veya komşusuz örneklerin sayılarına bakın. |
+| İşlenmiş kapsama yüksek, ham kapsama düşük | İşlenmiş görüntüde ara değerler bulunabilir. İşlenmiş alanı geçilebilir saymayın. |
+| Nokta var, 3B eşleşme sıfır | Modelin açık olduğunu, maske yaşını, görüntü kalitesini ve takibi kontrol edin. Sensör testinde model kapalıdır. |
+| 3B eşleşme var, yön yok | Zemin desteği, kamera eğimi, tehlikeler ve art arda bağımsız doğrulama koşullarını inceleyin. |
+
+Normal akış yalnız ham derinliği kullanır. Karşılaştırma modunda [ARCore AUTOMATIC](https://developers.google.com/ar/reference/java/com/google/ar/core/Config.DepthMode) açılır ve iki görüntü ayrı okunur. [Raw Depth](https://developers.google.com/ar/develop/java/depth/raw-depth) her karede yeni veri sağlamayabilir. Aynı veya eski zaman damgaları sayılır. Ham/işlenmiş doğrudan kıyası yalnız aynı AR karesinde ve zaman damgaları birebir eşleştiğinde yapılır. İki görüntüde de orta bölge örneklerinin 0,2–6 m aralığında kalan payı kullanılır. Sonuç eşleşen çiftlerin ortalamasıdır. İşlenmiş derinlik yalnız ölçüm içindir.
+
+Harita ve uyarılar için ham ölçümde ayrıca güven en az 128/255 olmalı ve bir komşunun mesafesi tutarlı olmalıdır. Yüzey tahmini için 300 ms, derinlik değerlendirmesi için 350 ms sınırları korunur. Yetersiz kapsama, kayıp takip ve eskimiş ölçümler ayrı gösterilir. %1 altındaki kapsama artık sıfıra yuvarlanmaz. diagnostics.csv yaklaşık saniyede bir ve kapanışta toplam sayaçları, en son kapsama ölçümünü ve yaşını kaydeder. Analizde toplamlar için son satırı kullanın.
+
+**0.9.1 ölçüm eki.** AR derinlik testi, eski olduğu için veya güven karesiyle eşleşmediği için atılan ham kareleri rejected.csv dosyasına yazar. Her satırda gecikme, sıfır olmayan piksel sayısı ve güven değeri bulunur. Bu kareler yine atılır. Eşikler, uyarılar ve karar zinciri değişmedi.
+
+**0.9.2 eşleştirme denemesi.** ARCore ham derinliği güncel kamera konumuna yeniden yansıtır, zaman damgası ise son yeni derinliğe aittir ([Google açıklaması](https://developers.google.com/ar/develop/java/depth/raw-depth)). SM-X210 kayıtlarında güven görüntüsü güncel kare zamanını taşıdı ve birebir eşitlik koşulu tüm dolu kareleri eledi. Yalnız AR derinlik testi, aynı kareden alınan ve kare zamanına en çok 10 ms uzak güven görüntüsünü kabul eder. 250 ms ve 128/255 sınırları korunur. Bu kareler ölçülür, uyarı zincirine girmez. distance.csv merkezdeki beşte birlik alanın ortanca mesafesini ham ve işlenmiş derinlik için ayrı yazar.
+
+**0.9.3 engel uyarısı denemesi.** Geliştirici araçlarından ayrıca onaylanarak başlar. Görüntünün ortasındaki beşte üçlük alan dokuz hücreye bölünür. Bir hücrenin işlenmiş derinlikte %20'si veya 128 güveni geçen ham derinlikte %10'u 1,5 metreden yakınsa ve bu 0,3 saniye (ham derinlikte 0,5 saniye) içinde en az üç ölçümde, ölçümlerin en az üçte ikisinde görülürse uyarı verir. İşlenmiş derinlik burada yalnız uyarı ekler. Uyarının veya "göremiyorum" durumunun bitmesi için 1,8 metreden yakın bir şey görülmeyen bir saniyelik güncel ölçüm gerekir. 0,6 saniye geçerli işlenmiş derinlik gelmezse "Dur. Önümü göremiyorum" der. Uygulama yol temiz demez, yön veya mesafe söylemez. Sayılar ilk deneme değerleridir. Diğer modlar değişmedi.
+
+**0.9.4 rota ve tarama denemesi.** Geliştirici araçlarında ayrı bir sayfadan, onayla başlar. Üç parçası vardır.
+
+- **Rota tarifi:** GPS, rota ve pusuladan gelir, derinlik gerektirmez. Engel uyarısı sürerken ve herhangi bir uyarıdan sonraki 3 saniyede rota konuşmaz. Kesilen cümle sonra yeniden söylenir. Rota hatası engel uyarısını durdurmaz. Rota açıkken "Önümü göremiyorum" 8 saniyede bir yinelenir.
+- **Engel uyarısı:** 0.9.3 ile aynıdır ve her zaman önce gelir.
+- **Dur ve tara:** Uyarı gelince o anki bakış yönüne göre sol, orta ve sağ geçiş ayrı değerlendirilir. Bir tarafın açık sayılması için 0,9–2,1 metre arasında, seçilen omuz genişliği ve paylar boyunca ham derinlikle ölçülmüş zemin gerekir. Aynı koridorda engel olmamalıdır. İşlenmiş derinlik yalnız engel ekler, yüzey modeli yalnız iptal eder. Kullanıcının hemen önündeki 0,9 metrede zemin denetlenmez, yalnız engel aranır. Sonuç sesle, tonla veya TalkBack ile verilmez, ekranda gözlemciye gösterilir ve kaydedilir.
+
+ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama sonucunun ekranda gösterilmesi bu karardan bilinçli ve sınırlı bir sapmadır, amacı doğrulama verisi toplamaktır. Sesli yön için gözlemcili deneme sonuçları ve danışman onayı gerekir. `PrototypeSafety` kapısı saha ve yönlendirme modlarında değişmeden çalışır, bu denemeler ondan ayrıdır.
+
+**0.9.5.** İlk tarama denemesinde tablet zemine eğilince uyarı engel kalktıktan sonra da sürdü ve üç taraf da kapalı göründü. Zemin, ham derinlikten ardışık ölçümlerle doğrulanırsa ±15 cm bandı yakın engel sayılmaz. Doğrulanamazsa eski davranış sürer. Bu bant içindeki alçak engeller için uyarı verilmez. Taramada tek tük gürültü noktası bir tarafı kapatmaz, engelin o hücreyi gören karelerin yeterli bölümünde görülmesi gerekir. Yüzey maskesi 0.9.4'te 300 ms sınırını aştığı için hiç kullanılmamıştı, tarama artık 1,5 saniyeye kadar eski maskeyi yalnız iptal için kullanır. Taramanın derinlik noktaları görüntüsüz olarak tablette `scan/` klasörüne yazılır ve ZIP raporuna girmez.
+
+## Model hızını ölçmek
+
+1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.
+2. Her seçenekte üç ısınma ve 12 ölçüm yapılır. Önişleme, çıkarım ve son işlem süreleri dahildir. 12 örneğin P95 değeri bu kısa testin en yavaş örneğidir. Aynı giriş boyutundaki CPU sonucu ile en düşük piksel uyumu %99 altında kalan, işlemciye geri dönen veya aşırı ısınan seçenekler öneriden çıkarılır. Yüksek ısıda test durur. bench.csv kullanılan yolu ve sonucu saklar.
+3. Sonuç otomatik uygulanmaz. **Canlı test ve kayıtlar** bölümünde işlem motorunu seçin. İki aşamalı PP ve YOLO seçeneği NNAPI ile kullanılır. SwiftNet için ana sayfada 256 × 256 seçilebilir. İlk ayar tam boyut ve CPU4'tür. Dört modelin kayıttan tekrarında her zaman 512 × 288 ve CPU4 kullanılır. [NNAPI](https://onnxruntime.ai/docs/execution-providers/NNAPI-ExecutionProvider.html) ve [XNNPACK](https://onnxruntime.ai/docs/execution-providers/Xnnpack-ExecutionProvider.html) işlemciyle birlikte çalışabilir. Donanımın gerçek iş dağılımı bu testte ölçülmez.
+4. Sabit düzenekte motor seçeneklerini aynı koşullarda sınayın. Test sırasını tersine çevirip tekrarlayın. 15–30 dakika boyunca hız, ısı, bellek ve eşleşmeyi ayrıca ölçün. Telefonda kısa özet, ilk üç örneği hariç tutarak ilk ve son sonuç arasındaki hızı ve yukarı yuvarlanmış P95 maske yaşını kullanır. USB raporunda hız, health.csv ölçüm aralığından hesaplanır. Canlı hedef en az 5 tahmin/sn ve P95 yaş en çok 300 ms. Kamera saati bilinmiyorsa gecikme hedefi doğrulanmaz.
+
+CameraX önizlemesi ayrı bir akıştır. Gecikmiş maske yalnız ait olduğu karenin üzerinde çizilir. Küçük kareye dokunarak büyütün. Cihaz eşzamanlı CameraX akışını kabul etmezse uygulama analiz görüntüsüne döner. AR canlı testinde aynı AR oturumunun görüntüleri model işçisini beklemeden önizlenir. AR ve normal kamera aynı anda açılmaz. Isı ve son işlem süreleri model örnekleme hızını sınırlar.
+
+## SwiftNet E10 ölçümleri
+
+Aynı ağırlıklar ve üç ölçek korunur. Standart yol 512 × 288 girişe ek düşey dolgu uygular. Kare giriş 256 × 256 olduğu için ek dolgu gerekmez. Konvolüsyon maliyeti yaklaşık 17,16 GMAC'ten 5,74 GMAC'e indi. Bilgisayarda ONNX Runtime CPU, 4 iş parçacığı, iki sabit referans, üç ısınma ve 20 ölçümle ortanca çıkarım 91,82 ms ve 34,44 ms bulundu. Bu süreler yalnızca bu bilgisayardaki model çalışmasını kapsar.
+
+Aşağıdaki deneyde her SANPO görüntüsü ve etiketi ortadan 216 × 288 oranına kırpıldı. Kare model 192 × 256 içerik ve yan dolgu kullandı. Her iki tahmin aynı 216 × 288 etikette ölçüldü. Bu nedenle tam görüntü eğitim sonuçlarıyla doğrudan karşılaştırılmamalı.
+
+| Veri | Giriş | mIoU ↑ | Taşıt yolu → kaldırım ↓ |
+|---|---|---:|---:|
+| 1.870 doğrulama | 512 × 288 | %49,15 | %10,83 |
+| 1.870 doğrulama | 256 × 256 | %48,51 | %4,42 |
+| 419 stres | 512 × 288 | %18,44 | %5,09 |
+| 419 stres | 256 × 256 | %19,59 | %1,90 |
+
+[Model aktarımı](../tools/swift_mobile.py) sekiz girdi üzerinde PyTorch ve ONNX çıktılarını karşılaştırır. Yerel SANPO önbelleğiyle --evaluate seçeneği yukarıdaki dikey kırpma deneyini yeniler. Stres kümesinde az sayıda oturum bulunduğundan bu sonuç gerçek saha güvenilirliğini belirlemez.
+
+[INT8 ön denemesinde](../tools/swift_int8_probe.py) 48 eğitim karesiyle kalibrasyon, 64 doğrulama ve 64 stres karesiyle ölçüm yapıldı. Stres grubunda FP32 ile ortalama piksel uyumu %93,16, en düşük uyum %72,49 bulundu. Aynı alt kümede taşıt yolunun kaldırım olarak etiketlenmesi %2,11'den %2,50'ye yükseldi. Bu aday APK'ya eklenmedi.
+
+## Tekrar üretme
+
+[Kurulum](../ADIM_LAB.md#yeniden-üretme) sonrası test APK'sındaki SpeedTest iki sabit SANPO karesinde 20 ölçüm yapar. Yalnız test cihazında çalıştırın. Cihaz seçimi için gerekirse adb komutlarına -s ile seri numarası ekleyin.
+
+~~~powershell
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w -e class dev.adim.lab.SpeedTest dev.adim.lab.test/androidx.test.runner.AndroidJUnitRunner
+adb logcat -d -s AdimBench:I
+~~~
+
+Android üzerinde AR, uzun süreli ısınma ve cihaz hızlandırıcısı ayrı fiziksel doğrulama gerektirir. Bu sürüm bir gözetimli deney aracıdır.

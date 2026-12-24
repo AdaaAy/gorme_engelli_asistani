@@ -4,7 +4,7 @@ Görme engelli kullanıcılar için geliştirilen Android toplu taşıma asistan
 Hedef yolculuk akışı; durağa yürüme sırasında engel uyarısı, ESHOT hat numarasını
 okuma, durak takibi ve sesli iniş bildirimidir. Bu akışın tamamı henüz uçtan uca doğrulanmadı.
 
-**Güncel durum — 24 Aralık 2026:** Çalışma, danışman kararıyla mevcut **Adım Lab**
+**Güncel durum — 25 Aralık 2026:** Çalışma, danışman kararıyla mevcut **Adım Lab**
 üzerinde tek semantik segmentasyon modeli + derinlik + GPS + ses prototipine odaklanıyor.
 Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş için doğrulanmış değildir.**
 
@@ -16,6 +16,9 @@ Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş 
 - GPS, derinlik karesi beklemeden güncelleniyor. Kodda kritik uyarı konuşması rota konuşmasına öncelikli.
 - Ayrı nesne modeli/V3 entegrasyonu durduruldu. Yeni uygulama veya eğitim başlatılmıyor; ana `android/` uygulaması ve önceki deneyler korunuyor.
 
+- **0.9.5 denemeleri** (engel uyarısı, rota ve tarama, AR derinlik testi) geliştirici araçlarında, onayla açılan ayrı ekranlardır. Deneyseldir, düzeltilmiş tarama cihazda henüz sınanmadı.
+
+Ekip için başlangıç noktası: [0.9.5 devam notu](docs/DEVAM-0.9.5.md).
 Kapsam ve gerekçe: [ADR 0012](docs/adr/0012-semantik-derinlik-yaya-prototipi.md).
 
 ## Tamamlananlar ve doğrulama düzeyi
@@ -23,19 +26,19 @@ Kapsam ve gerekçe: [ADR 0012](docs/adr/0012-semantik-derinlik-yaya-prototipi.md
 | Alan | Mevcut kanıt | Sınır |
 |---|---|---|
 | Güncel prototip kodu | Tek canlı model, güvenlik kapısı, bağımsız GPS güncellemesi, ses önceliği ve ARCore filtre tanıları eklendi. | Yeni kodun fiziksel cihaz doğrulaması tamamlanmadı. |
-| Yerel testler | 65 çekirdek + 21 uygulama JVM testi ve 16 Python rapor testi başarılı. | Otomatik testler saha güvenliğini kanıtlamaz. |
-| Derleme ve statik kontrol | Debug ve cihaz test APK'ları üretildi; model dosyası denetimi geçti. Lint: 0 hata, 17 uyarı. | Test APK'sının üretilmesi, cihaz testlerinin çalıştığı anlamına gelmez. |
+| Yerel testler | 104 çekirdek + 31 uygulama JVM testi ve 22 Python rapor testi başarılı. | Otomatik testler saha güvenliğini kanıtlamaz. |
+| Derleme ve statik kontrol | Debug ve cihaz test APK'ları üretildi; model dosyası denetimi geçti. Lint: 0 hata, 20 uyarı. | Test APK'sının üretilmesi, cihaz testlerinin çalıştığı anlamına gelmez. |
 | Semantik model değerlendirmesi | YOLO 7 için 1.870 doğrulama karesinde mIoU %53,27; 419 stres karesinde %25,48. | Stres başarımı düşük; bu değerler engel algılama veya güvenli yürüyüş başarımı değildir. |
 | Tablette canlı temel ölçüm | Kurulu **0.7 sürümünde** YOLO: 6,51 maske/sn, toplam işlem P95 116,90 ms. | Güncel kodun performansı ve fiziksel ses uyarı gecikmesi değildir. |
-| Derinlik denemesi | Aynı kurulu sürümde sabit ve hafif hareketli iki ARCore koşusu da `NO_DEPTH` ile sonuçlandı. | Sırasıyla 678 ve 1.197 ölçümde kullanılabilir nokta sayısı sıfır; neden henüz doğrulanmadı. |
+| Derinlik denemesi | 0.7 sürümünde kullanılabilir nokta sıfırdı. Nedeni bulundu: SM-X210'da güven görüntüsü farklı zaman damgası taşıyor, birebir eşitlik kuralı dolu kareleri atıyordu. Deneme ekranlarında düzeltildi ve cihazda derinlik alındı. | Normal saha ve yönlendirme modlarında eski kural sürüyor. Mesafe doğruluğu yalnız birkaç yüzeyde ölçüldü. |
 
 Ölçüm koşulları, test komutları ve sınırlar: [güncel prototip raporu](benchmark/results/semantik-yaya-prototipi-2026-12-24.md).
 Model karşılaştırmaları: [SANPO sonuçları](docs/results/sanpo/dort_model.md).
 
 ## Eksikler ve sıradaki işler
 
-1. **Cihaza güncelleme engeli:** Tablette kurulu uygulama ile yerel aday APK farklı imzalı; güncelleme `INSTALL_FAILED_UPDATE_INCOMPATIBLE` hatası veriyor. Kayıtlar silinmedi. Aynı anahtarla imzalanmış aday APK ile yeni iki cihaz testi çalıştırılmalı.
-2. **Güvenilir derinlik:** Yeni ARCore tanıları cihazda çalıştırılmalı; sıfır noktanın hangi aşamada oluştuğu bulunmalı. 0,5 / 1 / 2 / 3 / 5 metre fiziksel referansla mesafe doğrulanmalı. Bu tamamlanana kadar kaçınma yönü ve mesafe anonsu kapalı kalmalı.
+1. **Cihaz testi:** Tablette birleştirmeden önceki 0.9.5 kurulu. `main`'deki birleşik sürüm kurulup iki cihaz testi ve kısa tarama denemesi yapılmalı. APK aynı anahtarla imzalanmalı, yoksa güncelleme reddedilir.
+2. **Güvenilir derinlik:** Zaman damgası düzeltmesi normal modlara, ölçümle doğrulanarak taşınmalı. 0,5 / 1 / 2 / 3 / 5 metre fiziksel referansla mesafe doğrulanmalı. Bu tamamlanana kadar kaçınma yönü ve mesafe anonsu kapalı kalmalı.
 3. **Etiketli saha değerlendirmesi:** Engel kaçırma, yanlış uyarı ve **false-safe rate** (engel varken güvenli/temiz kabul etme oranı) ölçülmeli. SANPO'nun sekiz yüzey sınıfı insan, araç, direk ve çukuru ayrı sınıflar olarak tanımaz; bunların eksiksiz algılandığı iddia edilmiyor.
 4. **Uçtan uca gecikme ve dayanıklılık:** Fiziksel ses başlangıcı, kamera/ağ kaybı, rota sırasında kritik ses önceliği ve 15–30 dakikalık termal kararlılık sınanmalı. **10 FPS ve P95 uyarı gecikmesi <250 ms hedefleri karşılandı denemez.**
 5. **Erişilebilirlik ve yolculuk:** Güncel prototipte gerçek cihaz/TalkBack ve Türkçe ses doğrulaması; ardından toplu taşıma yolculuğunun uçtan uca değerlendirmesi bekliyor.

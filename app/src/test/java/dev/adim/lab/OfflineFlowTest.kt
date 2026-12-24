@@ -117,6 +117,58 @@ class OfflineFlowTest {
         assertTrue(dev.adim.lab.data.clips(activity).single().rgbOnly)
     }
 
+    @Test fun walkTrialLogsRouteScanAndTruthWithoutSpeakingADirection() {
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity=controller.get()
+        var sink:dev.adim.lab.capture.Sink?=null
+        val lab=Lab(activity,depthSource={ sink=it; Closeable {} },predictor={m,_->object:Predictor {
+            override val backend="test"
+            override val model=m
+            override fun run(source:Bitmap)=Prediction(Mask(2,2,ByteArray(4)),1.0,2.0,1.0)
+            override fun close() {}
+        }})
+        try {
+            val route=dev.adim.core.FootRoute(listOf(dev.adim.core.Geo(38.0,27.0),dev.adim.core.Geo(38.001,27.0)))
+            lab.start(Model.YOLO,true,false,false,options=FieldOptions(route=route,compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
+            await(lab) { sink!=null }
+            val s=sink!!
+            assertTrue(s.depthTest && s.nearTest && s.scanTest)
+            s.tracking(true,"test")
+            val view=dev.adim.core.View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
+            // Without a GPS permission the route state must be reported, not crash the warning loop.
+            await(lab) { lab.ui.value.route?.state==dev.adim.core.RouteState.DENIED }
+            repeat(12) { i ->
+                s.near(true,i+1L,i+1L,dev.adim.core.NearView(1f,.6f,.7f,4))
+                ShadowSystemClock.advanceBy(Duration.ofMillis(33))
+            }
+            await(lab) { lab.ui.value.near==dev.adim.core.NearState.NEAR }
+            s.scan(dev.adim.core.Cloud(1_000_000L,view,emptyList(),0f),false)
+            assertNotNull(lab.ui.value.scan)
+            assertTrue(lab.ui.value.scan!!.open.isEmpty())
+            lab.mark("truth:LEFT+RIGHT")
+            lab.mark("truth:../x")
+            lab.stop()
+            await(lab) { lab.ui.value.written!=null }
+            assertNull(lab.ui.value.error)
+            val dir=File(dev.adim.lab.data.root(activity),lab.ui.value.written!!)
+            val events=File(dir,"events.csv").readLines()
+            assertEquals(1,events.count { "truth_" in it })
+            assertTrue(events.any { it.endsWith("truth_LEFT+RIGHT_shown_NONE") })
+            assertTrue(File(dir,"walk.csv").readLines().any { "DENIED" in it })
+            assertEquals(2,File(dir,"scan.csv").readLines().size)
+            assertEquals(1,File(dir,"scan").listFiles()!!.size)
+            val out=java.io.ByteArrayOutputStream()
+            writeReport(activity,dir.name,out)
+            java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+                assertTrue(generateSequence { zip.nextEntry }.none { "/scan/" in it.name })
+            }
+            assertTrue(org.json.JSONObject(File(dir,"meta.json").readText()).getBoolean("scanTest"))
+        } finally {
+            lab.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun backgroundStopsRecordingAndPreservesPartialClip() = scenario { lab,activity ->
         lab.pause()
         ShadowSystemClock.advanceBy(Duration.ofSeconds(31))

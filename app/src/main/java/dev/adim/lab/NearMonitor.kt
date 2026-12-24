@@ -1,0 +1,109 @@
+package dev.adim.lab
+
+import android.content.Context
+import dev.adim.core.*
+import dev.adim.lab.data.SessionLog
+import dev.adim.lab.feedback.Feedback
+import dev.adim.lab.feedback.Signals
+import dev.adim.lab.model.now
+import dev.adim.lab.route.Gps
+import java.io.Closeable
+
+/**
+ * Trial obstacle warning, separate from Navigator and its direction and passage decisions.
+ * Optional route sentences never depend on depth. The side scan is only drawn and logged.
+ */
+internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldOptions,info:(String)->Unit,
+                           private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
+                           private val show:(NearState)->Unit):Closeable {
+    private val routed=options.route!=null
+    // With a route the blind reminder leaves room for a turn sentence.
+    private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
+    private val voice=RouteVoice()
+    private val signals=Signals(ctx,Feedback(speech=true,tones=true,vibration=true),
+        { log.row("signals",it) },info,gate={ _,_ -> true },sentenceDone=voice::finished)
+    private val scan=if(options.scanTest) SideScan(options.settings.radius) else null
+    @Volatile private var gps=options.route?.let { Gps(ctx,it,options.reroute).apply { start(ctx) } }
+    @Volatile var semantic:Semantics?=null
+    @Volatile private var rescan=false
+    @Volatile private var shown="PENDING"
+    private var last:NearState?=null
+    private var scanLog=0L
+    var warnings=0
+        private set
+
+    init {
+        if(routed) log.row("walk",RouteVoice.HEADER)
+        if(scan!=null) log.row("scan",SideScan.HEADER)
+    }
+    fun pose(p:Odom) { gps?.pose(p) }
+    fun poseLost() { gps?.trackingLost() }
+    fun tracking(ok:Boolean) {
+        guard.tracking(ok)
+        semantic=null
+        if(scan!=null) { scan.clear(); publish(null) }
+    }
+    fun sample(processed:Boolean,frame:Long,stamp:Long,v:NearView) {
+        val t=now()
+        guard.sample(t,processed,v)
+        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0}")
+    }
+    fun scan(cloud:Cloud,processed:Boolean) {
+        val s=scan ?: return
+        if(rescan) { s.begin(cloud.view); rescan=false }
+        else if(!s.active && guard.state==NearState.NEAR) s.begin(cloud.view)
+        val t=now()
+        val r=s.add(cloud,processed,semantic,t)
+        publish(r)
+        if(r!=null) log.recordScan(cloud,processed)
+        if(r==null || t-scanLog<200_000_000L) return
+        scanLog=t
+        log.row("scan",listOf(t,if(processed) "FULL" else "RAW",cloud.stamp,r.left,r.centre,r.right,r.ground,
+            r.floorCells,semantic!=null,r.code).joinToString(","))
+    }
+    private fun publish(r:ScanResult?) { shown=r?.code ?: "PENDING"; showScan(r) }
+    /** The observer records which sides were really open, then the next scan starts. */
+    fun truth(open:String) {
+        log.row("events","${now()},truth_${open}_shown_$shown")
+        rescan=true
+    }
+    fun tick() {
+        val t=now()
+        val cue=guard.tick(t)
+        val state=guard.state
+        if(state!=last) {
+            if(state==NearState.NEAR) warnings++
+            last=state
+            log.row("events","$t,near_$state")
+            show(state)
+        }
+        if(cue) {
+            voice.warned(t)
+            signals.offer(Alert(when(state) {
+                NearState.NEAR -> Risk.URGENT
+                NearState.BLIND -> Risk.STALE
+                NearState.WATCH -> Risk.UNCERTAIN
+            },note=state.message),t)
+        }
+    }
+    /** A route failure must never stop the warning loop. */
+    fun route() {
+        val source=gps ?: return
+        try {
+            val t=now()
+            val h=source.hint(t)
+            showRoute(h)
+            log.row("walk",listOf(t,guard.state,h.state,h.turn?.distance?.toInt(),h.turn?.delta,h.remaining,h.deviation,
+                h.accuracy,h.refresh).joinToString(",") { it?.toString() ?: "" })
+            val text=voice.next(t,h,guard.state) ?: return
+            signals.say(text,t,{ voice.permits(now(),guard.state) },voice::started)
+        } catch(e:Exception) {
+            gps=null
+            runCatching { source.close() }
+            log.row("events","${now()},error_route_${e.javaClass.simpleName}")
+            showRoute(null)
+            signals.say("Rota durdu",now(),{ guard.state!=NearState.NEAR }) {}
+        }
+    }
+    override fun close() { gps?.close(); signals.close() }
+}

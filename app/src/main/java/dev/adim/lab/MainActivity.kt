@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
             try {
                 val service = ArCoreApk.getInstance()
                 if (service.checkAvailability(this) == ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE) {
-                    lab.message("Bu cihazda ARCore desteği görünmüyor. RGB modunu kullanın.")
+                    lab.message("ARCore desteklenmiyor. Ana sayfadan kamera ile model karşılaştırabilirsin.")
                     return
                 }
                 if (service.requestInstall(this,true) == ArCoreApk.InstallStatus.INSTALL_REQUESTED) {
@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
                     return
                 }
             } catch (e: Exception) {
-                lab.message("ARCore açılamadı · ${e.javaClass.simpleName}. RGB modu kullanılabilir.")
+                lab.message("ARCore açılamadı. Modelleri karşılaştırırken derinlik kaydını kapatabilirsin.")
                 return
             }
         }

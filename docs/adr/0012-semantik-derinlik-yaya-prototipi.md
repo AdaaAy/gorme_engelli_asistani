@@ -76,3 +76,11 @@ Kurulu Adım Lab ile yerel debug APK imzaları farklıdır; güncelleme reddedil
 Kayıtları korumak için kaldırma/yeniden kurma yapılmaz. Yeni kodun cihaz testi
 aynı imza anahtarıyla üretilmiş APK gerektirir. Başka uygulama kimliğiyle
 ikinci uygulama oluşturmak bu görevin çözümü değildir.
+
+## Ek: 0.9.5 denemeleri (25 Aralık 2026)
+
+`PrototypeSafety` kapısı değişmedi. Doğrulama verisi toplamak için geliştirici araçlarına, onayla açılan iki ayrı
+deneme eklendi. Engel uyarısı denemesi yön veya mesafe söylemez. Rota ve tarama denemesi açık görünen tarafı
+yalnız ekranda gören gözlemciye gösterir ve kaydeder; ses, ton ve TalkBack ile vermez. Bu, kapalı kaçınma yönü
+kararından bilinçli ve sınırlı bir sapmadır. Sesli yön için etiketli deneme sonuçları ve danışman onayı gerekir.
+Ayrıntı: [0.9 notları](../ADIM-09.md).

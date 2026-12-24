@@ -9,9 +9,9 @@ import java.util.zip.ZipOutputStream
 
 private val sessionId = Regex("[0-9]{13}-[0-9a-f]{6}")
 private val metrics = listOf("meta.json", "models.json", "events.csv", "frames.csv", "health.csv",
-    "depth.csv", "depth_diagnostics.csv", "clip.csv", "scene.csv", "signals.csv", "quality.csv", "replayed.csv", "guidance.csv", "mono.csv", "tuning.csv", "surfaces.csv", "done")
+    "depth.csv", "depth_diagnostics.csv", "clip.csv", "scene.csv", "signals.csv", "quality.csv", "replayed.csv", "guidance.csv", "mono.csv", "tuning.csv", "surfaces.csv", "diagnostics.csv", "rejected.csv", "distance.csv", "near.csv", "walk.csv", "scan.csv", "bench.csv", "done")
 
-data class SavedRun(val id:String, val title:String, val parent:String?, val clip:Clip?, val outcome:Outcome?)
+data class SavedRun(val id:String, val title:String, val parent:String?, val clip:Clip?, val outcome:Outcome?,val summary:String?=null)
 
 private fun readRun(ctx:Context, id:String):SavedRun {
     require(sessionId.matches(id))
@@ -20,8 +20,12 @@ private fun readRun(ctx:Context, id:String):SavedRun {
     val meta = JSONObject(File(dir,"meta.json").readText())
     require(meta.getString("id") == id)
     val title = when {
+        meta.getString("source") == "BENCH" -> "İşlem hızı testi"
         meta.getString("source") == "AUDIO" -> "Kişisel ses deneyi"
         meta.getString("source") == "AR_DAV2" -> "Tek kamera deneyi"
+        meta.optBoolean("scanTest") -> "Rota ve tarama denemesi"
+        meta.optBoolean("nearTest") -> "Engel uyarısı denemesi"
+        meta.optBoolean("depthCheck") -> "AR derinlik testi"
         meta.optBoolean("guiding") -> "Yön deneyi"
         meta.getString("source") == "REPLAY" -> "Model karşılaştırması"
         meta.optBoolean("saveRgb") -> "Kamera kaydı"
@@ -32,7 +36,8 @@ private fun readRun(ctx:Context, id:String):SavedRun {
         .filter { it.isFile && it.name.matches(Regex("[0-9]{4}[.]jpg")) }.sortedBy { it.name } else emptyList()
     val code=File(dir,"done").readLines().getOrNull(1)
     return SavedRun(id, title, meta.optString("clip").takeIf { sessionId.matches(it) },
-        if (photos.isEmpty()) null else Clip(dir,photos,rgbOnly=meta.getString("source")=="RGB"),Outcome.entries.firstOrNull { it.name==code })
+        if (photos.isEmpty()) null else Clip(dir,photos,rgbOnly=meta.getString("source")=="RGB"),Outcome.entries.firstOrNull { it.name==code },
+        File(dir,"summary.txt").takeIf { it.isFile && it.length()<=4096 }?.readText())
 }
 
 fun sessionHistory(ctx:Context):List<SavedRun> = root(ctx).list().orEmpty()

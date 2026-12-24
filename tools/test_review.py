@@ -13,6 +13,101 @@ from review import counts, summary, pull, MODELS, observer_report, import_archiv
 
 
 class TestReview(unittest.TestCase):
+    def test_raw_and_smoothed_are_distinct_and_empty_is_not_clear(self):
+        from review import device_diagnostics
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'diagnostics.csv').write_text(
+                "time_ns,no_track,waiting,duplicate,old,future,pair,raw,full_waiting,full_old,full,late,samples,missing,confidence,range,isolated,kept,raw_center,full_center,raw_age_ms,full_age_ms,nonempty,compare\n"
+                "10,1,0,8,0,0,0,5,3,2,12,0,100,65,35,0,0,0,0,0.9,100,100,0,true\n")
+            lines=[]
+            device_diagnostics(p,lines)
+            self.assertIn("tüm noktalar elendi"," ".join(lines))
+            self.assertIn("işlenmiş %90.00"," ".join(lines))
+
+    def test_rejected_depth_counts_each_image_once(self):
+        from review import rejected_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('rejected.csv'))
+        head=("time_ns,reason,frame_ns,depth_ns,confidence_ns,delay_ms,confidence_offset_ms,width,height,"
+              "confidence_width,confidence_height,samples,nonzero,in_range,trusted,confidence_mean,confidence_mean_nonzero\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            lines=[]
+            rejected_report(p,lines)
+            self.assertEqual([],lines)
+            (p/'rejected.csv').write_text(head+
+                "1,OLD,400000000,100000000,100000000,300.0,0.0,160,90,160,90,100,50,50,25,60,120\n"
+                "2,OLD,433000000,100000000,100000000,333.0,0.0,160,90,160,90,100,50,50,25,60,120\n"
+                "3,OLD,500000000,200000000,,300.0,,160,90,,,100,0,0,,,\n"
+                "4,PAIR,500000000,300000000,333000000,200.0,33.0,160,90,160,90,100,0,0,0,0,\n")
+            rejected_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('| OLD | 3 | 2 | 300.0 |',text)
+            self.assertIn('| 1 | %25.00 | %50.00 | 120.0 |',text)
+            self.assertIn('| PAIR | 1 | 1 | 200.0 | 200.0 | 0 | %0.00 | — | — |',text)
+
+    def test_distance_report_separates_sources(self):
+        from review import distance_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('distance.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'distance.csv').write_text(
+                "time_ns,source,pairing,frame_ns,depth_ns,delay_ms,samples,used,median_mm,p10_mm,p90_mm,orphans\n"
+                "1,RAW,EXACT,9,9,0,100,0,,,,0\n"
+                "2,RAW,FRAME,9,8,0,100,50,2000,1900,2100,0\n"
+                "2,FULL,,9,8,0,100,100,2100,1900,2200,\n")
+            lines=[]
+            distance_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('birebir eşleşen 1, aynı kameradan eşleşen 1',text)
+            self.assertIn('| Ham, güven ≥128 | 2 | 1 | 2.00 |',text)
+            self.assertIn('| İşlenmiş | 1 | 1 | 2.10 |',text)
+
+    def test_near_report_lists_warnings_and_blind_time(self):
+        from review import near_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('near.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'events.csv').write_text("time_ns,event\n0,near_BLIND\n2000000000,near_WATCH\n5000000000,near_NEAR\n")
+            (p/'near.csv').write_text("time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state\n6000000000,FULL,1,1,1,1,1,4,NEAR\n")
+            (p/'distance.csv').write_text("time_ns,source,median_mm\n4900000000,FULL,1430\n")
+            lines=[]
+            near_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('uyarısı 1.0 sn, göremiyorum 2.0 sn, sessiz ölçüm 3.0 sn',text)
+            self.assertIn('5.0. sn uyarı başladı, merkezde ölçülen 1.43 m',text)
+
+    def test_scan_report_flags_a_closed_side(self):
+        from review import scan_report, walk_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('scan.csv') and ALLOWED.fullmatch('walk.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'events.csv').write_text("time_ns,event\n1,truth_LEFT+CENTRE_shown_LEFT\n2,truth_LEFT_shown_RIGHT\n3,truth_NONE_shown_NONE\n4,truth_NONE_shown_LEFT\n5,truth_LEFT_shown_PENDING\n")
+            (p/'walk.csv').write_text("time_ns,near,route\n1,WATCH,FOLLOW\n2,WATCH,FIX\n")
+            (p/'signals.csv').write_text("time_ns,event,decision_ns\n1,route_request_0,route-1\n")
+            lines=[]
+            scan_report(p,lines); walk_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('5 deneme, 2 yanlış öneri, 2 önerisiz',text)
+            self.assertIn('Sesli yön açılmamalı',text)
+            self.assertIn('FOLLOW %50',text)
+            self.assertIn('1 rota cümlesi',text)
+
+    def test_benchmark_report_survives_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp); run="1234567890123-abcdef"
+            with zipfile.ZipFile(p/"speed.zip","w") as z:
+                z.writestr(run+"/meta.json",json.dumps(dict(id=run,device="phone",source="BENCH")))
+                z.writestr(run+"/done","1\nSAVED")
+                z.writestr(run+"/bench.csv","model,width,requested,engine,p50_ms,p95_ms,agreement,state\nSWIFT,256,NN,CPU4,122,154,1,CPU_FALLBACK\n")
+            target=p/"test"
+            target.mkdir()
+            target=import_archive(p/"speed.zip",target)
+            summary(target)
+            report=(target/"rapor.md").read_text(encoding="utf-8")
+            self.assertIn("SWIFT | 256 | NN",report)
+            self.assertIn("CPU_FALLBACK",report)
+
     def test_depth_diagnostics_preserve_rejection_stages(self):
         from review import depth_diagnostics_report
         with tempfile.TemporaryDirectory() as tmp:

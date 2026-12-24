@@ -61,7 +61,7 @@ fun health(ctx: Context) = Health(
 
 /** Redacted numeric telemetry by default. Photos only for an explicit clip. */
 class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, val error: (Exception)->Unit,
-                 guiding:Boolean=false) : Closeable {
+                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false,scanTest:Boolean=false) : Closeable {
     private val id = System.currentTimeMillis().toString()+"-"+UUID.randomUUID().toString().take(6)
     val dir = File(root(ctx),id).apply { check(mkdirs()) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -75,10 +75,10 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
     private val pending=AtomicInteger()
     private val geometry=File(dir,"geometry")
     init {
-        val meta = JSONObject().put("schema",5).put("id",id).put("device",Build.MODEL)
+        val meta = JSONObject().put("schema",6).put("id",id).put("device",Build.MODEL)
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
-            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding)
+            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest).put("scanTest",scanTest)
             .put("perceptionPolicy","SEMANTIC_DEPTH_ONLY").put("liveModel",Model.LIVE.name)
             .put("depthValidated",dev.adim.core.PrototypeSafety.depthValidated)
             .put("avoidanceDirections",false)
@@ -151,6 +151,24 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         }
     }
 
+    private var scans=0
+    private var fullScans=0
+    /** Depth points of the scan trial for offline replay. No picture, and never part of the ZIP. */
+    fun recordScan(c:Cloud,processed:Boolean) {
+        if(processed) { if(fullScans%3!=0 || fullScans>=600) { fullScans++; return }; fullScans++ }
+        else if(scans++>=600) return
+        if(pending.get()>=4) return
+        pending.incrementAndGet()
+        enqueue {
+            try {
+                val folder=File(dir,"scan").apply { mkdirs() }
+                DataOutputStream(File(folder,"${c.stamp}.${if(processed) "full" else "raw"}").outputStream().buffered()).use {
+                    Recording.writeFrame(it,c)
+                }
+            } finally { pending.decrementAndGet() }
+        }
+    }
+
     fun mask(model: Model, frame: File, mask: Mask) = enqueue {
         val folder = File(dir,model.name).apply { mkdirs() }
         File(folder,frame.nameWithoutExtension+".pgm").outputStream().use {
@@ -159,9 +177,11 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         }
     }
 
-    fun fingerprint(models: List<Model>, extras:Map<String,String> = emptyMap(), openModel:(String)->InputStream) = enqueue {
+    fun summary(text:String) = enqueue { File(dir,"summary.txt").writeText(text) }
+
+    fun fingerprint(models: List<Model>, extras:Map<String,String> = emptyMap(), compact:Boolean=false, openModel:(String)->InputStream) = enqueue {
         val hashes = JSONObject()
-        for ((name,file) in models.associate { it.name to it.asset } + extras) {
+        for ((name,file) in models.associate { it.name to if(compact && it==Model.SWIFT) dev.adim.lab.model.SMALL_SWIFT else it.asset } + extras) {
             val digest = MessageDigest.getInstance("SHA-256")
             openModel(file).use {
                 val block = ByteArray(65536)
