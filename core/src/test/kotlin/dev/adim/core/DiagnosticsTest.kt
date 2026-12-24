@@ -28,6 +28,25 @@ class DiagnosticsTest {
         assertEquals(1,d.count(DepthEvent.FULL))
         assertEquals(DepthMeter.header.split(',').size,d.csv(2).split(',').size)
     }
+    @Test fun rejectedFramesAreMeasuredWithoutBecomingEvidence() {
+        val raw=ByteBuffer.allocate(32).order(ByteOrder.LITTLE_ENDIAN)
+        for(i in 0..15) raw.putShort(i*2,when(i) { 0->1500; 1->6500; 2->1000; else->0 }.toShort())
+        val z=Plane(raw,8,2)
+        // Half-size confidence: columns 0-1 read the first value, 2-3 the second.
+        val conf=ByteBuffer.wrap(byteArrayOf(200.toByte(),100,0,0))
+        val p=DepthProjector.probe(4,4,z,2,2,Plane(conf,2,1))
+        assertEquals(PixelProbe(16,3,2,2,75.0,500.0/3),p)
+        assertEquals(PixelProbe(16,3,2,null,null,null),DepthProjector.probe(4,4,z))
+        val r=RejectedDepth(DepthEvent.PAIR,300_000_000,100_000_000,133_000_000,4,4,2,2,p)
+        assertEquals(200.0,r.delayMs)
+        assertEquals(33.0,r.confidenceOffsetMs)
+        val size=RejectedDepth.HEADER.split(',').size
+        assertEquals(size,r.csv(1).split(',').size)
+        val missing=r.copy(reason=DepthEvent.OLD,confidenceNs=null,confidenceWidth=null,confidenceHeight=null,
+            pixels=DepthProjector.probe(4,4,z))
+        assertEquals(size,missing.csv(1).split(',').size)
+        assertTrue(missing.csv(1).endsWith(",,,"))
+    }
     @Test fun verySparseReportsNeverRoundToZero() {
         assertEquals("%0",coverageText(0f))
         assertEquals("<%0,1",coverageText(.00001f))

@@ -103,6 +103,27 @@ class DepthMeter(private val compare:Boolean) {
     }
 }
 
+/** Contents of a raw depth image. Confidence is null when its image was unavailable. */
+data class PixelProbe(val samples:Int,val nonzero:Int,val inRange:Int,val trusted:Int?,
+                      val confidenceMean:Double?,val confidenceMeanNonzero:Double?)
+
+/** Measurement only. A rejected frame stays rejected and never reaches the point cloud. */
+data class RejectedDepth(
+    val reason:DepthEvent,val frameNs:Long,val depthNs:Long,val confidenceNs:Long?,
+    val width:Int,val height:Int,val confidenceWidth:Int?,val confidenceHeight:Int?,val pixels:PixelProbe
+) {
+    val delayMs get()=(frameNs-depthNs)/1e6
+    val confidenceOffsetMs get()=confidenceNs?.let { (it-depthNs)/1e6 }
+    fun csv(t:Long)=listOf(t,reason,frameNs,depthNs,confidenceNs,delayMs,confidenceOffsetMs,
+        width,height,confidenceWidth,confidenceHeight,pixels.samples,pixels.nonzero,pixels.inRange,pixels.trusted,
+        pixels.confidenceMean,pixels.confidenceMeanNonzero).joinToString(","){it?.toString() ?: ""}
+    companion object {
+        const val HEADER="time_ns,reason,frame_ns,depth_ns,confidence_ns,delay_ms,confidence_offset_ms,"+
+            "width,height,confidence_width,confidence_height,samples,nonzero,in_range,trusted,"+
+            "confidence_mean,confidence_mean_nonzero"
+    }
+}
+
 /** Same timestamp is never new evidence. All values use the ARCore frame timebase. */
 fun depthReject(frame:Long,stamp:Long,last:Long):DepthEvent? = when {
     stamp<=0L -> DepthEvent.WAITING

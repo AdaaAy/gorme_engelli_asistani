@@ -20,6 +20,8 @@ Normal akış yalnız ham derinliği kullanır. Karşılaştırma modunda [ARCor
 
 Harita ve uyarılar için ham ölçümde ayrıca güven en az 128/255 olmalı ve bir komşunun mesafesi tutarlı olmalıdır. Yüzey tahmini için 300 ms, derinlik değerlendirmesi için 350 ms sınırları korunur. Yetersiz kapsama, kayıp takip ve eskimiş ölçümler ayrı gösterilir. %1 altındaki kapsama artık sıfıra yuvarlanmaz. diagnostics.csv yaklaşık saniyede bir ve kapanışta toplam sayaçları, en son kapsama ölçümünü ve yaşını kaydeder. Analizde toplamlar için son satırı kullanın.
 
+**0.9.1 ölçüm eki.** AR derinlik testi, eski olduğu için veya güven karesiyle eşleşmediği için atılan ham kareleri rejected.csv dosyasına yazar. Her satırda gecikme, sıfır olmayan piksel sayısı ve güven değeri bulunur. Bu kareler yine atılır. Eşikler, uyarılar ve karar zinciri değişmedi.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

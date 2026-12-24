@@ -21,7 +21,7 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -534,6 +534,32 @@ def device_diagnostics(run,lines):
                      "İşlenmiş kapsama interpolasyon içerebilir. Engel doğruluğu değildir ve karara girmedi.")
 
 
+def rejected_report(run,lines):
+    records=rows(run,'rejected')
+    if not records:
+        return
+    lines+=['','### Atılan ham derinlik kareleri','',
+            '| Neden | Satır | Farklı görüntü | Gecikme P50 ms | Gecikme P95 ms | Dolu görüntü | Sıfır olmayan piksel | Dolu piksellerde güven ≥128 | Dolu piksel ortalama güveni |',
+            '|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    for reason in ('OLD','PAIR'):
+        group=[r for r in records if r['reason']==reason]
+        if not group:
+            continue
+        # ARCore may return the same image for many camera frames.
+        unique=list({r['depth_ns']:r for r in group}.values())
+        delays=[float(r['delay_ms']) for r in group]
+        total=sum(int(r['samples']) for r in unique)
+        filled=sum(int(r['nonzero']) for r in unique)
+        known=[r for r in unique if r['trusted']]
+        base=sum(int(r['nonzero']) for r in known)
+        trust=f"%{100*sum(int(r['trusted']) for r in known)/base:.2f}" if base else '—'
+        mean=f"{sum(float(r['confidence_mean_nonzero'])*int(r['nonzero']) for r in known if r['confidence_mean_nonzero'])/base:.1f}" if base else '—'
+        lines.append(f"| {reason} | {len(group)} | {len(unique)} | {pct(delays,.5):.1f} | {pct(delays,.95):.1f} | "
+                     f"{sum(int(r['nonzero'])>0 for r in unique)} | %{100*filled/max(1,total):.2f} | {trust} | {mean} |")
+    lines.append('')
+    lines.append("Yalnız ölçümdür. Bu kareler karara girmedi. PAIR satırlarında güven farklı zamana ait olabilir.")
+
+
 def benchmark_report(run,lines):
     lines+=['','Kamera kapalı. İki yapay görüntü, 3 ısınma ve 12 ölçüm. Uyum aynı boyuttaki CPU çıktısına göredir.',
             '', '| Model | Genişlik | İstenen | Motor | P50 ms | P95 ms | En az uyum | Durum |',
@@ -572,6 +598,7 @@ def summary(folder):
             benchmark_report(run,lines)
             continue
         device_diagnostics(run,lines)
+        rejected_report(run,lines)
         experiments(run,lines)
         if source=='AUDIO':
             continue

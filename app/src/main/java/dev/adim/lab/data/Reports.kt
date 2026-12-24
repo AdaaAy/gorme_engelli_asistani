@@ -9,7 +9,7 @@ import java.util.zip.ZipOutputStream
 
 private val sessionId = Regex("[0-9]{13}-[0-9a-f]{6}")
 private val metrics = listOf("meta.json", "models.json", "events.csv", "frames.csv", "health.csv",
-    "depth.csv", "clip.csv", "scene.csv", "signals.csv", "quality.csv", "replayed.csv", "guidance.csv", "mono.csv", "tuning.csv", "surfaces.csv", "diagnostics.csv", "bench.csv", "done")
+    "depth.csv", "clip.csv", "scene.csv", "signals.csv", "quality.csv", "replayed.csv", "guidance.csv", "mono.csv", "tuning.csv", "surfaces.csv", "diagnostics.csv", "rejected.csv", "bench.csv", "done")
 
 data class SavedRun(val id:String, val title:String, val parent:String?, val clip:Clip?, val outcome:Outcome?,val summary:String?=null)
 

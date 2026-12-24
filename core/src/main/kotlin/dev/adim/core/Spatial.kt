@@ -68,6 +68,30 @@ object DepthProjector {
         }
         return valid.toFloat()/n.coerceAtLeast(1)
     }
+    // Diagnostic only. The two images may differ in size, so confidence is read at the matching relative position.
+    fun probe(w:Int,h:Int,depth:Plane,cw:Int=0,ch:Int=0,conf:Plane?=null):PixelProbe {
+        val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val inc=ceil(sqrt((w*h)/22000.0)).toInt().coerceAtLeast(1)
+        var n=0
+        var nonzero=0
+        var inRange=0
+        var trusted=0
+        var sum=0L
+        var sumNonzero=0L
+        for (v in 0 until h step inc) for (u in 0 until w step inc) {
+            n++
+            val mm=data.getShort(depth.index(u,v)).toInt() and 65535
+            if(mm!=0) nonzero++
+            if(mm in 200..6000) inRange++
+            if(conf==null) continue
+            val c=conf.buf[conf.index(u*cw/w,v*ch/h)].toInt() and 255
+            sum+=c
+            if(mm!=0) { sumNonzero+=c; if(c>=128) trusted++ }
+        }
+        return PixelProbe(n,nonzero,inRange,if(conf==null) null else trusted,
+            if(conf==null || n==0) null else sum.toDouble()/n,
+            if(conf==null || nonzero==0) null else sumNonzero.toDouble()/nonzero)
+    }
     fun decode(stamp: Long,w: Int,h: Int,depth: Plane,conf: Plane,k: Calibration,view: View,
                metrics:((PixelStats,Float)->Unit)?=null): Cloud {
         require(k.fx>0 && k.fy>0 && w>0 && h>0)

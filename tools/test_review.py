@@ -25,6 +25,27 @@ class TestReview(unittest.TestCase):
             self.assertIn("tüm noktalar elendi"," ".join(lines))
             self.assertIn("işlenmiş %90.00"," ".join(lines))
 
+    def test_rejected_depth_counts_each_image_once(self):
+        from review import rejected_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('rejected.csv'))
+        head=("time_ns,reason,frame_ns,depth_ns,confidence_ns,delay_ms,confidence_offset_ms,width,height,"
+              "confidence_width,confidence_height,samples,nonzero,in_range,trusted,confidence_mean,confidence_mean_nonzero\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            lines=[]
+            rejected_report(p,lines)
+            self.assertEqual([],lines)
+            (p/'rejected.csv').write_text(head+
+                "1,OLD,400000000,100000000,100000000,300.0,0.0,160,90,160,90,100,50,50,25,60,120\n"
+                "2,OLD,433000000,100000000,100000000,333.0,0.0,160,90,160,90,100,50,50,25,60,120\n"
+                "3,OLD,500000000,200000000,,300.0,,160,90,,,100,0,0,,,\n"
+                "4,PAIR,500000000,300000000,333000000,200.0,33.0,160,90,160,90,100,0,0,0,0,\n")
+            rejected_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('| OLD | 3 | 2 | 300.0 |',text)
+            self.assertIn('| 1 | %25.00 | %50.00 | 120.0 |',text)
+            self.assertIn('| PAIR | 1 | 1 | 200.0 | 200.0 | 0 | %0.00 | — | — |',text)
+
     def test_benchmark_report_survives_zip(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp); run="1234567890123-abcdef"

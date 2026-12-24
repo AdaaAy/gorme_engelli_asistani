@@ -31,6 +31,8 @@ data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val 
 interface Sink {
     val meter:DepthMeter? get()=null
     val compareDepth:Boolean get()=false
+    val probeRejected:Boolean get()=false
+    fun rejected(frame:RejectedDepth) {}
     fun preview(stream:androidx.camera.core.Preview?) {}
     val monocular:Boolean get()=false
     fun odometryLost() {}
@@ -281,10 +283,19 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
         try {
             frame.acquireRawDepthImage16Bits().use { z ->
                 val offset=frame.timestamp-z.timestamp
-                depthReject(frame.timestamp,z.timestamp,lastDepthStamp)?.let { sink.meter?.record(it); return }
+                depthReject(frame.timestamp,z.timestamp,lastDepthStamp)?.let {
+                    sink.meter?.record(it)
+                    if(it==DepthEvent.OLD && sink.probeRejected) {
+                        // Missing confidence must not turn an OLD frame into WAITING.
+                        val conf=try { frame.acquireRawDepthConfidenceImage() } catch(_:NotYetAvailableException) { null }
+                        if(conf==null) probe(it,frame,z,null) else conf.use { c -> probe(it,frame,z,c) }
+                    }
+                    return
+                }
                 frame.acquireRawDepthConfidenceImage().use { conf ->
                     if (z.width != conf.width || z.height != conf.height || z.timestamp != conf.timestamp) {
                         sink.meter?.record(DepthEvent.PAIR)
+                        if(sink.probeRejected) probe(DepthEvent.PAIR,frame,z,conf)
                         return
                     }
                     // Raw depth is registered to texture coordinates, not the rotated preview.
@@ -305,6 +316,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 }
             }
         } catch (_: NotYetAvailableException) { sink.meter?.record(DepthEvent.WAITING) }
+    }
+    /** Depth test only. Reads a frame that was already rejected, without using it. */
+    private fun probe(reason:DepthEvent,frame:Frame,z:Image,conf:Image?) {
+        sink.rejected(RejectedDepth(reason,frame.timestamp,z.timestamp,conf?.timestamp,z.width,z.height,conf?.width,conf?.height,
+            DepthProjector.probe(z.width,z.height,z.planes[0].plane(),conf?.width ?: 0,conf?.height ?: 0,conf?.planes?.get(0)?.plane())))
     }
     override fun close() { alive.set(false) }
 }
