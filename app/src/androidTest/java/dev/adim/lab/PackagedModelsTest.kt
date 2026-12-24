@@ -15,27 +15,9 @@ import org.junit.runner.RunWith
 class PackagedModelsTest {
     @Test fun comparePackagedCpuEnginesToDesktopReference() {
         val inst = InstrumentationRegistry.getInstrumentation()
-        if(inst.targetContext.assets.list("models")?.contains("walk8.onnx")==true) {
-            Engine(inst.targetContext,Model.PP,false,true,true).use { engine ->
-                val src=inst.context.assets.open("reference/rgb_512.png").use { requireNotNull(BitmapFactory.decodeStream(it)) }
-                val p=engine.run(src)
-                assertTrue(p.mask.data.all { it.toInt() in 0..8 })
-                Log.i("AdimLab","SwiftNet 384 totalMs=${p.total}")
-            }
-            Engine(inst.targetContext,Model.PP,false,true).use { engine ->
-                val src=inst.context.assets.open("reference/rgb_512.png").use { requireNotNull(BitmapFactory.decodeStream(it)) }
-                val reference=inst.context.assets.open("reference/WALK8.bin").use { it.readBytes() }
-                val p=engine.run(src)
-                val data=p.mask.data
-                assertEquals(reference.size,data.size)
-                val match=data.indices.count { data[it]==reference[it] }.toDouble()/data.size
-                Log.i("AdimLab","SwiftNet R18 MVD PC/Android agreement=$match, totalMs=${p.total}")
-                assertTrue("SwiftNet output mismatch",match>=.99)
-            }
-        }
         for (m in Model.entries) Engine(inst.targetContext,m,false).use { engine ->
-            for (suffix in if (m.sanpo) listOf("", "_portrait") else listOf("")) {
-                val fixture=if(m.sanpo) "sanpo$suffix" else m.input.toString()
+            for (suffix in listOf("", "_portrait")) {
+                val fixture="sanpo$suffix"
                 val src=inst.context.assets.open("reference/rgb_$fixture.png").use {
                     requireNotNull(BitmapFactory.decodeStream(it))
                 }
@@ -50,7 +32,7 @@ class PackagedModelsTest {
         }
     }
 
-    @Test fun allThreeGraphsAndNativeLibraries() {
+    @Test fun allFourGraphsAndNativeLibraries() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Bitmap.createBitmap(384,512,Bitmap.Config.ARGB_8888)
         source.eraseColor(0xff787878.toInt())
@@ -67,18 +49,19 @@ class PackagedModelsTest {
             assertEquals(280,h)
             assertTrue(values.all { it.isFinite() })
         }
+        val allowed=setOf(0,1,2,5,7,9,10,11)
         for (m in Model.entries) Engine(ctx,m,false).use { engine ->
             val p = engine.run(source)
             assertEquals(192,p.mask.width)
             assertEquals(256,p.mask.height)
             assertTrue(p.total>0)
-            assertTrue(p.mask.data.all { if (m.sanpo) it.toInt() in setOf(0,1,2,5,7,9,10,11) else it.toInt() in 0..2 })
+            assertTrue(p.mask.data.all { it.toInt() in allowed })
         }
         for(m in Model.entries) Engine(ctx,m,true).use { runner ->
             val p=runner.run(source)
             Log.i("AdimLab","$m experimental backend=${runner.backend} totalMs=${p.total}")
             assertEquals(192,p.mask.width)
-            assertTrue(p.mask.data.all { if (m.sanpo) it.toInt() in setOf(0,1,2,5,7,9,10,11) else it.toInt() in 0..2 })
+            assertTrue(p.mask.data.all { it.toInt() in allowed })
         }
     }
 }

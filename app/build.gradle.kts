@@ -16,12 +16,15 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
     testOptions { unitTests.isIncludeAndroidResources = true }
     androidResources { noCompress += listOf("onnx") }
     compileOptions {
@@ -42,17 +45,21 @@ val checkModels by tasks.registering {
         "pidnet-sanpo-e05.onnx" to "1522ee189c8f9ca059f172c094108d28a6b96ddd25d1b65728d438b50a2748d8",
         "PP-1.onnx" to "5c233460fcd72a9714f1458227761752c808b03fd519a3973cff853199555f3f",
         "PP-2.onnx" to "f8c79a1f4b3cac2ec3a16d789ceb91242d346b9d8c9667c803bbc1a19a84ede6",
-        "pp-sanpo-e03.onnx" to "24f53a7007565befc24712213e4f78279aa8ce0db85317ab4b63593423b76943"
+        "pp-sanpo-e03.onnx" to "24f53a7007565befc24712213e4f78279aa8ce0db85317ab4b63593423b76943",
+        "swift-sanpo-e10.onnx" to "aa2a25dd07d9bbe1dc355908775792339f5450c9fa3ff791c81f287590f7bc92",
+        "YOLO-1.onnx" to "eef240c16973062d444c8140066cb5cb9aa4a0b4cd52c0af0a39ad6a74fdf361",
+        "YOLO-2.onnx" to "477a76ceea68add00a6cbc1c23d6d8b938ed137c235ec01a6430375ac07444a3",
+        "yolo-sanpo-e07.onnx" to "86c9c3d9e8832737d356bbc251cc6d21d2fc2f93e0012f05852d9086cc12e50f"
     )
     val folder = file("src/main/assets/models")
-    val required = trained.keys + listOf("yolo26n-sem.onnx","YOLO-1.onnx","YOLO-2.onnx","dav2-q8.onnx")
+    val required = trained.keys + "dav2-q8.onnx"
     inputs.dir(folder)
     doLast {
         check(required.all { folder.resolve(it).length() > 0 }) {
             "Eksik model dosyası. README içindeki SANPO hazırlığını tamamlayın."
         }
-        check(listOf("pp-tiny.onnx","pidnet_s.tflite").none { folder.resolve(it).exists() }) {
-            "Eski PP ve PID ağırlıklarını assets/models dışına taşıyın."
+        check(listOf("pp-tiny.onnx","pidnet_s.tflite","walk8.onnx","yolo26n-sem.onnx").none { folder.resolve(it).exists() }) {
+            "Eski model ağırlıklarını assets/models dışına taşıyın."
         }
         for ((name,expected) in trained) {
             val sha = MessageDigest.getInstance("SHA-256")

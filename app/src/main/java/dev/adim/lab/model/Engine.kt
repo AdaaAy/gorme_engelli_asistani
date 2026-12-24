@@ -43,10 +43,9 @@ interface Predictor : Closeable {
 }
 
 /** Created, run and closed on one dedicated thread, including any accelerated sessions. */
-class Engine(private val context: Context, override val model: Model, gpu: Boolean,
-             private val walk8:Boolean=false,compact:Boolean=false) : Predictor {
-    private val width = if(walk8) (if(compact) 384 else 512) else model.input
-    private val height = if(walk8) width else model.inputHeight
+class Engine(private val context: Context, override val model: Model, gpu: Boolean) : Predictor {
+    private val width = model.input
+    private val height = model.inputHeight
     private val area = width * height
     private val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val canvas = Canvas(image)
@@ -58,11 +57,11 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
     private val lookup = Array(3) { c ->
         val mean = floatArrayOf(.485f, .456f, .406f)[c]
         val std = floatArrayOf(.229f, .224f, .225f)[c]
-        FloatArray(256) { if (model == Model.YOLO) it/255f else (it/255f - mean)/std }
+        FloatArray(256) { (it/255f - mean)/std }
     }
-    private fun create(fast:Boolean) = Ort(context,model,fast && !walk8,walk8,width,height)
+    private fun create(fast:Boolean) = Ort(context,model,fast,width,height)
     private var fallback=false
-    private var accelerated=gpu && !walk8
+    private var accelerated=gpu
     private var runner:Ort=try { create(accelerated) } catch(e:Exception) {
         if(!accelerated) throw e
         fallback=true; accelerated=false; create(false)
@@ -110,14 +109,13 @@ class Engine(private val context: Context, override val model: Model, gpu: Boole
 
 private data class Output(val labels: ByteArray, val finished: Long)
 private class Ort(private val ctx: Context, val model: Model, private val accelerated:Boolean,
-                  private val walk8:Boolean, private val width:Int, private val height:Int) : Closeable {
-    private val split=accelerated && model!=Model.PID
+                  private val width:Int, private val height:Int) : Closeable {
+    private val split=accelerated && model.split
     val backend = when {
-        walk8 -> "SwiftNet R18 MVD $width CPU4"
         split -> "ORT 2-stage NNAPI+CPU"
         accelerated -> "ORT NNAPI+CPU"
         else -> "ORT CPU4"
-    } + if(!walk8 && model.sanpo) " SANPO E${model.epoch}" else ""
+    } + " SANPO E${model.epoch}"
     private val env = OrtEnvironment.getEnvironment()
     private val shape = longArrayOf(1,3,height.toLong(),width.toLong())
     private val labels = ByteArray(width * height)
@@ -127,22 +125,18 @@ private class Ort(private val ctx: Context, val model: Model, private val accele
         if(accelerated) opt.addNnapi()
         env.createSession(ctx.mappedGraph(file),opt)
     }
-    private val session=open(if(split) "${model.name}-1.onnx" else if(walk8) "walk8.onnx" else model.asset)
+    private val session=open(if(split) "${model.name}-1.onnx" else model.asset)
     private val second=try { if(split) open("${model.name}-2.onnx") else null }
         catch(e:Throwable) { session.close(); throw e }
     private val name = session.inputNames.single()
     init {
         try {
-            fun accepts(actual:LongArray,wanted:LongArray)=actual.size==wanted.size && actual.indices.all {
-                actual[it]==wanted[it] || walk8 && actual[it]<0
-            }
-            check(accepts((session.inputInfo.getValue(name).info as TensorInfo).shape,shape))
+            val input=session.inputInfo.getValue(name).info as TensorInfo
+            check(input.type==OnnxJavaType.FLOAT && input.shape.contentEquals(shape))
             if(second!=null) check(second.inputNames==session.outputNames)
             val info=(second ?: session).outputInfo.values.single().info as TensorInfo
-            val expected=if(model==Model.YOLO) OnnxJavaType.UINT8 else OnnxJavaType.INT32
-            check(info.type==expected) { "Model çıktı tipi beklenenden farklı" }
-            check(accepts(info.shape,
-                longArrayOf(1, height.toLong(), width.toLong())))
+            check(info.type==OnnxJavaType.INT32) { "Model çıktı tipi beklenenden farklı" }
+            check(info.shape.contentEquals(longArrayOf(1,height.toLong(),width.toLong())))
         } catch(e:Throwable) { close(); throw e }
     }
     fun predict(input: ByteBuffer): Output {
@@ -164,16 +158,8 @@ private class Ort(private val ctx: Context, val model: Model, private val accele
         val finished = now()
         val mask = result[0] as OnnxTensor
         check(mask.info.shape.contentEquals(longArrayOf(1,height.toLong(),width.toLong())))
-        if (model == Model.YOLO) {
-            val ids = mask.byteBuffer
-            for (p in labels.indices) labels[p] = model.surface(ids.get(p).toInt() and 255)
-        } else {
-            val ids = mask.intBuffer
-            for (p in labels.indices) {
-                val id=ids.get(p)
-                labels[p]=if(walk8) { require(id in 0..8); id.toByte() } else model.surface(id)
-            }
-        }
+        val ids = mask.intBuffer
+        for (p in labels.indices) labels[p] = model.surface(ids.get(p))
         return Output(labels, finished)
     }
     override fun close() { second?.close(); session.close() }

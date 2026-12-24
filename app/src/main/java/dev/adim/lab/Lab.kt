@@ -38,7 +38,7 @@ data class Ui(
     val accessible:Boolean=false,val interval:Long=130,val width:Float=.84f,
     val marker:String?=null,val saving:Boolean=false,val written:String?=null,
     val incidents:List<String> = emptyList(),
-    val capture:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
+    val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null
 )
 
@@ -50,6 +50,7 @@ private fun Mask.overlay(): Bitmap {
 }
 
 class Lab(private val activity: ComponentActivity,
+          private val rgbSource:(Sink)->Closeable={ RgbSource(activity,activity,it) },
           private val depthSource:(Sink)->Closeable={ DepthSource(activity,it) },
           private val predictor:(Model,Boolean)->Predictor={ model,gpu -> Engine(activity,model,gpu) }) {
     private val main = Handler(Looper.getMainLooper())
@@ -75,9 +76,9 @@ class Lab(private val activity: ComponentActivity,
 
     fun start(model: Model?, ar: Boolean, gpu: Boolean, save: Boolean, clip: Clip? = null, options:FieldOptions=FieldOptions()) {
         if (active != null || ui.value.saving || !foreground) return
-        val title = if (clip != null) "Karşılaştırma" else if(options.walk8) "SwiftNet R18" else model?.title ?: "Yalnız sensör"
-        ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*3,
-            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,
+        val title = if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
+        ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
+            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
             monoStatus=if(options.monocular) "AR noktaları bekleniyor" else null)
         try {
@@ -101,6 +102,7 @@ class Lab(private val activity: ComponentActivity,
             error!=null || snapshot.error!=null -> Outcome.FAILED
             interrupted || snapshot.capture && !autoReplay -> Outcome.INCOMPLETE
             snapshot.replay && snapshot.results.size<Model.entries.size -> Outcome.INCOMPLETE
+            snapshot.replay && snapshot.rgbOnly -> Outcome.SAVED
             snapshot.replay && snapshot.results.all { it.geometry==0 } -> Outcome.NO_DEPTH
             snapshot.replay && snapshot.results.any { it.matched==0 } -> Outcome.NO_MATCH
             run?.save==true && snapshot.image==null -> Outcome.NO_FRAMES
@@ -115,7 +117,7 @@ class Lab(private val activity: ComponentActivity,
                 ui.update { it.copy(saving=false,written=if(ok) dir.name else null,
                     error=if (ok) it.error else "Oturum kaydedilemedi. Telefonda boş alanı kontrol edin.") }
                 if (ok && autoReplay && foreground && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                    if (!files.isNullOrEmpty()) start(null,false,false,false,Clip(dir,files))
+                    if (!files.isNullOrEmpty()) start(null,false,false,false,Clip(dir,files,rgbOnly=!run.ar))
                     else message("Kamera görüntüsü alınamadı. Testi yeniden başlatın.")
                 }
             }
@@ -218,14 +220,13 @@ class Lab(private val activity: ComponentActivity,
             val models = if (clip == null) listOfNotNull(model) else Model.entries.toList()
             val extras=buildMap {
                 if(monocular) put("DAV2",if(options.outdoor) "outdoor-238.onnx" else "dav2-q8.onnx")
-                if(options.walk8) put("WALK8","walk8.onnx")
-                else if(gpu && model!=null && model!=Model.PID) for(i in 1..2)
+                if(gpu && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
-            log.fingerprint(activity,if(options.walk8) emptyList() else models,extras)
-            log.row("events","${now()},models_"+if(options.walk8) "WALK8" else models.joinToString("_") { it.name })
+            log.fingerprint(activity,models,extras)
+            log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
-            if(options.walk8 || models.any { it.sanpo })
+            if(models.isNotEmpty())
                 log.row("surfaces","time_ns,index,other,road,sidewalk,plain,striped,curb,cut,terrain,cover,stairs,paved_path,crossing,model")
             if (ar) {
                 observer=Observation(activity,options,log,{ scene,t ->
@@ -253,12 +254,12 @@ class Lab(private val activity: ComponentActivity,
                 try {
                     if (!alive.get()) return@execute
                     if (clip != null) { replay(clip); return@execute }
-                    engine = model?.let { if(options.walk8) Engine(activity,Model.PP,false,true,options.compact) else predictor(it,gpu) }
+                    engine = model?.let { predictor(it,gpu) }
                     show { it.copy(engine=engine?.backend ?: "Referans") }
                     busy.set(false)
                     if (!ar) main.post {
                         if (active === this) try {
-                            source = RgbSource(activity,activity,this)
+                            source = rgbSource(this)
                         } catch (e: Exception) { fail(e) }
                     }
                 } catch (e: Exception) { inferenceError(e) }
@@ -374,14 +375,14 @@ class Lab(private val activity: ComponentActivity,
         private fun logFrame(r: Predictor,p: Prediction,i: Int,time: Long,sensor: Long?,
                              delivery: Double?,age: Double?,warmup: Boolean) {
             val change = p.mask.change(previous)
-            if(!warmup && (options.walk8 || r.model.sanpo)) {
+            if(!warmup) {
                 val counts=IntArray(Surface.COUNT)
                 for(id in p.mask.data) counts[id.toInt()]++
-                val source=if(options.walk8) "WALK8" else r.model.name
+                val source=r.model.name
                 log.row("surfaces","$time,$i,"+counts.joinToString(",")+",$source")
             }
             previous = p.mask
-            log.row("frames",listOf(if(options.walk8) "WALK8" else r.model.name,r.backend,i,time,sensor,p.pre,p.infer,p.post,p.total,
+            log.row("frames",listOf(r.model.name,r.backend,i,time,sensor,p.pre,p.infer,p.post,p.total,
                 delivery,age,change,if(warmup) 1 else 0).joinToString(",") { it?.toString() ?: "" })
         }
 
@@ -394,7 +395,7 @@ class Lab(private val activity: ComponentActivity,
             val replaySettings=Settings(bodyWidth=width ?: .56f)
             var step = 0
             val order = Model.entries.toMutableList()
-            java.util.Collections.rotate(order, (System.currentTimeMillis()%3).toInt())
+            java.util.Collections.rotate(order, (System.currentTimeMillis()%order.size).toInt())
             log.row("events","${now()},order_"+order.joinToString("_"))
             val failures = mutableListOf<String>()
             for (m in order) {
@@ -472,7 +473,7 @@ class Lab(private val activity: ComponentActivity,
             val delta = (t-lastTime)/1e9
             log.row("health","$t,$cam,$count,${dropped.get()},$d,${h.battery},${h.thermal},${h.pss}")
             val snap=ui.value
-            Log.i("AdimLive",listOf("id="+log.dir.name,"model="+(if(options.walk8) "WALK8" else model?.name ?: if(clip==null) "SENSOR" else "REPLAY"),
+            Log.i("AdimLive",listOf("id="+log.dir.name,"model="+(model?.name ?: if(clip==null) "SENSOR" else "REPLAY"),
                 "camHz="+((cam-lastCam)/delta).toInt(),"maskHz="+((count-lastCount)/delta).toInt(),
                 "rawHz="+((d-lastDepth)/delta).toInt(),"ageP95="+snap.p95?.toInt(),
                 "risk="+snap.scene?.alert?.risk,"rangeCm="+snap.scene?.alert?.distance?.times(100)?.toInt(),

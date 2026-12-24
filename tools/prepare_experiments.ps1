@@ -22,13 +22,10 @@ try {
         '--index-url','https://download.pytorch.org/whl/cpu')
     Invoke-AdimBuildStep 'uv' @('pip','install','--python',$python,'transformers==4.57.3','scipy==1.18.1',
         'timm==1.0.32','onnx==1.17.0','onnxruntime==1.22.0','numpy==2.5.5')
-    Invoke-AdimBuildStep $python @('tools/swift_walk8.py')
-    Invoke-AdimBuildStep $base @('tools/check_walk8.py','--fixture')
-    Invoke-AdimBuildStep $base @('tools/check_walk8.py','--size','384','--out','reports/walk8/384')
     Invoke-AdimBuildStep $python @('tools/metric_outdoor.py')
     Invoke-AdimBuildStep $base @('tools/mono_smoke.py')
     if($DesktopReference) {
         Invoke-AdimBuildStep $python @('tools/mapillary_review.py','--prepare','--rgb','reports/sanpo/reference/rgb')
     }
-    Write-Output 'SwiftNet ve Depth Anything V2 kontrolleri tamamlandı.'
+    Write-Output 'Depth Anything V2 kontrolleri tamamlandı.'
 } finally { Pop-Location }

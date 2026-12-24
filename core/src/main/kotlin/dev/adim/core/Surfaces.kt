@@ -3,18 +3,16 @@ package dev.adim.core
 import kotlin.math.roundToInt
 
 /** Common labels deliberately exclude a "safe" class. */
-enum class Model(val title:String, val asset:String, val input:Int, val inputHeight:Int, val epoch:Int?=null) {
-    PID("PIDNet-S", "pidnet-sanpo-e05.onnx", 512, 288, 5),
-    YOLO("YOLO26n-sem", "yolo26n-sem.onnx", 1024, 1024),
-    PP("PP-MobileSeg-Tiny", "pp-sanpo-e03.onnx", 512, 288, 3);
+enum class Model(val title:String, val asset:String, val epoch:Int, val split:Boolean=false) {
+    PID("PIDNet-S", "pidnet-sanpo-e05.onnx", 5),
+    YOLO("YOLO26n-sem", "yolo-sanpo-e07.onnx", 7, split=true),
+    PP("PP-MobileSeg-Tiny", "pp-sanpo-e03.onnx", 3, split=true),
+    SWIFT("SwiftNet-R18", "swift-sanpo-e10.onnx", 10);
 
-    val sanpo get() = epoch != null
-    val description get() = if (sanpo) "SANPO · $epoch. tur · ${input} × $inputHeight" else "Cityscapes · 1024 × 1024"
-    fun surface(id:Int):Byte = if (sanpo) Surface.fromSanpo(id) else when (id) {
-        0 -> 1
-        1 -> 2
-        else -> 0
-    }
+    val input = 512
+    val inputHeight = 288
+    val description get() = "SANPO · $epoch. tur · $input × $inputHeight"
+    fun surface(id:Int):Byte = Surface.fromSanpo(id)
 }
 
 /** IDs 0..8 are shared with Walk8. SANPO has a single unsplit pedestrian crossing class. */

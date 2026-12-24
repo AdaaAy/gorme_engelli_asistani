@@ -5,17 +5,16 @@ import java.nio.ByteOrder
 import kotlin.test.*
 
 class CoreTest {
-    @Test fun modelClassesAreNotInterchangeable() {
-        for (m in listOf(Model.PID,Model.PP)) {
+    @Test fun fourModelsShareSanpoClasses() {
+        for (m in Model.entries) {
             assertEquals(512,m.input)
             assertEquals(288,m.inputHeight)
             assertEquals(listOf(0,1,2,5,11,10,7,9),(0..7).map { m.surface(it).toInt() })
             assertFailsWith<IllegalArgumentException> { m.surface(8) }
             assertFailsWith<IllegalArgumentException> { m.surface(-1) }
         }
-        assertEquals(1.toByte(),Model.YOLO.surface(0))
-        assertEquals(2.toByte(),Model.YOLO.surface(1))
-        assertEquals(0.toByte(),Model.YOLO.surface(11))
+        assertEquals(mapOf("YOLO" to 7, "SWIFT" to 10, "PP" to 3, "PID" to 5),
+            Model.entries.associate { it.name to it.epoch })
     }
     @Test fun sanpoPortraitAndLandscapeUndoHorizontalAndVerticalPadding() {
         for ((w,h) in listOf(384 to 512, 1080 to 1920, 1920 to 1080, 2048 to 768)) {

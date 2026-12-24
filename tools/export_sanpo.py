@@ -1,4 +1,4 @@
-"""Export the two reviewed SANPO checkpoints. Run from the project root, without Drive credentials."""
+"""Export the four reviewed SANPO checkpoints. Run from the project root, without Drive credentials."""
 import hashlib
 import json
 from pathlib import Path
@@ -16,6 +16,8 @@ import torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sanpo_colab"))
 from pidnet import PIDNet
 from pp_tiny import PPTiny
+from sem_models import WEIGHTS, prepare_arch
+from split_models import split_yolo
 
 WORK = Path(".tools/sanpo_mobile")
 ASSETS = Path("app/src/main/assets/models")
@@ -25,7 +27,12 @@ COMMON = np.array([0,1,2,5,11,10,7,9], dtype=np.uint8)
 SIZE = (512,288)
 MEAN, STD = [.485,.456,.406], [.229,.224,.225]
 MANIFEST = "ae03a3e4dcbfdbe0b9e076434eb58a4db5348f03cf384ff10609057f13be346f"
+ARCHES = {'SWIFT':'SwiftNet-R18','YOLO':'YOLO26n-sem'}
 MODELS = {
+    'YOLO': ('yolo07.pt', 7, 'fast1', 'yolo-sanpo-e07.onnx',
+             'a879815a9b349b1e9305e81ac8a3dc9a2f789fd1fdc7cdd57714c9e7f51adb46'),
+    'SWIFT': ('swift10.pt', 10, 'fast1', 'swift-sanpo-e10.onnx',
+              '5bc6081ca88c89aa5f424aaa77ce4ee13a25d1760add0f0b95df1b69e134da16'),
     'PID': ('pid05.pt', 5, 'v2.1', 'pidnet-sanpo-e05.onnx',
             '8229df730802f2dea0e6e90be054c1bfc83713c16cce8baaa3137a28ee2f1e48'),
     'PP': ('pp03.pt', 3, 'pp_tiny_1', 'pp-sanpo-e03.onnx',
@@ -65,9 +72,9 @@ class PPSecond(nn.Module):
         return labels(self.head(body.inj_module(a,b,c)))
 
 
-def export(net, x, path, src='rgb', dst='labels'):
+def export(net, x, path, src='rgb', dst='labels', *, fold=True):
     torch.onnx.export(net.eval(), (x,), str(path), input_names=[src], output_names=[dst],
-                      opset_version=17, dynamo=False, do_constant_folding=True)
+                      opset_version=17, dynamo=False, do_constant_folding=fold)
     onnx.checker.check_model(str(path))
     options=ort.SessionOptions()
     options.intra_op_num_threads=4
@@ -98,19 +105,33 @@ def convert(name, out):
         raise ValueError(f"Beklenmeyen eğitim dosyası {path}")
     ck=torch.load(path,map_location='cpu',weights_only=True)
     cfg=ck['config']
-    if (ck['classes']!=CLASSES or cfg['classes']!=CLASSES or tuple(cfg['size'])!=SIZE or
-        cfg['version']!=version or ck['metrics']['epoch']!=epoch or cfg['manifest']!=MANIFEST or
-        cfg['mean']!=MEAN or cfg['std']!=STD):
+    if (cfg['classes']!=CLASSES or tuple(cfg['size'])!=SIZE or
+        cfg['version']!=version or ck['metrics']['epoch']!=epoch or cfg['manifest']!=MANIFEST):
         raise ValueError(f"Model sözleşmesi uyuşmuyor {path}")
-    net = PIDNet(planes=32,num_classes=8,augment=False) if name=='PID' else PPTiny()
+    if name in ARCHES:
+        arch=ARCHES[name]
+        if cfg['architecture']!=arch or cfg['pretrain']!=WEIGHTS[arch][2]:
+            raise ValueError(f"Beklenmeyen mimari {arch}")
+        net=prepare_arch(arch,Path('.tools/swift'))()
+        if name=='YOLO':
+            for key,values in [('mean',MEAN),('std',STD)]:
+                if not torch.equal(ck['model'][key].flatten(),torch.tensor(values)):
+                    raise ValueError("YOLO normalizasyonu farklı")
+    else:
+        if ck['classes']!=CLASSES or cfg['mean']!=MEAN or cfg['std']!=STD:
+            raise ValueError(f"Beklenmeyen sınıflar veya normalizasyon {path}")
+        net = PIDNet(planes=32,num_classes=8,augment=False) if name=='PID' else PPTiny()
     net.load_state_dict(ck['model'],strict=True)
     net.eval()
     x0=torch.zeros(1,3,*SIZE[::-1])
-    full=export(Classifier(net),x0,out/filename)
+    # Folding scale-specific batch norms into the shared SwiftNet backbone would triple its kernels.
+    full=export(Classifier(net),x0,out/filename,fold=name!='SWIFT')
     if name=='PP':
         first=nn.Sequential(net.backbone.smb1,net.backbone.smb2).eval()
         stage1=export(first,x0,out/'PP-1.onnx',dst='features')
         stage2=export(PPSecond(net),first(x0),out/'PP-2.onnx',src='features')
+    elif name=='YOLO':
+        stage1,stage2=split_yolo(out/filename)
     tests=[]
     for key,frame,content,x in samples():
         scores=net(torch.from_numpy(x))
@@ -121,9 +142,9 @@ def convert(name, out):
         if actual.shape!=(1,288,512) or actual.dtype!=np.int32 or actual.min()<0 or actual.max()>7:
             raise ValueError("ONNX çıktı biçimi geçersiz")
         row=dict(frame=key,onnx_agreement=float((ref==actual).mean()))
-        if name=='PP':
+        if name in ('PP','YOLO'):
             features=stage1.run(None,{'rgb':x})[0]
-            split=stage2.run(None,{'features':features})[0]
+            split=stage2.run(None,{stage2.get_inputs()[0].name:features})[0]
             row.update(split_agreement=float((ref==split).mean()))
         if min(v for k,v in row.items() if k!='frame')<.999:
             raise ValueError(row)
@@ -159,7 +180,7 @@ def main():
         report=dict(classes=CLASSES,common=COMMON.tolist(),size=SIZE,manifest=MANIFEST,
                     torch=torch.__version__,onnxruntime=ort.__version__,models=models,
                     graphs={f.name:digest(f) for f in sorted(out.glob("*.onnx"))})
-        # No published asset is touched until both models and the split path pass.
+        # No published asset is touched until all models and both split paths pass.
         for f in out.iterdir():
             dest=ASSETS if f.suffix=='.onnx' else FIXTURES
             f.replace(dest/f.name)

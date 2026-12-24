@@ -11,7 +11,7 @@ from mapillary_review import LABELS
 def check(folder,out,fixture,size):
     options=ort.SessionOptions()
     options.intra_op_num_threads=4
-    session=ort.InferenceSession("app/src/main/assets/models/walk8.onnx",options,providers=["CPUExecutionProvider"])
+    session=ort.InferenceSession(".tools/swift/walk8.onnx",options,providers=["CPUExecutionProvider"])
     def predict(rgb):
         x=np.asarray(rgb,np.float32)/255
         x=(x-np.float32([.485,.456,.406]))/np.float32([.229,.224,.225])

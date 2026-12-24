@@ -15,7 +15,7 @@ data class FieldOptions(val feedback:Feedback=Feedback(), val settings:Settings=
                         val accessible:Boolean=false,val quickCapture:Boolean=false,
                         val guiding:Boolean=false,val route:FootRoute?=null,
                         val profile:SoundProfile=SoundProfile(),val reroute:Boolean=false,
-                        val monocular:Boolean=false,val walk8:Boolean=false,val outdoor:Boolean=false,val compact:Boolean=false)
+                        val monocular:Boolean=false,val outdoor:Boolean=false)
 
 /** Owns all decisions. Only one writer at a time, independent of neural inference. */
 internal class Observation(

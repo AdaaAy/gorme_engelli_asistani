@@ -10,7 +10,7 @@ import onnxruntime as ort
 
 def benchmark():
     models={}
-    for name,threads,width,height in [("walk8",4,512,512),("walk8",4,384,384),
+    for name,threads,width,height in [("swift-sanpo-e10",4,512,288),("yolo-sanpo-e07",4,512,288),
                                        ("pp-sanpo-e03",4,512,288),("pidnet-sanpo-e05",4,512,288),("outdoor-238",2,238,238),("dav2-q8",2,210,280)]:
         opts=ort.SessionOptions()
         opts.intra_op_num_threads=threads
@@ -31,7 +31,7 @@ def benchmark():
         print(key,threads,round(float(np.median(times)),1))
     info=dict(device="Windows CPU, one repeated input, no camera, 3 warmup + 8 graph runs",
               runtime=ort.__version__,models=models)
-    Path("reports/pc-graphs-06.json").write_text(json.dumps(info,indent=2),encoding="utf8")
+    Path("reports/pc-graphs-07.json").write_text(json.dumps(info,indent=2),encoding="utf8")
 
 
 if __name__=="__main__":

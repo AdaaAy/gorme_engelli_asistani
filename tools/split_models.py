@@ -1,38 +1,18 @@
-"""Split at verified feature tensors. The two stages belong to the same input frame."""
-from pathlib import Path
+"""Extract YOLO at the last shared feature before its branches. export_sanpo checks both paths."""
 import onnx
 import onnxruntime as ort
-import numpy as np
-from PIL import Image,ImageOps
 
 
-def prepare_stages(root):
-    # PP is split directly from its trained backbone in export_sanpo.py.
-    name,source,cut,size='YOLO','yolo26n-sem.onnx',['/model.4/cv2/act/Mul_output_0'],1024
-    model=onnx.load(root/source)
+def split_yolo(source):
+    model=onnx.load(source)
     inputs=[v.name for v in model.graph.input]
     outputs=[v.name for v in model.graph.output]
-    a,b=[root/f'{name}-{stage}.onnx' for stage in (1,2)]
-    onnx.utils.extract_model(str(root/source),str(a),inputs,cut)
-    onnx.utils.extract_model(str(root/source),str(b),cut,outputs)
-    base,first,second=[ort.InferenceSession(str(f),providers=['CPUExecutionProvider']) for f in (root/source,a,b)]
-    samples=list(Path("reports/sanpo/reference/rgb").glob("*.jpg"))
-    for src in samples or [None]:
-        if src:
-            with Image.open(src) as image:
-                x=np.asarray(ImageOps.pad(image.convert('RGB'),(size,size),color=(114,114,114)),dtype=np.float32)/255
-        else:
-            x=np.random.default_rng(12).random((size,size,3),dtype=np.float32)
-
-        data={inputs[0]:x.transpose(2,0,1)[None].astype('float32')}
-        y=base.run(None,data)[0]
-        mid=first.run(cut,data)
-        out=second.run(None,dict(zip(cut,mid)))[0]
-        fraction=np.mean(out==y)
-        print(name,src,round(float(fraction),7))
-        if fraction<.999:
-            raise ValueError('Unacceptable split model error')
-
-
-if __name__=='__main__':
-    prepare_stages(Path("app/src/main/assets/models"))
+    cut=[v for n in model.graph.node for v in n.output if v.endswith('/model.4/cv2/act/Mul_output_0')]
+    if inputs!=['rgb'] or outputs!=['labels'] or len(cut)!=1:
+        raise ValueError("YOLO graph or split boundary changed")
+    a,b=[source.parent/f'YOLO-{i}.onnx' for i in (1,2)]
+    onnx.utils.extract_model(str(source),str(a),inputs,cut)
+    onnx.utils.extract_model(str(source),str(b),cut,outputs)
+    options=ort.SessionOptions()
+    options.intra_op_num_threads=4
+    return [ort.InferenceSession(str(f),options,providers=['CPUExecutionProvider']) for f in (a,b)]

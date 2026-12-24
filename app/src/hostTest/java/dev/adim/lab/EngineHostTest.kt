@@ -31,13 +31,8 @@ class EngineHostTest {
             assertTrue("$reference agreement=$agreement",agreement>=.99)
         }
         for (model in Model.entries) Engine(ctx,model,false).use { engine ->
-            if (model.sanpo) {
-                verify(engine,"sanpo",model.name)
-                verify(engine,"sanpo_portrait",model.name+"_portrait")
-            } else verify(engine,"1024",model.name)
-        }
-        if(ctx.assets.list("models")?.contains("walk8.onnx")==true) {
-            Engine(ctx,Model.PP,false,true).use { verify(it,"512","WALK8") }
+            verify(engine,"sanpo",model.name)
+            verify(engine,"sanpo_portrait",model.name+"_portrait")
         }
     }
 }

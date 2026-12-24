@@ -45,6 +45,29 @@ class TestReview(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit(root,root,[])
 
+    def test_legacy_and_four_way_masks_with_incomplete_new_run(self):
+        from review import audit, LEGACY
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'clip.csv').write_text("index\n1\n")
+            for name in LEGACY:
+                (root/name).mkdir()
+                Image.fromarray(np.ones((3,3),np.uint8)).save(root/name/'0001.pgm')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('1 / 1',''.join(lines))
+            (root/'meta.json').write_text('{"schema":5}')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('eksik',''.join(lines))
+            (root/'SWIFT').mkdir()
+            for m in ('SWIFT','YOLO'):
+                Image.fromarray(np.full((3,3),9,np.uint8)).save(root/m/'0001.pgm')
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('Sekiz sınıfta',''.join(lines))
+            self.assertIn('%100.00',''.join(lines))
+
     def test_audio_and_mono_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

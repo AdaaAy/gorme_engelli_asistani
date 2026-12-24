@@ -39,15 +39,17 @@ class OfflineFlowTest {
         fail("Oturum zamanında sonlanmadı")
     }
 
-    private fun scenario(test:(Lab,ComponentActivity)->Unit) {
+    private fun scenario(ar:Boolean=true,test:(Lab,ComponentActivity)->Unit) {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity=controller.get()
-        val lab=Lab(activity,depthSource={sink ->
+        val source:(dev.adim.lab.capture.Sink)->Closeable={sink ->
             val t=now()
             val image=Bitmap.createBitmap(32,32,Bitmap.Config.ARGB_8888)
             sink.frame(Sample(image,t,t,t))
             Closeable {}
-        },predictor={m,_->object:Predictor {
+        }
+        val lab=Lab(activity,depthSource={ check(ar); source(it) },
+            rgbSource={ check(!ar); source(it) },predictor={m,_->object:Predictor {
             override val backend="test"
             override val model=m
             override fun run(source:Bitmap)=Prediction(Mask(2,2,ByteArray(4)),1.0,2.0,1.0)
@@ -55,7 +57,7 @@ class OfflineFlowTest {
         }})
         try {
             ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
-            lab.start(null,true,false,true,options=FieldOptions(quickCapture=true))
+            lab.start(null,ar,false,true,options=FieldOptions(quickCapture=true))
             await { lab.ui.value.saved==1 }
             test(lab,activity)
         } finally {
@@ -64,13 +66,14 @@ class OfflineFlowTest {
         }
     }
 
-    @Test fun thirtySecondsReplaysThreeModelsFromSavedPhoto() = scenario { lab,activity ->
+    @Test fun thirtySecondsReplaysFourModelsFromSavedPhoto() = scenario { lab,activity ->
         ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
         await { lab.ui.value.replay && lab.ui.value.written!=null }
         val ui=lab.ui.value
         assertNull(ui.error)
         assertEquals(Model.entries.toSet(),ui.results.map { it.model }.toSet())
-        assertEquals(3,ui.step)
+        assertEquals(4,ui.step)
+        assertEquals(ui.steps,ui.step)
         val runs=sessionHistory(activity)
         assertEquals(2,runs.size)
         assertTrue(runs.all { it.outcome==Outcome.NO_DEPTH })
@@ -78,6 +81,24 @@ class OfflineFlowTest {
         val artifact=File("build/reports/test-data/flow.zip")
         artifact.parentFile?.mkdirs()
         writeReport(activity,checkNotNull(ui.written),artifact.outputStream())
+    }
+
+    @Test fun rgbOnlyComparisonUsesNoDepthAndSavesAllFour() = scenario(ar=false) { lab,activity ->
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
+        await { lab.ui.value.replay && lab.ui.value.written!=null }
+        val ui=lab.ui.value
+        assertNull(ui.error)
+        assertTrue(ui.rgbOnly)
+        assertEquals(4,ui.results.size)
+        assertEquals(4,ui.step)
+        val runs=sessionHistory(activity)
+        assertEquals(2,runs.size)
+        assertTrue(runs.all { it.outcome==Outcome.SAVED })
+        val meta=org.json.JSONObject(File(dev.adim.lab.data.root(activity),ui.written+"/meta.json").readText())
+        assertEquals(BuildConfig.VERSION_NAME,meta.getString("app"))
+        assertTrue(meta.getBoolean("rgbOnly"))
+        assertEquals(4,meta.getJSONArray("comparisonModels").length())
+        assertTrue(dev.adim.lab.data.clips(activity).single().rgbOnly)
     }
 
     @Test fun backgroundStopsRecordingAndPreservesPartialClip() = scenario { lab,activity ->
@@ -91,6 +112,6 @@ class OfflineFlowTest {
         lab.resume()
         lab.start(null,false,false,false,run.clip)
         await { lab.ui.value.replay && lab.ui.value.written!=null }
-        assertEquals(3,lab.ui.value.results.size)
+        assertEquals(4,lab.ui.value.results.size)
     }
 }

@@ -79,11 +79,22 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
     BackHandler(enabled=ui.running || ui.saving || exporting) { if(ui.running) lab.stop() }
     if (ask) AlertDialog(
         onDismissRequest={ask=false}, title={Text("30 saniyelik kamera kaydı")},
-        text={Text("En fazla 90 fotoğraf, kamera konumu ve 3B noktalar siz silene kadar telefonda kalır. Yüz veya plaka içermeyen, izinli bir alan seçin.\n\nTelefonu dik tutun ve hafifçe yana hareket ettirin. Kayıttan sonra üç model sırayla çalışır. Uygulamayı açık tutun. Otomatik yükleme yok.")},
-        confirmButton={TextButton(onClick={
-            ask=false
-            live(null,true,false,true,FieldOptions(quickCapture=true))
-        }) { Text("30 saniye kaydet") }},
+        text={ Column(Modifier.verticalScroll(rememberScrollState())) {
+            Text("En fazla 90 fotoğraf telefonda kalır. ARCore seçerseniz kamera pozu ve 3B noktalar da kaydedilir. Yüz ve plaka içermeyen izinli bir alan seçin. Kayıtları siz silebilirsiniz.")
+            Spacer(Modifier.height(8.dp))
+            Text("Kayıt bitince dört model sırayla çalışır. Uygulamayı açık tutun. Otomatik yükleme yok.")
+            Spacer(Modifier.height(12.dp))
+            Button(onClick={
+                ask=false
+                live(null,false,false,true,FieldOptions(quickCapture=true))
+            },modifier=Modifier.fillMaxWidth()) { Text("Yalnız kamera ile kaydet") }
+            Text("ARCore gerekmez. Derinlik ölçülmez.",fontSize=13.sp)
+            OutlinedButton(onClick={
+                ask=false
+                live(null,true,false,true,FieldOptions(quickCapture=true))
+            },modifier=Modifier.fillMaxWidth()) { Text("ARCore ile kaydet") }
+        } },
+        confirmButton={},
         dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }}
     )
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().padding(horizontal=18.dp)) {
@@ -111,13 +122,13 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
                 else -> {
                     ui.written?.let { id -> Receipt(ui) { export(id) } }
                     Action(Icons.Rounded.Radar,"Canlı engel uyarıları",
-                        "PP-MobileSeg-Tiny · SANPO 3. tur. Telefonu göğüs hizasında dik tutun. Yalnızca ölçümler kaydedilir.",
+                        "PP-MobileSeg-Tiny · SANPO 3. tur. ARCore gerekir. Telefonu göğüs hizasında dik tutun.",
                         "Saha testini başlat",true) {
                         live(Model.PP,true,false,false,FieldOptions(feedback=Feedback(true,true,true),accessible=true))
                     }
-                    Action(Icons.Rounded.Compare,"Aynı sahne, üç model",
-                        "30 saniye kaydedin. PIDNet (SANPO 5), PP (SANPO 3) ve YOLO aynı kareleri işlesin.",
-                        "Üç modeli karşılaştır",false) { ask=true }
+                    Action(Icons.Rounded.Compare,"Aynı sahne, dört model",
+                        "30 saniye kaydedin. PIDNet, PP, YOLO ve SwiftNet aynı kareleri işlesin. ARCore isteğe bağlı.",
+                        "Dört modeli karşılaştır",false) { ask=true }
                     OutlinedButton(onClick={setup=true},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),
                         shape=RoundedCornerShape(14.dp)) {
                         Icon(Icons.Rounded.Explore,null,tint=colors.primary)
@@ -172,13 +183,14 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             Text(if(ui.image==null) "Kamera bekleniyor…" else "Kalan süre · ${(30-ui.elapsed).coerceAtLeast(0)} sn",
                 fontSize=24.sp,fontWeight=Bold)
             LinearProgressIndicator(progress={ (ui.elapsed/30f).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
+            if (ui.rgbOnly) Text("Yalnız kamera · Derinlik ve engel uyarısı kapalı")
             Preview(ui,false) {}
             Text("Kayıt bitince karşılaştırma kendiliğinden başlar. Erken durdurursanız kaydı geçmişten seçebilirsiniz.")
         }
         ui.replay -> {
             Text(ui.title,fontSize=24.sp,fontWeight=Bold)
             LinearProgressIndicator(progress={ ui.step.toFloat()/ui.steps.coerceAtLeast(1) },modifier=Modifier.fillMaxWidth())
-            Text("${ui.step} / ${ui.steps} kare · ${ui.results.size} / 3 model tamamlandı")
+            Text("${ui.step} / ${ui.steps} kare · ${ui.results.size} / ${Model.entries.size} model tamamlandı")
             Text(ui.status,color=colors.primary)
             Text("Kamera kapalı. Sonuçlar kaydedilene kadar uygulamayı açık tutun.")
             Times(ui)
@@ -189,7 +201,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
         }
     }
-    if (!ui.replay && !ui.hasDepth) Text("Derinlik bekleniyor. Telefonu yavaşça yana hareket ettirin.",color=colors.tertiary)
+    if (!ui.replay && !ui.rgbOnly && !ui.hasDepth) Text("Derinlik bekleniyor. Telefonu yavaşça yana hareket ettirin.",color=colors.tertiary)
     ui.quality?.issue?.let { Text(it,color=colors.tertiary) }
 }
 
@@ -200,7 +212,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
             modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
         Text("${ui.title} · ${ui.written?.takeLast(6)}",color=colors.onSurfaceVariant)
         when {
-            ui.replay && ui.results.size<3 -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
+            ui.replay && ui.results.size<Model.entries.size -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
+            ui.replay && ui.rgbOnly -> Text("Dört model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
             ui.capture -> Text("Otomatik karşılaştırma başlamadı. Kayıt varsa geçmişten seçin.")
@@ -225,7 +238,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:(Model?,Boolean,Boolean,Boolean,Fie
 @Composable private fun Times(ui:Ui) {
     if (ui.results.isEmpty()) return
     Text("Kare başına işlem süresi",fontWeight=Bold)
-    for (row in ui.results) Text("${row.model.title} · ${row.frames} kare\nOrtanca %.1f ms   ·   P95 %.1f ms".format(row.p50,row.p95))
+    for (row in ui.results) Text("${row.model.title} · ${row.model.epoch}. tur · ${row.frames} kare\nOrtanca %.1f ms   ·   P95 %.1f ms".format(row.p50,row.p95))
     Text("Süreler modelin doğruluğunu göstermez.",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

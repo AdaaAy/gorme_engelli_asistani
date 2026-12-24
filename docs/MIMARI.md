@@ -1,4 +1,4 @@
-# Adım Lab 0.6 geliştirici rehberi
+# Adım Lab 0.7 geliştirici rehberi
 
 Bu dalın araştırma sorusu şu. Kamera görüntüsünden kaldırım tahmin edildiğinde, aynı yerde güncel derinlik ve rota bilgisi bu yönü destekliyor mu? Üç girdinin farklı zamanlarda gelmesi ve hatalı kaldırım tahmini temel riskler. Uygulama kontrollü ölçüm içindir. Sessizlik, ok veya renk geçiş izni anlamına gelmez.
 
@@ -40,16 +40,20 @@ flowchart TD
 
 ## SANPO modelleri
 
-Android 0.6, [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli eğitim klasörlerindeki iki dosyayı aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
+Android 0.7, [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli eğitim klasörlerindeki dört dosyayı aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
 
 | Kimlik | SANPO_sonuclar altındaki eğitim dosyası | Yerel dosya | Android |
 |---|---|---|---|
 | PID | ana_v21/balanced_b8_ilk/epoch_05.pt | .tools/sanpo_mobile/pid05.pt | pidnet-sanpo-e05.onnx |
 | PP | pp_tiny_v1/ana_b8_ilk/epoch_03.pt | .tools/sanpo_mobile/pp03.pt | pp-sanpo-e03.onnx, PP-1.onnx ve PP-2.onnx |
+| YOLO | hizli_v1/YOLO26n-sem/epoch_07.pt | .tools/sanpo_mobile/yolo07.pt | yolo-sanpo-e07.onnx, YOLO-1.onnx ve YOLO-2.onnx |
+| SWIFT | hizli_v1/SwiftNet-R18/epoch_10.pt | .tools/sanpo_mobile/swift10.pt | swift-sanpo-e10.onnx |
 
-[Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP aynı örneklerde kontrol edilir. Gradle dört grafiğin SHA-256 özetini doğrular.
+[Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle sekiz grafiğin SHA-256 özetini doğrular.
 
-Girdi NCHW, 1 × 3 × 288 × 512, float32. Piksel önce 255’e bölünür, ardından ortalama (0,485 / 0,456 / 0,406) ve standart sapma (0,229 / 0,224 / 0,225) kullanılır. Görüntü en-boy oranını korur. Dolgu RGB (114, 114, 114). 3:4 portre görüntüde 216 × 288 piksel içerik ve her yanda 148 piksel dolgu bulunur. Bu, uzaktaki küçük nesnelerde ayrıntı kaybına yol açabilir. Çıkış INT32, 1 × 288 × 512. Dolgu çıkarılır ve maske uzun kenarı 256 piksele getirilir. SwiftNet kendi kare girişini korur.
+Girdi NCHW, 1 × 3 × 288 × 512, float32. Piksel önce 255’e bölünür, ardından ortalama (0,485 / 0,456 / 0,406) ve standart sapma (0,229 / 0,224 / 0,225) kullanılır. Görüntü en-boy oranını korur. Dolgu RGB (114, 114, 114). 3:4 portre görüntüde 216 × 288 piksel içerik ve her yanda 148 piksel dolgu bulunur. Bu, uzaktaki küçük nesnelerde ayrıntı kaybına yol açabilir. Çıkış INT32, 1 × 288 × 512. Dolgu çıkarılır ve maske uzun kenarı 256 piksele getirilir. [Eğitim modülü](../sanpo_colab/sem_models.py) YOLO için normalizasyonu grafiğin içinde geri alır. SwiftNet, normalize edilmiş tensöre üstten ve alttan 48 sıfır satırı ekler ve skor haritasının üst ve altından 12 satır çıkarır. Ölçekler arasında ortak ağırlıkları korumak için SwiftNet aktarımında sabit katlama kapalıdır.
+
+Mimarileri kurmak için kullanılan başlangıç ağırlıkları ve SwiftNet kaynakları `.tools/swift` dizininde SHA-256 ile denetlenir. Dosyalar yoksa eğitim modülü özgün kaynaklardan almaya çalışır. İndirme yapılamazsa aynı dosyaları buraya yerleştirin. Dört eğitim kaydı için parametre adları ve boyutları birebir kontrol edilir.
 
 | Eğitim etiketi | Ortak kimlik | Anlam |
 |---|---:|---|
@@ -64,9 +68,9 @@ Girdi NCHW, 1 × 3 × 288 × 512, float32. Piksel önce 255’e bölünür, ard�
 
 Yalnızca 2 olumlu kaldırım kanıtıdır. Yaya geçidi ve merdiven tahminleri engel ve zemin denetimine eklenir. Özel sınıfların eksikliği geçiş onayı sağlamaz. [Karar kodu](../core/src/main/kotlin/dev/adim/core/Navigator.kt) ile [eşleme](../core/src/main/kotlin/dev/adim/core/Surfaces.kt) birlikte sınanır.
 
-Kullanıcı seçimi ve kayıt kimlikleri PID, PP ve YOLO olarak kalır. Yeni oturumlarda çalışma motoru SANPO turunu, models.json dosyası ağırlık özetini taşır. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski SwiftNet kayıtlarını da okur. Üç farklı modelin ortak değerlendirmesi yalnız yol, kaldırım ve diğer üstünden yapılır.
+Kayıtlardaki kimlikler PID, PP, YOLO ve SWIFT. Yeni oturumlarda çalışma motoru SANPO turunu, models.json dosyası ağırlık özetini taşır. Şema 5 tekrarlarında meta.json, beklenen dört modeli ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
 
-İsteğe bağlı hızlandırmada PIDNet ONNX Runtime NNAPI, PP ve YOLO ise iki aşamalı NNAPI dener. Başlatma ya da tahmin hatasında CPU yoluna dönülür. LiteRT tabanlı eski PIDNet bu sürümde paketlenmez. Hazır modellerin ve 0.5 ölçümlerinin belgeleri tarihsel referanstır. [Yeniden üretme](../README.md#yeniden-üretme).
+İsteğe bağlı hızlandırmada PIDNet ve SwiftNet tek aşamalı, PP ve YOLO iki aşamalı NNAPI dener. Başlatma ya da tahmin hatasında CPU yoluna dönülür. LiteRT tabanlı eski PIDNet bu sürümde paketlenmez. Hazır modellerin ve 0.5 ölçümlerinin belgeleri tarihsel referanstır. [Yeniden üretme](../README.md#yeniden-üretme).
 
 ## İlk katkı
 

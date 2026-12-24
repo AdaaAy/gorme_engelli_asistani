@@ -24,7 +24,7 @@ BASE=f"https://raw.githubusercontent.com/jsaric/panoptic-swiftnet/{REV}/"
 WEIGHTS="https://drive.usercontent.google.com/download?id=1jtFZ5MNWCIA7KGns3tEQrBob0_eKSE_a&export=download&confirm=t"
 CHECKPOINT="54a18e75237bf56b8497dde797a65e6c071bad58732388d7255ae301d37408d8"
 ROOT=Path(".tools/swift")
-DEST=Path("app/src/main/assets/models/walk8.onnx")
+DEST=Path(".tools/swift/walk8.onnx")
 
 
 def verified(file,url,digest):

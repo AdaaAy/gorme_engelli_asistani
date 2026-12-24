@@ -174,7 +174,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                         }
                         model?.let { Text(it.description,color=muted,fontSize=13.sp) }
                         if (!field) Toggle("ARCore Raw Depth","Kapalıyken yalnız RGB kamera",depth) { depth=it }
-                        if (model==Model.PID) Toggle("NNAPI deneyi","PIDNet · Donanım desteği cihaza bağlı",gpu) { gpu=it }
+                        if (model?.split==false) Toggle("NNAPI deneyi","Donanım desteği cihaza bağlı",gpu) { gpu=it }
                         else if(model!=null) Toggle("İki aşamalı ONNX","NNAPI ve CPU · Destek cihaza bağlı",gpu) { gpu=it }
                         if (!field) Toggle("Karşılaştırma kaydı","En çok 90 kare · cihazda saklanır",save) { save=it }
                         if (save && !field) Text("Yüz ve plaka içermeyen izinli sahneler seçin. AR açıksa kamera pozu ve 3B noktalar da kaydedilir. Kayıt siz silene kadar cihazda kalır.",fontSize=12.sp,color=amber)
@@ -193,8 +193,8 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 }
                 if (!ui.running && compare) {
                     Block {
-                        Text("Aynı kareler, üç model",fontSize=17.sp,fontWeight=Bold,color=white)
-                        Text("PIDNet-S (SANPO 5), YOLO26n-sem ve PP-MobileSeg-Tiny (SANPO 3) sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
+                        Text("Aynı kareler, dört model",fontSize=17.sp,fontWeight=Bold,color=white)
+                        Text("PIDNet 5, YOLO 7, PP 3 ve SwiftNet 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
                         if (clips.isEmpty()) Text("Canlı testte karşılaştırma kaydını açın. Birkaç saniye sonra testi durdurun.",color=amber)
                         else Choice(current?.label() ?: "Kayıt seçin",clips.map { it.label() }) { chosen=it }
                         Text("Süre sonuçları doğruluğu göstermez. Maskeler bilgisayarda aynı kare üzerinden incelenebilir.",color=muted,fontSize=13.sp)
@@ -215,7 +215,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)
-                Text(if(ui.running) "Durdur" else if(compare) "Üç modeli karşılaştır" else if(field) "Saha deneyini başlat" else "Testi başlat",fontSize=16.sp,fontWeight=Bold)
+                Text(if(ui.running) "Durdur" else if(compare) "Dört modeli karşılaştır" else if(field) "Saha deneyini başlat" else "Testi başlat",fontSize=16.sp,fontWeight=Bold)
             }
             Text("Deneysel prototip · Yürüyüş yönlendirmesi için kullanmayın",fontSize=11.sp,color=muted,
                 modifier=Modifier.align(Alignment.CenterHorizontally).padding(vertical=9.dp))

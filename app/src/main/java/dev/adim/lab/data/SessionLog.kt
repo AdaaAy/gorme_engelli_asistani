@@ -25,7 +25,7 @@ import java.io.DataOutputStream
 fun root(ctx: Context) = File(ctx.filesDir,"runs")
 internal val completedRuns=kotlinx.coroutines.flow.MutableStateFlow(0L)
 
-data class Clip(val dir: File, val frames: List<File>)
+data class Clip(val dir: File, val frames: List<File>, val rgbOnly:Boolean=false)
 
 enum class Outcome(val hint:String?) {
     SAVED(null), INCOMPLETE("Yarım kaldı"), FAILED("Test hatası"), NO_DEPTH("Derinlik alınamadı"),
@@ -48,13 +48,7 @@ fun erasePictures(ctx: Context, clip: Clip) {
     }
 }
 
-fun clips(ctx: Context): List<Clip> = root(ctx).listFiles().orEmpty()
-    .sortedByDescending { it.name }
-    .mapNotNull { run ->
-        if (!File(run,"done").exists()) return@mapNotNull null
-        val photos = File(run,"rgb").listFiles()?.filter { it.extension=="jpg" }?.sortedBy { it.name }
-        if (photos.isNullOrEmpty()) null else Clip(run, photos)
-    }
+fun clips(ctx: Context): List<Clip> = sessionHistory(ctx).mapNotNull { it.clip }
 
 data class Health(val battery: Int, val thermal: Int, val pss: Int)
 
@@ -80,10 +74,12 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
     private val pending=AtomicInteger()
     private val geometry=File(dir,"geometry")
     init {
-        val meta = JSONObject().put("schema",4).put("id",id).put("device",Build.MODEL)
+        val meta = JSONObject().put("schema",5).put("id",id).put("device",Build.MODEL)
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
-            .put("startedNs",now()).put("app","0.5.0").put("guiding",guiding)
+            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding)
+        if (clip!=null) meta.put("rgbOnly",clip.rgbOnly)
+            .put("comparisonModels",org.json.JSONArray(Model.entries.map { it.name }))
         File(dir,"meta.json").writeText(meta.toString(2))
         row("frames","model,backend,index,start_ns,sensor_ns,pre_ms,infer_ms,post_ms,total_ms,arrival_ms,age_ms,change,warmup")
         row("health","time_ns,camera_frames,delivered,dropped,depth_frames,battery_pct,thermal,pss_mib")
