@@ -6,6 +6,20 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Ürün tabanı `android/`, Adım Lab araştırma/benchmark uygulaması olarak
+kesinleştirildi. Ana hatta aynı kareden nesne + tek SANPO semantik model
+çalıştırma altyapısı, semantik veto, monoton kare denetimi ve ayrı semantik
+gecikme kaydı eklendi. Boş tespit artık `Clear` üretmez. ARCore destek,
+tracking ve derinlik akışı ayrı kaydedilir; doğrulanmamış ARCore/DAv2
+mesafeleri risk/anons kararında kullanılmaz. Release geliştirici araçları gizlendi.
+
+**Ürün doğrulaması tamamlanmadı.** SANPO PP/YOLO ağırlıkları ve etiketli
+ortak doğrulama verisi eksik, bağlı cihaz yok. Üretim semantik modeli
+seçilmedi; varsayılan `none` ile hat StopAndScan üretir. Bu APK yürüyüş
+rehberi olarak doğrulanmış değildir. Çift model hattı doğrulanmadan navigasyon
+taşımasına geçilmedi. [Karar](adr/0011-tek-urun-ve-guvenli-algilama.md) ve
+[test/engel raporu](../benchmark/results/urun-algilama-entegrasyonu-2026-12-24.md).
+
 Adım Lab 0.7, Samsung SM-X210 tablette kuruldu ve ilk model karşılaştırması
 alındı. Aynı 70 karede toplam işlem P95: YOLO 78 ms, PP 83 ms, PIDNet 220 ms,
 SwiftNet 1027 ms. SwiftNet canlı denemede 0,91 maske/sn ve 1194 ms P95 maske

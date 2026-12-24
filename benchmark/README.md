@@ -83,6 +83,7 @@ Yeni kayıtlar tespit öncesi ve sırasındaki süreleri ayrı gösterir.
 | Kare bekleme | `FRAME_READY` → `DETECTION_STARTED` |
 | Görüntü hazırlama (bitmap, döndürme, model girdisi) | `DETECTION_STARTED` → `MODEL_INFERENCE_STARTED` |
 | ONNX Runtime model çıkarımı | `MODEL_INFERENCE_STARTED` → `MODEL_INFERENCE_FINISHED` |
+| Semantik model (ön işleme dahil) | `SEGMENTATION_STARTED` → `SEGMENTATION_FINISHED` |
 | Çıktı işleme ve tespit sonucunu döndürme | `MODEL_INFERENCE_FINISHED` → `INFERENCE_DONE` |
 
 `detection_phases` her aşamanın eşleşen kare sayısını ve P95'ini verir.
