@@ -6,6 +6,13 @@ Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içind
 
 ## Güncel durum
 
+Adım Lab 0.7'deki üç `OfflineFlowTest` hatası düzeltildi: sahte tahmincili
+testlerin model parmak izi kaydı artık gerçek SANPO dosyalarına bağlı değil.
+58 çekirdek ve 21 uygulama JVM testi yeniden çalıştırılıp geçti.
+[Tanı, komutlar ve sınırlar](../benchmark/results/adim-lab-offline-flow-2026-12-24.md).
+Model dosyaları eksik olduğu için bu kod doğrulamasında `checkModels` atlandı;
+gerçek model çıkarımı ve cihaz doğrulaması bekliyor.
+
 İki uygulamanın [derleme ve entegrasyon karşılaştırması](../benchmark/results/iki-uygulama-karsilastirmasi-2026-12-24.md)
 tamamlandı. İki Debug APK üretildi; ana projede seçilen 112 JVM testi,
 Adım Lab'da 76 JVM ve 12 rapor testi başarılı. Semantik yüzey + V3 nesne

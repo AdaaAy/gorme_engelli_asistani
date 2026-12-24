@@ -15,6 +15,7 @@ import dev.adim.lab.model.now
 import org.json.JSONObject
 import java.io.File
 import java.io.Closeable
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -154,11 +155,11 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         }
     }
 
-    fun fingerprint(ctx: Context, models: List<Model>, extras:Map<String,String> = emptyMap()) = enqueue {
+    fun fingerprint(models: List<Model>, extras:Map<String,String> = emptyMap(), openModel:(String)->InputStream) = enqueue {
         val hashes = JSONObject()
         for ((name,file) in models.associate { it.name to it.asset } + extras) {
             val digest = MessageDigest.getInstance("SHA-256")
-            ctx.assets.open("models/"+file).use {
+            openModel(file).use {
                 val block = ByteArray(65536)
                 while (true) {
                     val n = it.read(block)

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.File
+import java.io.InputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -52,7 +53,8 @@ private fun Mask.overlay(): Bitmap {
 class Lab(private val activity: ComponentActivity,
           private val rgbSource:(Sink)->Closeable={ RgbSource(activity,activity,it) },
           private val depthSource:(Sink)->Closeable={ DepthSource(activity,it) },
-          private val predictor:(Model,Boolean)->Predictor={ model,gpu -> Engine(activity,model,gpu) }) {
+          private val predictor:(Model,Boolean)->Predictor={ model,gpu -> Engine(activity,model,gpu) },
+          private val modelAsset:(String)->InputStream={ activity.assets.open("models/$it") }) {
     private val main = Handler(Looper.getMainLooper())
     val ui = MutableStateFlow(Ui())
     private var active: Run? = null
@@ -223,7 +225,7 @@ class Lab(private val activity: ComponentActivity,
                 if(gpu && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
-            log.fingerprint(activity,models,extras)
+            log.fingerprint(models,extras,modelAsset)
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
             if(models.isNotEmpty())
