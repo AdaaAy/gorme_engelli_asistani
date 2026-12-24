@@ -1,7 +1,7 @@
 package dev.adim.core
 
 /** Shares are 0..1. near and close are the fullest of nine cells, so a narrow obstacle is not averaged away. */
-data class NearView(val valid:Float,val near:Float,val close:Float,val cell:Int)
+data class NearView(val valid:Float,val near:Float,val close:Float,val cell:Int,val floor:Boolean=false)
 
 enum class NearState(val message:String) {
     BLIND("Dur. Önümü göremiyorum"),
@@ -91,6 +91,6 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         private const val GAP=250_000_000L
         private const val BLIND_AFTER=600_000_000L
         private const val CLEAR_AFTER=1_000_000_000L
-        const val HEADER="time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state"
+        const val HEADER="time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state,floor"
     }
 }

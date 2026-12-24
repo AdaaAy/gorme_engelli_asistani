@@ -140,6 +140,12 @@ class OfflineFlowTest {
             assertTrue(events.any { it.endsWith("truth_LEFT+RIGHT_shown_NONE") })
             assertTrue(File(dir,"walk.csv").readLines().any { "DENIED" in it })
             assertEquals(2,File(dir,"scan.csv").readLines().size)
+            assertEquals(1,File(dir,"scan").listFiles()!!.size)
+            val out=java.io.ByteArrayOutputStream()
+            writeReport(activity,dir.name,out)
+            java.util.zip.ZipInputStream(out.toByteArray().inputStream()).use { zip ->
+                assertTrue(generateSequence { zip.nextEntry }.none { "/scan/" in it.name })
+            }
             assertTrue(org.json.JSONObject(File(dir,"meta.json").readText()).getBoolean("scanTest"))
         } finally {
             lab.destroy()

@@ -26,7 +26,14 @@ class SideScan(private val radius:Float) {
         fun add(t:Long) { if(at==t) return; if(t-at>KEEP) n=0; n++; at=t }
         fun count(t:Long)=if(t-at<=KEEP) n else 0
     }
-    private class Cell { val floor=Votes(); val raw=Votes(); val full=Votes(); val bad=Votes() }
+    private class Cell { val floor=Votes(); val raw=Votes(); val full=Votes(); val fullFloor=Votes(); val bad=Votes()
+        // Stray points must not close a side: an obstacle is seen in a fair share of the frames that saw the cell.
+        fun solid(t:Long):Boolean {
+            val r=raw.count(t)
+            val f=full.count(t)
+            return r>=2 && r*4>=floor.count(t) || f>=3 && f*2>=fullFloor.count(t)
+        }
+    }
     private val cells=HashMap<Int,Cell>()
     private var start:View?=null
     private var ground:Ground?=null
@@ -48,7 +55,9 @@ class SideScan(private val radius:Float) {
             if(!processed) GroundFit.find(cloud,ground)?.let { ground=it; groundAt=t }
             val g=ground?.takeIf { t-groundAt<=KEEP }
             if(g!=null) {
-                val sem=mask?.takeIf { it.aligned(v,t,clock) }
+                // Labels are projected through their own camera pose and can only cancel, so an older mask is acceptable.
+                val sem=mask?.takeIf { it.lens.view.session==v.session && clock-it.arrivalNs in 0L..1_500_000_000L &&
+                    hypot(it.lens.view.origin.x-v.origin.x,it.lens.view.origin.z-v.origin.z)<.45f }
                 for(p in cloud.points) {
                     val dx=p.x-ref.origin.x
                     val dz=p.z-ref.origin.z
@@ -57,10 +66,11 @@ class SideScan(private val radius:Float) {
                     if(f !in -.5f..2.6f || abs(x)>2.4f) continue
                     val h=g.height(p)
                     val solid=if(processed) h in .15f..2f else h in .10f..2f || h< -.12f
-                    val level=!processed && abs(h)<=.07f
+                    val level=abs(h)<=if(processed) .15f else .07f
                     if(!solid && !level) continue
                     val c=cells.getOrPut(key(x,f)) { Cell() }
                     if(solid) (if(processed) c.full else c.raw).add(t)
+                    else if(processed) c.fullFloor.add(t)
                     else {
                         c.floor.add(t)
                         if(sem!=null) {
@@ -77,7 +87,7 @@ class SideScan(private val radius:Float) {
     private class Spot(val x:Float,val f:Float,val floor:Boolean,val solid:Boolean,val bad:Boolean)
     private fun judge(t:Long):ScanResult {
         val spots=cells.map { (k,c) -> Spot((k%100-50+.5f)*CELL,(k/100-50+.5f)*CELL,c.floor.count(t)>=2,
-            c.raw.count(t)>=2 || c.full.count(t)>=3,c.bad.count(t)>=2) }.filter { it.floor || it.solid }
+            c.solid(t),c.bad.count(t)>=2) }.filter { it.floor || it.solid }
         fun sector(angles:IntProgression):Sector {
             var blocked=0
             var veto=false

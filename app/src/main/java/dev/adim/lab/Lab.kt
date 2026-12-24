@@ -472,10 +472,10 @@ class Lab(private val activity: ComponentActivity,
                         average=if (average==0.0) p.total else average*.8+p.total*.2
                         period=intervalNs(thermal,average)
                         if(f.lens!=null && ui.value.quality?.issue==null && (age ?: delivery)<=300.0) {
-                            val s=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
-                            observer?.semantic=s
-                            monitor?.semantic=s
+                            observer?.semantic=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
                         }
+                        if(f.lens!=null && ui.value.quality?.issue==null)
+                            monitor?.semantic=Semantics(f.lens,p.mask,f.frameTime,f.captured ?: f.arrival)
                         val i = delivered.incrementAndGet()
                         if(i>3) speed.add(done,age)
                         logFrame(runner,p,i,start,f.sensorTime,delivery,age,i<=3)

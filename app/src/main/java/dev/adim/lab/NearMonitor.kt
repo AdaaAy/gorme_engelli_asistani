@@ -46,7 +46,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     fun sample(processed:Boolean,frame:Long,stamp:Long,v:NearView) {
         val t=now()
         guard.sample(t,processed,v)
-        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state}")
+        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0}")
     }
     fun scan(cloud:Cloud,processed:Boolean) {
         val s=scan ?: return
@@ -55,6 +55,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         val t=now()
         val r=s.add(cloud,processed,semantic,t)
         publish(r)
+        if(r!=null) log.recordScan(cloud,processed)
         if(r==null || t-scanLog<200_000_000L) return
         scanLog=t
         log.row("scan",listOf(t,if(processed) "FULL" else "RAW",cloud.stamp,r.left,r.centre,r.right,r.ground,

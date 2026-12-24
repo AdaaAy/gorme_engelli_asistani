@@ -131,6 +131,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     private var lastDepthStamp=0L
     private var lastFullStamp=0L
     private var lastScan=0L
+    private val floor=FloorGuard()
     private val thread = Thread(::read, "adim-raw-depth").apply { start() }
 
     private fun read() {
@@ -294,7 +295,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 lastFullStamp=z.timestamp
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
                 if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
-                    DepthProjector.near(z.width,z.height,z.planes[0].plane()))
+                    DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
+                        floor.at(view.session,z.timestamp)))
                 // Processed depth may only block a side, so five frames a second are enough.
                 if(sink.scanTest && start-lastScan>=200_000_000L) {
                     lastScan=start
@@ -333,8 +335,11 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val data=DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),conf.planes[0].plane(),k,view) { p,coverage ->
                         sink.meter?.raw(start,p,coverage)
                     }
-                    if(sink.nearTest) sink.near(false,frame.timestamp,z.timestamp,
-                        DepthProjector.near(z.width,z.height,z.planes[0].plane(),conf.planes[0].plane()))
+                    if(sink.nearTest) {
+                        floor.update(data)
+                        sink.near(false,frame.timestamp,z.timestamp,DepthProjector.near(z.width,z.height,z.planes[0].plane(),
+                            conf.planes[0].plane(),k,view,floor.at(view.session,z.timestamp)))
+                    }
                     if(sink.depthTest) {
                         val d=z.planes[0].plane()
                         val c=conf.planes[0].plane()

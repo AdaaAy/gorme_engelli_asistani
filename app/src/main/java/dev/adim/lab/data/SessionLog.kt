@@ -146,6 +146,24 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         }
     }
 
+    private var scans=0
+    private var fullScans=0
+    /** Depth points of the scan trial for offline replay. No picture, and never part of the ZIP. */
+    fun recordScan(c:Cloud,processed:Boolean) {
+        if(processed) { if(fullScans%3!=0 || fullScans>=600) { fullScans++; return }; fullScans++ }
+        else if(scans++>=600) return
+        if(pending.get()>=4) return
+        pending.incrementAndGet()
+        enqueue {
+            try {
+                val folder=File(dir,"scan").apply { mkdirs() }
+                DataOutputStream(File(folder,"${c.stamp}.${if(processed) "full" else "raw"}").outputStream().buffered()).use {
+                    Recording.writeFrame(it,c)
+                }
+            } finally { pending.decrementAndGet() }
+        }
+    }
+
     fun mask(model: Model, frame: File, mask: Mask) = enqueue {
         val folder = File(dir,model.name).apply { mkdirs() }
         File(folder,frame.nameWithoutExtension+".pgm").outputStream().use {

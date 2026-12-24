@@ -34,6 +34,8 @@ Harita ve uyarılar için ham ölçümde ayrıca güven en az 128/255 olmalı ve
 
 ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama sonucunun ekranda gösterilmesi bu karardan bilinçli ve sınırlı bir sapmadır, amacı doğrulama verisi toplamaktır. Sesli yön için gözlemcili deneme sonuçları ve danışman onayı gerekir. Bu dalda ADR 0012'nin `PrototypeSafety` kapısı yoktur.
 
+**0.9.5.** İlk tarama denemesinde tablet zemine eğilince uyarı engel kalktıktan sonra da sürdü ve üç taraf da kapalı göründü. Zemin, ham derinlikten ardışık ölçümlerle doğrulanırsa ±15 cm bandı yakın engel sayılmaz. Doğrulanamazsa eski davranış sürer. Bu bant içindeki alçak engeller için uyarı verilmez. Taramada tek tük gürültü noktası bir tarafı kapatmaz, engelin o hücreyi gören karelerin yeterli bölümünde görülmesi gerekir. Yüzey maskesi 0.9.4'te 300 ms sınırını aştığı için hiç kullanılmamıştı, tarama artık 1,5 saniyeye kadar eski maskeyi yalnız iptal için kullanır. Taramanın derinlik noktaları görüntüsüz olarak tablette `scan/` klasörüne yazılır ve ZIP raporuna girmez.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

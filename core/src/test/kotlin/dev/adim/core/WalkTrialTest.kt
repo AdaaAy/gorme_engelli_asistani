@@ -126,6 +126,84 @@ class WalkTrialTest {
         val walk=run(scene(wall(-2.2f,2.2f)),mask={ surface(it,2) })
         assertTrue(walk.open.isEmpty())
     }
+    @Test fun strayPointsDoNotCloseASideButAThinPoleDoes() {
+        val scan=SideScan(.42f)
+        scan.begin(view())
+        var last:ScanResult?=null
+        val p=scene(box(0f,1.3f,.15f))
+        for(i in 1..30) {
+            val t=10*s+i*100*ms
+            // Noise above the floor in 3 of 30 frames.
+            last=scan.add(Cloud(t,view(),if(i%10==0) p+Point(-.8f,.25f,-1.2f) else p,.5f),false,null,t)
+        }
+        assertEquals(listOf(Side.LEFT,Side.RIGHT),last!!.open)
+        val r=run(scene(box(0f,1.3f,.15f),buildList { for(x in listOf(-.5f,-.75f,-1f,-1.25f)) for(h in 1..12) add(Point(x,h*.1f,-1.1f)) }))
+        assertFalse(Side.LEFT in r.open)
+    }
+
+    // Tablet tilted down, floor 1.3 m below, seen through a pinhole camera.
+    private fun tilted(deg:Double):View {
+        val r=Math.toRadians(deg)
+        val c=cos(r).toFloat()
+        val n=sin(r).toFloat()
+        return View(floatArrayOf(1f,0f,0f,0f, 0f,c,-n,0f, 0f,n,c,0f, 0f,1.3f,0f,1f),1)
+    }
+    private val k=Calibration(70f,70f,45f,80f)
+    private fun depth(v:View,box:Float?=null):Plane {
+        val b=java.nio.ByteBuffer.allocate(90*160*2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for(y in 0 until 160) for(x in 0 until 90) {
+            val one=v.world((x-k.cx)/k.fx,(k.cy-y)/k.fy,1f)
+            val dy=one.y-1.3f
+            var z=if(dy< -.01f) -1.3f/dy else 6f
+            if(box!=null && one.z<0) {
+                val at=-box/one.z
+                val px=one.x*at
+                val py=1.3f+dy*at
+                if(at<z && abs(px)<.25f && py in 0f..1f) z=at
+            }
+            b.putShort((z*1000).toInt().coerceIn(0,8000).toShort())
+        }
+        b.rewind()
+        return Plane(b,180,2)
+    }
+    private val sure=Plane(java.nio.ByteBuffer.wrap(ByteArray(90*160) { -1 }),90,1)
+    private fun floorFor(v:View,box:Float?=null)=FloorGuard().also { g ->
+        for(i in 1..5) g.update(DepthProjector.decode(i*150*ms,90,160,depth(v,box),sure,k,v))
+    }.at(1,900*ms)
+
+    @Test fun floorAloneIsNotAnObstacleWhenTheTabletLooksDown() {
+        val v=tilted(40.0)
+        val blind=DepthProjector.near(90,160,depth(v))
+        assertTrue(blind.near>=NearGuard.FULL_SHARE,"floor should reach the limit: $blind")
+        val ground=assertNotNull(floorFor(v))
+        val r=DepthProjector.near(90,160,depth(v),null,k,v,ground)
+        assertEquals(0f,r.close)
+        assertTrue(r.floor)
+    }
+    @Test fun obstacleOnTheFloorStillWarnsWhenTheTabletLooksDown() {
+        for(deg in listOf(0.0,20.0,40.0)) {
+            val v=tilted(deg)
+            val ground=floorFor(v,1.2f) ?: continue
+            assertTrue(DepthProjector.near(90,160,depth(v,1.2f),null,k,v,ground).near>=NearGuard.FULL_SHARE,"$deg")
+        }
+        val v=tilted(30.0)
+        assertTrue(DepthProjector.near(90,160,depth(v,1.2f),null,k,v,floorFor(v)).near>=NearGuard.FULL_SHARE)
+    }
+    @Test fun tableIsNotTakenAsFloorAndOldFloorExpires() {
+        val g=FloorGuard()
+        val table=buildList { for(i in -12..12) for(j in 4..20) add(Point(i*.05f,.35f,-j*.05f)) }
+        val below=buildList { for(i in -12..12) for(j in 22..30) add(Point(i*.05f,0f,-j*.05f)) }
+        for(i in 1..6) g.update(Cloud(i*150*ms,view(),table+below,.5f))
+        assertNull(g.at(1,900*ms)?.takeIf { it.level(Point(0f,0f,0f))>.1f })
+        val f=FloorGuard()
+        for(i in 1..6) f.update(Cloud(i*150*ms,view(),floor,.5f))
+        assertNotNull(f.at(1,s))
+        assertNull(f.at(2,s))
+        assertNull(f.at(1,5*s))
+        val one=FloorGuard()
+        one.update(Cloud(150*ms,view(),floor,.5f))
+        assertNull(one.at(1,200*ms))
+    }
     @Test fun oneFrameIsNotEnough() { assertTrue(run(scene(box(0f,1.3f,.15f)),frames=3).open.isEmpty()) }
     @Test fun walkingAwayOrANewAnchorEndsTheScan() {
         val scan=SideScan(.42f)
