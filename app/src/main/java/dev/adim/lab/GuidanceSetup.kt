@@ -168,14 +168,15 @@ import kotlin.math.roundToInt
 @Composable internal fun ScanPanel(scan:ScanResult?,mark:(String)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(emptySet<Side>()) }
+    fun at(angle:Int?)=angle?.let { " (${kotlin.math.abs(it)}°)" } ?: ""
     Block {
         Text("Tarama · Yalnız gözlemci için",fontWeight=Bold,fontSize=18.sp)
         Column(Modifier.clearAndSetSemantics { contentDescription="Tarama sonucu sesli bildirilmez" }) {
-            Text(scan?.message ?: "Engel uyarısı gelince tarama başlar.",fontSize=20.sp,fontWeight=Bold,
+            Text(scan?.message ?: "Dur uyarısı gelince tarama başlar. Olduğun yerde önce sola, sonra sağa 90 derece dön.",fontSize=20.sp,fontWeight=Bold,
                 color=if(scan?.open.isNullOrEmpty()) c.onSurface else c.primary)
-            if(scan!=null) Text("Sol: ${scan.left.label} · Orta: ${scan.centre.label} · Sağ: ${scan.right.label}",color=c.onSurfaceVariant)
+            if(scan!=null) Text("Sol: ${scan.left.label}${at(scan.leftAngle)} · Orta: ${scan.centre.label} · Sağ: ${scan.right.label}${at(scan.rightAngle)}",color=c.onSurfaceVariant)
         }
-        Text("Gerçekte açık olan tarafları seç, sonra kaydet.",color=c.onSurfaceVariant,fontSize=14.sp)
+        Text("Başlangıçtaki yöne göre gerçekte açık olan tarafları seç, sonra kaydet.",color=c.onSurfaceVariant,fontSize=14.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             for((side,name) in listOf(Side.LEFT to "Sol",Side.CENTRE to "Orta",Side.RIGHT to "Sağ"))
                 FilterChip(selected=side in open,onClick={ open=if(side in open) open-side else open+side },label={Text(name)})

@@ -68,7 +68,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         if(r==null || t-scanLog<200_000_000L) return
         scanLog=t
         log.row("scan",listOf(t,if(processed) "FULL" else "RAW",cloud.stamp,r.left,r.centre,r.right,r.ground,
-            r.floorCells,semantic!=null,r.code).joinToString(","))
+            r.floorCells,semantic!=null,r.code,r.leftAngle ?: "",r.rightAngle ?: "",r.turnedLeft,r.turnedRight).joinToString(","))
     }
     private fun publish(r:ScanResult?) { shown=r?.code ?: "PENDING"; showScan(r) }
     /** The observer records which sides were really open, then the next scan starts. */

@@ -62,6 +62,10 @@ Masa ölçümünde (kayıt10, 0.9.8) tık yaklaşık 1,5 metrede, "Dur" 1,0 metr
 
 Yalnız yumuşatılmış derinliğin gördüğü gerçek bir çukurda "Dur" yarım metre geç gelir. Merdiven ve kaldırım kenarı henüz denenmedi.
 
+**0.9.12.** Dört tarama kaydındaki 803 kararda uygulama hiçbir tarafa "açık" demedi. Gözlemcinin açık işaretlediği 11 tarafın 8'i kapalı, 3'ü belirsiz sayıldı. Kapalı bir taraf önerilmedi, ama hiç öneri olmadığı için bu bir güvenlik kanıtı değildir. Nedenler: yalnız 25–50 dereceye bakılması, tabletin az çevrilmesi ve 2,1 metre kesintisiz zemin istenmesi. Yakındaki bir sandalye bu açılarda beden genişliğindeki her yolu kapatır.
+
+Tarama artık her yanda 90 dereceye kadar bakar, en küçük açık açıyı ekranda gösterir ve 1,5 metre ölçülmüş zemin ister. Görülenler 20 saniye tutulur. Yeterince çevrilmeyen taraf belirsiz kalır ve gözlemciye "Daha çok sola çevir" ya da "Daha çok sağa çevir" yazılır. `scan.csv` açıları ve dönüşü de yazar. Sonuç yalnız gözlemciye gösterilir, sesle söylenmez. Eski işaretli kayıtlarda yeni kural da açık taraf bulmadı, çünkü o kayıtlarda yana yeterince dönülmemişti. Geniş taramanın doğruluğu yeni işaretli kayıtlarla ölçülmelidir.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

@@ -61,6 +61,10 @@ class WalkTrialTest {
         var x=from
         while(x<=to) { for(h in 1..12) add(Point(x,h*.1f,-d)); x+=.05f }
     }
+    // A wall beside the user, from just behind to the front wall. Without it a side is open along the front wall.
+    private fun beside(x:Float,d:Float=1.2f)=buildList { for(i in -12..(d/.05f).toInt()) for(h in 1..12) add(Point(x,h*.1f,-i*.05f)) }
+    private val left=wall(-2.2f,.2f)+beside(-.9f)
+    private val closed=wall(-2.2f,2.2f)+beside(-.9f)+beside(.9f)
     // Floor behind an obstacle is not visible, so remove it.
     private fun scene(vararg obstacles:List<Point>):List<Point> {
         val solid=obstacles.toList().flatten()
@@ -86,16 +90,16 @@ class WalkTrialTest {
         assertEquals(listOf(Side.LEFT,Side.RIGHT),r.open)
     }
     @Test fun closedSideIsNeverShownOpen() {
-        val r=run(scene(wall(-2.2f,.2f)))
+        val r=run(scene(left))
         assertEquals(Sector.BLOCKED,r.left)
         assertEquals(listOf(Side.RIGHT),r.open)
-        val l=run(scene(wall(-.2f,2.2f)))
+        val l=run(scene(wall(-.2f,2.2f)+beside(.9f)))
         assertEquals(Sector.BLOCKED,l.right)
         assertEquals(listOf(Side.LEFT),l.open)
         assertEquals("Sol taraf açık görünüyor",l.message)
     }
     @Test fun closedEverywhereSaysNoOpenSide() {
-        val r=run(scene(wall(-2.2f,2.2f)))
+        val r=run(scene(closed))
         assertTrue(r.open.isEmpty())
         assertEquals("Açık taraf bulamadım",r.message)
     }
@@ -107,7 +111,7 @@ class WalkTrialTest {
         assertFalse(run(emptyList()).ground)
     }
     @Test fun processedDepthCanBlockButNeverOpens() {
-        val r=run(scene(box(0f,1.3f,.15f)),full=wall(.25f,2.2f))
+        val r=run(scene(box(0f,1.3f,.15f)),full=wall(.25f,2.2f)+beside(.9f))
         assertEquals(listOf(Side.LEFT),r.open)
         val scan=SideScan(.42f)
         scan.begin(view())
@@ -123,8 +127,36 @@ class WalkTrialTest {
         val road=run(scene(box(0f,1.3f,.15f)),mask={ surface(it,1) })
         assertFalse(Side.LEFT in road.open && Side.RIGHT in road.open)
         assertTrue(Sector.VETO in listOf(road.left,road.right))
-        val walk=run(scene(wall(-2.2f,2.2f)),mask={ surface(it,2) })
+        val walk=run(scene(closed),mask={ surface(it,2) })
         assertTrue(walk.open.isEmpty())
+    }
+    @Test fun aCloseObstacleOnlyLeavesRoomWellToTheSideAndTheObserverIsToldToTurn() {
+        // One step away even a chair fills every body-width lane up to 50 degrees.
+        val around=buildList { for(i in -46..46) for(j in -12..52) add(Point(i*.05f+.01f,0f,-j*.05f-.01f)) }
+        val chair=box(0f,.85f,.3f)
+        fun turn(p:List<Point>,yaws:List<Double>):ScanResult {
+            val scan=SideScan(.42f)
+            scan.begin(view())
+            var last:ScanResult?=null
+            yaws.forEachIndexed { i,a -> for(n in 1..10) { val t=10*s+(i*10+n)*100*ms
+                val v=view(a)
+                // Only what the camera faces is measured.
+                last=scan.add(Cloud(t,v,p.filter { q -> v.ahead(q.x-v.origin.x,q.z-v.origin.z).let { f -> f>.3f && abs(v.right(q.x-v.origin.x,q.z-v.origin.z))<f*.6f } },.5f),false,null,t) } }
+            return last!!
+        }
+        val ahead=turn(around+chair,listOf(0.0))
+        assertTrue(ahead.open.isEmpty())
+        assertEquals(Side.LEFT,ahead.more)
+        val one=turn(around+chair,listOf(0.0,-40.0,-80.0))
+        assertEquals(listOf(Side.LEFT),one.open)
+        assertTrue(one.leftAngle!! < -50)
+        assertEquals(Side.RIGHT,one.more)
+        val both=turn(around+chair,listOf(0.0,-40.0,-80.0,-40.0,0.0,40.0,80.0))
+        assertEquals(listOf(Side.LEFT,Side.RIGHT),both.open)
+        // The same turn next to a wall must not open that side.
+        val walled=turn(around.filter { it.x> -.9f }+chair+beside(-.9f,2.4f),listOf(0.0,-40.0,-80.0,-40.0,0.0,40.0,80.0))
+        assertEquals(listOf(Side.RIGHT),walled.open)
+        assertEquals(Sector.BLOCKED,walled.left)
     }
     @Test fun strayPointsDoNotCloseASideButAThinPoleDoes() {
         val scan=SideScan(.42f)
@@ -137,7 +169,7 @@ class WalkTrialTest {
             last=scan.add(Cloud(t,view(),if(i%10==0) p+Point(-.8f,.25f,-1.2f) else p,.5f),false,null,t)
         }
         assertEquals(listOf(Side.LEFT,Side.RIGHT),last!!.open)
-        val r=run(scene(box(0f,1.3f,.15f),buildList { for(x in listOf(-.5f,-.75f,-1f,-1.25f)) for(h in 1..12) add(Point(x,h*.1f,-1.1f)) }))
+        val r=run(scene(box(0f,1.3f,.15f),buildList { for(x in listOf(-.5f,-.75f,-1f,-1.25f)) for(h in 1..12) add(Point(x,h*.1f,-1.1f)) }+buildList { for(h in 1..12) add(Point(-1f,h*.1f,-.3f)) }))
         assertFalse(Side.LEFT in r.open)
     }
 
@@ -300,7 +332,7 @@ class WalkTrialTest {
     @Test fun sidesStayFixedWhileTheTabletTurns() {
         val scan=SideScan(.42f)
         scan.begin(view())
-        val p=scene(wall(-2.2f,.2f))
+        val p=scene(left)
         var last:ScanResult?=null
         for(i in 1..16) {
             val t=10*s+i*100*ms
