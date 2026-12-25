@@ -216,11 +216,12 @@ class Signals(
     }
 
 
-    /** Short tick before the spoken stop. It never cuts speech. */
+    /** Parking sensor beep. It never cuts speech and leaves room for the spoken stop, which is a warning itself. */
     fun tick(time:Long) {
         if(closed) return
         main.post {
-            if(closed) return@post
+            if(closed || now()-time>250_000_000L) return@post
+            if(sounding?.risk==Risk.URGENT && tts?.isSpeaking==true) return@post
             if(prefs.tones) runCatching { tones.play(Tones.TICK,0); record("${now()},tick_request,$time") }
                 .onFailure { record("${now()},tick_error,$time") }
             if(prefs.vibration && vibrator.hasVibrator()) runCatching {

@@ -152,7 +152,7 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
     }
 
     private val scans=java.util.concurrent.ConcurrentHashMap<String,AtomicInteger>()
-    private val scanLimit=if(pairDepth) 1200 else 600
+    private val scanLimit=if(nearTest) 1200 else 600
     /** Depth points of the scan trial for offline replay. No picture, and never part of the ZIP. */
     fun recordScan(c:Cloud,kind:String) {
         val n=scans.getOrPut(kind) { AtomicInteger() }.getAndIncrement()

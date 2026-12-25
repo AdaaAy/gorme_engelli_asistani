@@ -49,6 +49,10 @@ ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama s
 
 Masa ölçümünde (kayıt10, 0.9.8) tık yaklaşık 1,5 metrede, "Dur" 1,0 metrede geldi. Depth Anything'in göreli modeli ARCore'a yakın sonuç verdi, ama ölçeği ARCore ham derinliğinden aldığı için ARCore'un ölçemediği karelerde sonuç üretmedi ve ortanca yaşı 1,3 saniyeydi. Metrik dış mekân modeli ölçeksiz kullanıldığında 1–2,5 metredeki sahneye 5–6 metre dedi. İkisi de uyarıya bağlanmadı.
 
+**0.9.10.** Tık sesi park sensörü gibi çalışır: 1,5 metrede 0,7 saniyede bir, 0,6 metrede ve daha yakında 0,15 saniyede bir bip verilir. Bip "Dur"dan sonra da sürer, yalnız cümle konuşulurken susar. Cümle 4 saniyede bir yinelenir. "Dur" kuralı ve mesafeleri değişmedi. İlk gerçek ölçüme kadar "Önümü göremiyorum" yerine "Bekle. Tableti yavaşça yana kaydır" denir. Ölçüm bir kez başladıktan sonra kaybolursa eski uyarı gelir. Engel uyarısı denemesi de derinlik noktalarını `scan/` klasörüne yazar.
+
+0.9.8 ve 0.9.9 denemelerinde üç duvar ve üç masa yaklaşmasında "Dur" yaklaşık 1–1,4 metrede geldi, kaçırılan olmadı. Bir masa denemesi baştan yanlış uyarı verdiği için sayılmadı. Parlak zeminli koridorda yanlış "Dur" gelmedi, ama ölçüm başladıktan sonraki sürenin yaklaşık yarısında uygulama göremiyordu. Bu yüzden koridor sonucu tek başına düşük yanlış alarm kanıtı değildir.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

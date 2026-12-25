@@ -200,6 +200,7 @@ class OfflineFlowTest {
             val events=File(dir,"events.csv").readLines()
             assertEquals(1,events.count { ",at_" in it })
             assertTrue(events.any { it.endsWith(",halt_ON") })
+            assertTrue(lab.ui.value.nearReady)
             assertEquals(1,File(dir,"scan").listFiles()!!.size)
             assertTrue(File(dir,"pair.csv").readLines().first().startsWith("time_ns,frame_ns,model"))
         } finally {

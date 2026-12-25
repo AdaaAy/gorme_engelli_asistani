@@ -316,7 +316,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
                         floor.at(view,z.timestamp),sink.nearRadius))
                 // Processed depth may only block a side, so five frames a second are enough.
-                if((sink.scanTest || sink.pairDepth) && start-lastScan>=200_000_000L) {
+                if(sink.nearTest && start-lastScan>=200_000_000L) {
                     lastScan=start
                     sink.scan(DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view),true)
                 }
@@ -372,7 +372,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         note("RAW_ANY",DepthProjector.centre(z.width,z.height,d))
                     }
                     if(sink.pairDepth) lastRaw=data
-                    if(sink.scanTest || sink.pairDepth) sink.scan(data,false)
+                    if(sink.nearTest) sink.scan(data,false)
                     // A frame-matched pair is measured but never enters the alert chain.
                     if(pairing==DepthPairing.EXACT) sink.cloud(data,start,cameraTime?.minus(offset))
                     else sink.testCloud(data)

@@ -15,7 +15,7 @@ import java.io.Closeable
  */
 internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val showTilt:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
@@ -29,7 +29,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     @Volatile var semantic:Semantics?=null
     @Volatile private var rescan=false
     @Volatile private var shown="PENDING"
-    private val keepClouds=options.pairDepth
+    private val keepClouds=options.nearTest
     private var last:NearState?=null
     private var stopped=false
     private var scanLog=0L
@@ -92,6 +92,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
             last=state
             stopped=stop
             show(state,stop)
+            if(guard.started) ready()
         }
         if(guard.pulse(t)) signals.tick(t)
         if(tilt.low!=tooLow) {
@@ -107,7 +108,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
                 NearState.NEAR -> Risk.URGENT
                 NearState.BLIND -> Risk.STALE
                 NearState.WATCH -> Risk.UNCERTAIN
-            },note=state.message),t)
+            },note=if(state==NearState.BLIND && !guard.started) NearGuard.PREPARING else state.message),t)
         }
     }
     /** A route failure must never stop the warning loop. */

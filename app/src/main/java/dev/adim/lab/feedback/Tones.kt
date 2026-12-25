@@ -31,7 +31,7 @@ class Tones(private val profile:SoundProfile):Closeable {
     private fun build(key:Int):AudioTrack {
         val code=key.coerceAtLeast(0)
         val pitch=profile.pitch(-key)
-        val frames=when(code) { 0 -> 4560; TICK -> 960; else -> 2880 }
+        val frames=when(code) { 0 -> 4560; TICK -> 1680; else -> 2880 }
         val samples=ShortArray(frames*2)
         for(i in 0 until frames) {
             val j=if (code==0 && i>=2640) i-2640 else i
@@ -69,6 +69,6 @@ class Tones(private val profile:SoundProfile):Closeable {
         playing?.let { runCatching { it.stop() } }
         playing=null
     }
-    companion object { const val TICK=1400 }
+    companion object { const val TICK=1200 }
     override fun close() { stop(); bank.values.forEach { it.release() }; bank.clear() }
 }

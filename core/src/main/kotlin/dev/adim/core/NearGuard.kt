@@ -3,7 +3,7 @@ package dev.adim.core
 /**
  * Shares are 0..1. near and close are the fullest of the cells, so a narrow obstacle is not averaged away.
  * stop is the share that calls for "Dur". Unless the source knows better, everything near does.
- * reach only sets the pace of the ticks and is never spoken.
+ * reach only sets the pace of the beeps and is never spoken.
  */
 data class NearView(val valid:Float,val near:Float,val close:Float,val cell:Int,val floor:Boolean=false,
                     val stop:Float=near,val reach:Float?=null,val tilt:Float?=null)
@@ -18,7 +18,7 @@ enum class NearState(val message:String) {
  * Trial obstacle warning. It can only add a warning: no state means the path is clear.
  * Either raw or processed depth may raise NEAR. Leaving NEAR or BLIND needs a full second of
  * fresh depth without anything near, so losing data never counts as the obstacle going away.
- * NEAR has two steps: ticks from 1.5 m, and the spoken stop from about 1 m.
+ * NEAR beeps like a parking sensor from 1.5 m, faster as it gets closer. From about 1 m it also says stop.
  * On a shiny or plain surface smoothed depth stays full of invented values. It only counts as
  * seeing while measured raw depth supports it.
  */
@@ -38,6 +38,9 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         private set
     /** Only true in NEAR. */
     var stop=false
+        private set
+    /** False until the first real measurement. Only the wording of BLIND depends on it. */
+    var started=false
         private set
 
     @Synchronized fun tracking(ok:Boolean) {
@@ -73,17 +76,17 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         update(t)
         if(state==NearState.NEAR && !stop) return false
         val sent=cuedAt
-        val repeat=when(state) { NearState.NEAR -> 1_500_000_000L; NearState.BLIND -> blindRepeat; NearState.WATCH -> Long.MAX_VALUE }
+        val repeat=when(state) { NearState.NEAR -> 4_000_000_000L; NearState.BLIND -> if(started) blindRepeat else maxOf(blindRepeat,6_000_000_000L); NearState.WATCH -> Long.MAX_VALUE }
         if(sent!=null && sent>=changedAt && t-sent<repeat) return false
         cuedAt=t
         return true
     }
 
-    /** One tick is due. Faster as the obstacle comes closer, silent once the stop is spoken. */
+    /** One beep is due. The pace follows the nearest distance of the last half second. */
     @Synchronized fun pulse(t:Long):Boolean {
-        if(state!=NearState.NEAR || stop) return false
+        if(state!=NearState.NEAR) return false
         val reach=(raw+full).filter { t-it.t<=RAW_WINDOW }.mapNotNull { it.reach }.minOrNull() ?: 1.5f
-        val pause=(350+(reach-1f).coerceIn(0f,.5f)*1300).toLong()*1_000_000L
+        val pause=pace(reach)*1_000_000L
         if(pulsedAt?.let { t-it<pause }==true) return false
         pulsedAt=t
         return true
@@ -97,7 +100,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
             state!=NearState.WATCH && clearSince.let { it==null || t-it<CLEAR_AFTER } -> state
             else -> NearState.WATCH
         }
-        if(next!=state) { state=next; changedAt=t }
+        if(next!=state) { state=next; changedAt=t; started=true }
         if(state!=NearState.NEAR) stop=false
         else if(confirmed(raw,t,RAW_WINDOW) { it.stop } || confirmed(full,t,FULL_WINDOW) { it.stop }) {
             if(!stop) { stop=true; changedAt=t }
@@ -119,6 +122,9 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         const val RAW_SHARE=.10f
         /** Only obstacles inside the corridor remain once the floor is known, so less of a cell is enough. */
         const val CORRIDOR_SHARE=.12f
+        /** Milliseconds between beeps: 700 at 1.5 m, 150 at 0.6 m and closer. */
+        fun pace(reach:Float)=(150+((reach-.6f)/.9f).coerceIn(0f,1f)*550).toLong()
+        const val PREPARING="Bekle. Tableti yavaşça yana kaydır"
         fun share(processed:Boolean,floor:Boolean)=if(!processed) RAW_SHARE else if(floor) CORRIDOR_SHARE else FULL_SHARE
         const val VALID_SHARE=.5f
         const val MEASURED_SHARE=.02f

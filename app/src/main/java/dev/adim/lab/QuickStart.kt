@@ -229,7 +229,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             Text(when(ui.near) {
                 NearState.NEAR -> if(ui.nearStop) "Dur. Önünde engel var" else "Yaklaşık 1,5 metre içinde bir şey var"
                 NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
-                else -> "Dur. Önümü göremiyorum"
+                else -> if(ui.nearReady) "Dur. Önümü göremiyorum" else dev.adim.core.NearGuard.PREPARING
             },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
                 color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
             ui.route.takeIf { it.state!=dev.adim.core.RouteState.LOCAL }?.let { r -> Block {
@@ -239,7 +239,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             if(ui.scanTest) ScanPanel(ui.scan,mark)
             if(ui.pairDepth) PlacePanel(ui.pairStatus,mark)
             if(ui.tooLow) Text(dev.adim.core.TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=colors.tertiary)
-            Text("Tableti dik tut. Başlangıçta yavaşça sağa sola kaydır.")
+            Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}
             DiagnosticsPanel(ui)

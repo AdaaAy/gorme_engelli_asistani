@@ -50,9 +50,9 @@ import kotlin.math.roundToInt
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
         var ask by remember { mutableStateOf(false) }
-        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","1,5 metrede tık sesi verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
+        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Park sensörü gibi yaklaştıkça sıklaşan bip verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
-            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez.")},
+            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")},
             confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
     }

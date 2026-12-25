@@ -28,7 +28,7 @@ class NearGuardTest {
         val g=NearGuard(0)
         assertTrue(g.tick(0))
         assertFalse(g.tick(100*ms))
-        assertTrue(g.tick(4100*ms))
+        assertFalse(g.tick(4100*ms))
         g.tracking(true)
         g.feed(4200,6000,empty)
         assertEquals(NearState.BLIND,g.state)
@@ -118,8 +118,8 @@ class NearGuardTest {
         g.feed(1220,1500,near)
         assertTrue(g.tick(1500*ms))
         assertFalse(g.tick(1600*ms))
-        g.feed(1500,3010,near)
-        assertTrue(g.tick(3010*ms))
+        g.feed(1500,5510,near)
+        assertTrue(g.tick(5510*ms))
     }
     @Test fun noMessageClaimsAClearPath() {
         for(s in NearState.entries) for(word in listOf("temiz","boş","güvenli","geç"))
@@ -152,6 +152,8 @@ class NearGuardTest {
         assertFalse(g.tick(1700*ms))
         assertTrue(g.pulse(1700*ms))
         assertFalse(g.pulse(2000*ms))
+        assertTrue(listOf(1.8f,1.5f,1.2f,.9f,.6f,.2f).map(NearGuard::pace).zipWithNext().all { (a,b) -> b<=a })
+        assertEquals(listOf(700L,150L),listOf(1.5f,.6f).map(NearGuard::pace))
         g.feed(1700,2600,ahead)
         assertTrue(g.pulse(2600*ms))
         // Closer means faster.
@@ -163,7 +165,10 @@ class NearGuardTest {
         g.feed(3700,4100,ahead.copy(stop=.5f,reach=.9f))
         assertTrue(g.stop)
         assertTrue(g.tick(4100*ms))
-        assertFalse(g.pulse(4600*ms))
+        // The beeps go on and get faster, the sentence rests for four seconds.
+        assertTrue(g.pulse(4110*ms))
+        assertFalse(g.pulse(4200*ms))
+        assertFalse(g.tick(4500*ms))
         // Stepping back needs a full second before the ticks return.
         g.feed(4100,4900,ahead)
         assertTrue(g.stop)
@@ -246,5 +251,21 @@ class NearGuardTest {
         assertEquals(-20f,view(-20.0).tilt,.1f)
         // Looking down means that the axis reaches lower points.
         assertTrue(view(50.0).world(0f,0f,1f).y<1.3f)
+    }
+
+    @Test fun preparingEndsWithTheFirstMeasurementAndNeverReturns() {
+        val g=NearGuard(0)
+        assertTrue(g.tick(0))
+        assertFalse(g.started)
+        assertFalse(g.tick(5900*ms))
+        assertTrue(g.tick(6000*ms))
+        g.tracking(true)
+        g.feed(6000,7300,far)
+        assertEquals(NearState.WATCH,g.state)
+        assertTrue(g.started)
+        // Lost depth after that is the real warning again.
+        assertTrue(g.tick(12000*ms))
+        assertEquals(NearState.BLIND,g.state)
+        assertTrue(g.started)
     }
 }
