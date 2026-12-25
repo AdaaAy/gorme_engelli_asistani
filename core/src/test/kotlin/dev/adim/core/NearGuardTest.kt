@@ -9,9 +9,13 @@ class NearGuardTest {
     private val far=NearView(1f,0f,0f,-1)
     private val near=NearView(1f,.5f,.6f,4)
     private val between=NearView(1f,0f,.6f,-1)
+    private val measured=NearView(.1f,0f,0f,-1)
     private val empty=NearView(0f,0f,0f,-1)
     private fun NearGuard.feed(from:Int,to:Int,v:NearView,processed:Boolean=true,step:Int=33):Int {
-        for(t in from until to step step) sample(t*ms,processed,v)
+        for(t in from until to step step) {
+            if(processed && v.valid>0) sample(t*ms,false,measured)
+            sample(t*ms,processed,v)
+        }
         return to
     }
     private fun watching():NearGuard=NearGuard(0).apply {
@@ -80,6 +84,27 @@ class NearGuardTest {
         g.tick(1300*ms)
         g.tick(1900*ms)
         assertEquals(NearState.BLIND,g.state)
+    }
+    @Test fun inventedDepthWithoutMeasurementsIsBlind() {
+        val g=NearGuard(0)
+        g.tracking(true)
+        for(t in 0..5000 step 33) { g.sample(t*ms,true,far); g.sample(t*ms,false,NearView(.005f,0f,0f,-1)) }
+        assertEquals(NearState.BLIND,g.state)
+        val w=watching()
+        for(t in 1200..4000 step 33) w.sample(t*ms,true,far)
+        assertEquals(NearState.WATCH,w.state)
+        for(t in 4000..4400 step 33) w.sample(t*ms,true,far)
+        assertEquals(NearState.BLIND,w.state)
+        // An obstacle still warns, and unsupported far depth cannot end the warning.
+        for(t in 4400..4900 step 33) w.sample(t*ms,true,near)
+        assertEquals(NearState.NEAR,w.state)
+        for(t in 4900..9000 step 33) w.sample(t*ms,true,far)
+        assertEquals(NearState.BLIND,w.state)
+    }
+    @Test fun depthBeyondRangeIsNotSeeing() {
+        val raw=ByteBuffer.allocate(160*90*2).order(ByteOrder.LITTLE_ENDIAN)
+        for(i in 0 until 160*90) raw.putShort(i*2,(if(i%4==0) 3000 else 7500).toShort())
+        assertEquals(.25f,DepthProjector.near(160,90,Plane(raw,320,2)).valid,.02f)
     }
     @Test fun samplesWithoutTrackingAreIgnored() {
         val g=NearGuard(0)

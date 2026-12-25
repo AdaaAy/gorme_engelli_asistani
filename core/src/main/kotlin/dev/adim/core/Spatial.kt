@@ -145,7 +145,7 @@ object DepthProjector {
                 n++
                 val mm=data.getShort(depth.index(u,v)).toInt() and 65535
                 if(mm==0 || conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
-                if(middle) valid++
+                if(middle && mm<=NearGuard.RANGE_MM) valid++
                 var away=mm*.001f
                 if(space!=null) {
                     val (g,c,pose)=space

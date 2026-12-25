@@ -46,4 +46,26 @@ class ScanReplayTest {
         }
         File(dir.parentFile,"replay.txt").writeText(out.toString())
     }
+
+    /** ADIM_NEAR=<session folders separated by ;>. Runs recorded near.csv shares through the current guard. */
+    @Test fun guard() {
+        for(name in (System.getenv("ADIM_NEAR") ?: return).split(';')) {
+            val dir=File(name)
+            val inRange=File(dir,"distance.csv").readLines().drop(1).map { it.split(',') }.filter { it[1]=="FULL" }
+                .associate { it[4] to (it[7].toInt()>=it[6].toInt()/2) }
+            val rows=File(dir,"near.csv").readLines().drop(1).map { it.split(',') }
+            val start=rows.first()[0].toLong()
+            val guard=NearGuard(start).apply { tracking(true) }
+            val was=HashMap<String,Long>(); val now=HashMap<String,Long>()
+            val out=StringBuilder()
+            var last=start; var before=NearState.BLIND
+            for(r in rows) {
+                val t=r[0].toLong(); val full=r[1]=="FULL"
+                was.merge(r[8],t-last,Long::plus); now.merge(guard.state.name,t-last,Long::plus); last=t
+                guard.sample(t,full,NearView(if(full && inRange[r[3]]!=true) 0f else r[4].toFloat(),r[5].toFloat(),r[6].toFloat(),r[7].toInt(),r.getOrNull(9)=="1"))
+                if(guard.state!=before) { before=guard.state; out.append("%6.2f %s (kayit: %s)\n".format((t-start)/1e9,before,r[8])) }
+            }
+            File(dir,"guard.txt").writeText("eski %s\nyeni %s\n%s".format(was.mapValues { it.value/1_000_000_000 },now.mapValues { it.value/1_000_000_000 },out))
+        }
+    }
 }

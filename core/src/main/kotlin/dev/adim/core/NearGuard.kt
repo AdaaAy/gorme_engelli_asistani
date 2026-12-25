@@ -13,6 +13,8 @@ enum class NearState(val message:String) {
  * Trial obstacle warning. It can only add a warning: no state means the path is clear.
  * Either raw or processed depth may raise NEAR. Leaving NEAR or BLIND needs a full second of
  * fresh depth without anything near, so losing data never counts as the obstacle going away.
+ * On a shiny or plain surface smoothed depth stays full of invented values. It only counts as
+ * seeing while measured raw depth supports it.
  */
 class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     private data class Seen(val t:Long,val near:Boolean,val close:Boolean)
@@ -20,6 +22,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     private val full=ArrayDeque<Seen>()
     private var tracked=false
     private var validAt:Long?=null
+    private var measuredAt:Long?=null
     private var clearSince:Long?=null
     private var changedAt=start
     private var cuedAt:Long?=null
@@ -40,11 +43,12 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         val list=if(processed) full else raw
         list.addLast(Seen(t,near,close))
         while(list.first().t<t-RAW_WINDOW) list.removeFirst()
-        if(close) clearSince=null
+        if(!processed && v.valid>=MEASURED_SHARE) measuredAt=t
+        if(close || !measured(t)) clearSince=null
         // Raw depth is sparse, so only processed depth can show that the camera sees the scene.
         if(processed) {
             if(v.valid>=VALID_SHARE) {
-                if(!close && (clearSince==null || t-(validAt ?: 0)>GAP)) clearSince=t
+                if(!close && measured(t) && (clearSince==null || t-(validAt ?: 0)>GAP)) clearSince=t
                 validAt=t
             } else clearSince=null
         }
@@ -62,7 +66,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     }
 
     private fun update(t:Long) {
-        val fresh=validAt?.let { t-it<=BLIND_AFTER } ?: false
+        val fresh=(validAt?.let { t-it<=BLIND_AFTER } ?: false) && measured(t)
         val next=when {
             confirmed(raw,t,RAW_WINDOW) || confirmed(full,t,FULL_WINDOW) -> NearState.NEAR
             !fresh -> NearState.BLIND
@@ -72,6 +76,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         if(next!=state) { state=next; changedAt=t }
     }
 
+    private fun measured(t:Long)=measuredAt?.let { t-it<=MEASURED_FOR } ?: false
     private fun confirmed(list:ArrayDeque<Seen>,t:Long,window:Long):Boolean {
         val recent=list.filter { t-it.t<=window }
         val hits=recent.filter { it.near }
@@ -87,6 +92,10 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         const val CORRIDOR_SHARE=.12f
         fun share(processed:Boolean,floor:Boolean)=if(!processed) RAW_SHARE else if(floor) CORRIDOR_SHARE else FULL_SHARE
         const val VALID_SHARE=.5f
+        const val MEASURED_SHARE=.02f
+        private const val MEASURED_FOR=3_000_000_000L
+        /** Shiny floors gave readings past this everywhere while a wall was one metre away. */
+        const val RANGE_MM=6000
         // Processed depth arrives about 28 times a second, new raw depth about 7 times.
         private const val FULL_WINDOW=300_000_000L
         private const val RAW_WINDOW=500_000_000L
