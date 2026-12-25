@@ -294,7 +294,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         Text("${ui.title} · ${ui.written?.takeLast(6)}",color=colors.onSurfaceVariant)
         when {
             ui.replay && ui.results.size<Model.entries.size -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
-            ui.replay && ui.rgbOnly -> Text("Dört model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
+            ui.replay && ui.rgbOnly -> Text("Beş model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
             ui.benchmark -> if(ui.review==null) Text("Hız testi tamamlanmadı.") else Unit

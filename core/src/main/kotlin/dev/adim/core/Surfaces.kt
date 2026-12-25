@@ -7,7 +7,9 @@ enum class Model(val title:String, val asset:String, val epoch:Int, val split:Bo
     PID("PIDNet-S", "pidnet-sanpo-e05.onnx", 5),
     YOLO("YOLO26n-sem", "yolo-sanpo-e07.onnx", 7, split=true),
     PP("PP-MobileSeg-Tiny", "pp-sanpo-e03.onnx", 3, split=true),
-    SWIFT("SwiftNet-R18", "swift-sanpo-e10.onnx", 10);
+    SWIFT("SwiftNet-R18", "swift-sanpo-e10.onnx", 10),
+    /** Deneme: Vistas ön eğitimli PP. Yalnız araştırma ekranlarında; canlı uyarı yolunda kullanılmaz. */
+    PPV("PP · Vistas", "pp-vistas-sanpo-e07.onnx", 7, split=true);
 
     val input = 512
     val inputHeight = 288

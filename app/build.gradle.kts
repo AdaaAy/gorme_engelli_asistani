@@ -16,8 +16,8 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.9.12"
+        versionCode = 23
+        versionName = "0.9.13"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -47,6 +47,9 @@ val checkModels by tasks.registering {
         "PP-1.onnx" to "5c233460fcd72a9714f1458227761752c808b03fd519a3973cff853199555f3f",
         "PP-2.onnx" to "f8c79a1f4b3cac2ec3a16d789ceb91242d346b9d8c9667c803bbc1a19a84ede6",
         "pp-sanpo-e03.onnx" to "24f53a7007565befc24712213e4f78279aa8ce0db85317ab4b63593423b76943",
+        "PPV-1.onnx" to "1bdab7d11003924b2c177dad8bc175e6bdd7b4e693f2ae3b69e45696984185b3",
+        "PPV-2.onnx" to "8c410346b3fea423e3e91d108ea07b973930e8044c60ce17cba51a9be6d03f45",
+        "pp-vistas-sanpo-e07.onnx" to "6f3348dfc1556f284458d402cc90ab59b741631dc14f2d2d849e9b36e476c651",
         "swift-sanpo-e10.onnx" to "aa2a25dd07d9bbe1dc355908775792339f5450c9fa3ff791c81f287590f7bc92",
         "YOLO-1.onnx" to "eef240c16973062d444c8140066cb5cb9aa4a0b4cd52c0af0a39ad6a74fdf361",
         "YOLO-2.onnx" to "477a76ceea68add00a6cbc1c23d6d8b938ed137c235ec01a6430375ac07444a3",

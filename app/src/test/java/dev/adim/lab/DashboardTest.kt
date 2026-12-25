@@ -322,6 +322,6 @@ class DashboardTest {
         ui.onNodeWithText("SwiftNet-R18").performClick()
         ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
-        ui.onNodeWithText("Dört modeli karşılaştır").assertIsNotEnabled()
+        ui.onNodeWithText("Beş modeli karşılaştır").assertIsNotEnabled()
     }
 }

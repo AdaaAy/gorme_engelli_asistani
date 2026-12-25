@@ -196,6 +196,25 @@ class TestReview(unittest.TestCase):
             self.assertIn('Sekiz sınıfta',''.join(lines))
             self.assertIn('%100.00',''.join(lines))
 
+    def test_recording_names_its_models(self):
+        from review import audit, comparison_models, FOUR
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'clip.csv').write_text("index\n1\n")
+            for name in FOUR:
+                (root/name).mkdir()
+                Image.fromarray(np.ones((3,3),np.uint8)).save(root/name/'0001.pgm')
+            (root/'meta.json').write_text(json.dumps(dict(schema=6,comparisonModels=['PID','YOLO','PP','SWIFT'])))
+            self.assertEqual(FOUR,comparison_models(root))
+            # Çalışmayan beşinci model, eksiksiz dörtlü karşılaştırma gibi görünmemeli.
+            (root/'meta.json').write_text(json.dumps(dict(schema=6,comparisonModels=list(MODELS))))
+            lines=[]
+            audit(root,root,lines)
+            self.assertIn('eksik',''.join(lines))
+            (root/'meta.json').write_text(json.dumps(dict(schema=6,comparisonModels=['PID','YENI'])))
+            with self.assertRaises(ValueError):
+                comparison_models(root)
+
     def test_audio_and_mono_archive(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

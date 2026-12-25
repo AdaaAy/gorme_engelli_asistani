@@ -66,6 +66,18 @@ Yalnız yumuşatılmış derinliğin gördüğü gerçek bir çukurda "Dur" yar�
 
 Tarama artık her yanda 90 dereceye kadar bakar, en küçük açık açıyı ekranda gösterir ve 1,5 metre ölçülmüş zemin ister. Görülenler 20 saniye tutulur. Yeterince çevrilmeyen taraf belirsiz kalır ve gözlemciye "Daha çok sola çevir" ya da "Daha çok sağa çevir" yazılır. `scan.csv` açıları ve dönüşü de yazar. Sonuç yalnız gözlemciye gösterilir, sesle söylenmez. Eski işaretli kayıtlarda yeni kural da açık taraf bulmadı, çünkü o kayıtlarda yana yeterince dönülmemişti. Geniş taramanın doğruluğu yeni işaretli kayıtlarla ölçülmelidir.
 
+**0.9.13.** Vistas ile ön eğitilmiş PP (50 Vistas, 7 SANPO turu) model karşılaştırmasına, araştırma testine ve hız testine beşinci model olarak eklendi. Uyarı, tarama ve yönlendirme ekranları değişmedi; canlı model YOLO 7'dir. Eklenme nedeni, eğitimde kullanılmayan 27 SANPO oturumundan 120 karelik ölçümdür (512 × 288, ONNX, dikey kırpma):
+
+| Model | Taşıt yolu → kaldırım ↓ | Kaldırım yakalama ↑ |
+|---|---:|---:|
+| YOLO 7 | %13,6 | %78,7 |
+| PIDNet 5 | %11,9 | %79,4 |
+| SwiftNet 10 | %4,2 | %70,9 |
+| PP 3 | %15,9 | %78,3 |
+| PP Vistas 50 + SANPO 7 | %2,1 | %65,0 |
+
+Kareler baş kamerasından ve bilerek seçilmiş sahnelerdendir; oranlar sahadaki hata oranı değil, sıralama içindir. Dikeyde aynı yol hatasında PP Vistas 6–9 puan daha çok kaldırım buldu, ama oturum yeniden örneklemesinde %95 aralığı sıfırı içeriyor. Bu 120 kare eğitimde veya eşik seçiminde kullanılmamalıdır.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

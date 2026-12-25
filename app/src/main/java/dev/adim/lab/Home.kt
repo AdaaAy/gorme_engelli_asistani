@@ -111,7 +111,7 @@ internal enum class Screen(val title:String) {
         }
     }
     if(!simple) MenuLink(Icons.Rounded.LocationOn,"Hedefe git","GPS ile adres veya rota seç",Color(0xffa7bcff),route)
-    MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır","Tek kayıtta dört model · 30 sn",Color(0xff8ed9ff),compare)
+    MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır","Tek kayıtta beş model · 30 sn",Color(0xff8ed9ff),compare)
     if(simple) {
         MenuLink(Icons.Rounded.Explore,"Yönlendirme ve hedef","Bu cihazda ARCore desteği bulunamadı.",c.onSurfaceVariant,guide)
     } else {
@@ -129,9 +129,9 @@ internal enum class Screen(val title:String) {
 @Composable internal fun CaptureDialog(ar:ArStatus,cancel:()->Unit,start:(Boolean)->Unit) {
     // Freeze the choice while consent is on screen, even if AR availability changes.
     var depth by remember { mutableStateOf(ar==ArStatus.READY) }
-    AlertDialog(onDismissRequest=cancel,title={Text("Dört modeli karşılaştır")},
+    AlertDialog(onDismissRequest=cancel,title={Text("Beş modeli karşılaştır")},
         text={ Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("30 saniye kaydet. Dört model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
+            Text("30 saniye kaydet. Beş model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
             if(ar==ArStatus.CAMERA) Text("Yalnız kamera kullanılacak. Derinlik ölçülmez.",color=MaterialTheme.colorScheme.primary)
             else Toggle("Derinliği de kaydet","ARCore ile kamera pozu ve 3B noktalar eklenir. Derinlik desteği açılışta kontrol edilir.",depth) { depth=it }
             Text("En fazla 90 fotoğraf ve seçilen ölçümler sen silene kadar telefonda kalır. Yüz ve plaka içermeyen izinli bir alan seç. Kayıt sırasında engel uyarısı yoktur.",fontSize=14.sp)

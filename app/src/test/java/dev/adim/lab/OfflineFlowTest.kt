@@ -82,13 +82,13 @@ class OfflineFlowTest {
         }
     }
 
-    @Test fun thirtySecondsReplaysFourModelsFromSavedPhoto() = scenario { lab,activity ->
+    @Test fun thirtySecondsReplaysEveryModelFromSavedPhoto() = scenario { lab,activity ->
         ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
         await(lab) { lab.ui.value.replay && lab.ui.value.written!=null }
         val ui=lab.ui.value
         assertNull(ui.error)
         assertEquals(Model.entries.toSet(),ui.results.map { it.model }.toSet())
-        assertEquals(4,ui.step)
+        assertEquals(Model.entries.size,ui.step)
         assertEquals(ui.steps,ui.step)
         val runs=sessionHistory(activity)
         assertEquals(2,runs.size)
@@ -99,21 +99,21 @@ class OfflineFlowTest {
         writeReport(activity,checkNotNull(ui.written),artifact.outputStream())
     }
 
-    @Test fun rgbOnlyComparisonUsesNoDepthAndSavesAllFour() = scenario(ar=false) { lab,activity ->
+    @Test fun rgbOnlyComparisonUsesNoDepthAndSavesEveryModel() = scenario(ar=false) { lab,activity ->
         ShadowSystemClock.advanceBy(Duration.ofSeconds(31))
         await(lab) { lab.ui.value.replay && lab.ui.value.written!=null }
         val ui=lab.ui.value
         assertNull(ui.error)
         assertTrue(ui.rgbOnly)
-        assertEquals(4,ui.results.size)
-        assertEquals(4,ui.step)
+        assertEquals(Model.entries.size,ui.results.size)
+        assertEquals(Model.entries.size,ui.step)
         val runs=sessionHistory(activity)
         assertEquals(2,runs.size)
         assertTrue(runs.all { it.outcome==Outcome.SAVED })
         val meta=org.json.JSONObject(File(dev.adim.lab.data.root(activity),ui.written+"/meta.json").readText())
         assertEquals(BuildConfig.VERSION_NAME,meta.getString("app"))
         assertTrue(meta.getBoolean("rgbOnly"))
-        assertEquals(4,meta.getJSONArray("comparisonModels").length())
+        assertEquals(Model.entries.size,meta.getJSONArray("comparisonModels").length())
         assertTrue(dev.adim.lab.data.clips(activity).single().rgbOnly)
     }
 
@@ -220,6 +220,6 @@ class OfflineFlowTest {
         lab.resume()
         lab.start(null,false,false,false,run.clip)
         await(lab) { lab.ui.value.replay && lab.ui.value.written!=null }
-        assertEquals(4,lab.ui.value.results.size)
+        assertEquals(Model.entries.size,lab.ui.value.results.size)
     }
 }
