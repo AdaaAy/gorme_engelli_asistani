@@ -8,6 +8,7 @@ Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve i
 
 | Nereden başlayayım? | İçerik |
 |---|---|
+| [PP-MobileSeg-Tiny · Vistas 50 ve SANPO paketleri](docs/results/pp-vistas/README.md) | Beş indirilebilir model, karşılaştırma ve Android'e aktarım |
 | [Mimari ve ilk katkı](docs/MIMARI.md) | Klonlama, veri akışı, karar gerekçeleri ve yeni model entegrasyonu |
 | [PIDNet-S eğitimi](sanpo_colab/README.md) | Veri hazırlığı, Colab, eğitim ayarları ve tur seçimi |
 | [Dört modelin sonuçları](docs/results/sanpo/dort_model.md) | Doğrulama ve stres ölçümleri, sınıf hataları ve sınırlamalar |
