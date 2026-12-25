@@ -1,0 +1,1124 @@
+{
+  "split": "val",
+  "frames": 1870,
+  "sessions": 23,
+  "crop_xyxy": [
+    148,
+    0,
+    364,
+    288
+  ],
+  "input_wh": [
+    512,
+    288
+  ],
+  "fill": 114,
+  "ignore": 255,
+  "classes": [
+    "diğer",
+    "taşıt yolu",
+    "kaldırım",
+    "bordür",
+    "yaya geçidi",
+    "kaplamalı patika",
+    "arazi",
+    "merdiven"
+  ],
+  "crop_digest": "9ba37350fe54ffd70c4975a90794c6204af29a592d7371f33443c7e54018623d",
+  "torch": "2.11.0+cu128",
+  "device": "cuda",
+  "results": [
+    {
+      "model": "YOLO26n-sem",
+      "epoch": 7,
+      "sha256": "a879815a9b349b1e9305e81ac8a3dc9a2f789fd1fdc7cdd57714c9e7f51adb46",
+      "road_to_sidewalk": 0.10558715175739242,
+      "sidewalk_precision": 0.7723748687657896,
+      "mIoU": 0.42986114921698854,
+      "sidewalk_recall": 0.85470808367647,
+      "confusion": [
+        [
+          40075491,
+          219752,
+          666222,
+          166519,
+          8287,
+          139404,
+          764259,
+          22371
+        ],
+        [
+          652912,
+          2559957,
+          615405,
+          106371,
+          293033,
+          418853,
+          1181786,
+          91
+        ],
+        [
+          983009,
+          883044,
+          27212937,
+          159194,
+          144006,
+          1360935,
+          1095448,
+          294
+        ],
+        [
+          162616,
+          33251,
+          159116,
+          240256,
+          20718,
+          44317,
+          131653,
+          0
+        ],
+        [
+          28987,
+          639164,
+          130831,
+          63787,
+          1956632,
+          78341,
+          1786,
+          0
+        ],
+        [
+          1699041,
+          1455063,
+          6310754,
+          248618,
+          165348,
+          15638703,
+          634132,
+          6828
+        ],
+        [
+          1021128,
+          21850,
+          131893,
+          78228,
+          548,
+          25578,
+          2655820,
+          0
+        ],
+        [
+          86518,
+          2643,
+          5652,
+          14401,
+          1612,
+          10823,
+          428,
+          2788
+        ]
+      ],
+      "android_grid": {
+        "road_to_sidewalk": 0.10573409889024936,
+        "sidewalk_precision": 0.7723024494561961,
+        "mIoU": 0.42976115520334746,
+        "sidewalk_recall": 0.854676540338382,
+        "confusion": [
+          [
+            31664332,
+            173808,
+            526335,
+            131617,
+            6565,
+            110406,
+            603644,
+            17676
+          ],
+          [
+            515733,
+            2022009,
+            486953,
+            84383,
+            231576,
+            331023,
+            933703,
+            69
+          ],
+          [
+            777133,
+            697667,
+            21500755,
+            126097,
+            114105,
+            1075187,
+            865426,
+            229
+          ],
+          [
+            128227,
+            26379,
+            125443,
+            189967,
+            16190,
+            35108,
+            103921,
+            0
+          ],
+          [
+            23006,
+            504721,
+            103655,
+            50850,
+            1545370,
+            61890,
+            1414,
+            0
+          ],
+          [
+            1343976,
+            1149761,
+            4987501,
+            197818,
+            130559,
+            12351976,
+            500986,
+            5409
+          ],
+          [
+            807358,
+            17208,
+            104700,
+            61564,
+            439,
+            20261,
+            2097975,
+            0
+          ],
+          [
+            68393,
+            2081,
+            4470,
+            11363,
+            1209,
+            8527,
+            323,
+            2203
+          ]
+        ]
+      },
+      "session_counts": {
+        "1rL8RTbI4jPqRkavZxrQbbM26iRfSLAH": [
+          6343,
+          276752
+        ],
+        "3ok1zz3n49UtV6i2AGMLv-2gBifNtc56": [
+          0,
+          602
+        ],
+        "4P1L1itAREhCiu6ZwFWRmOD5iCUdjcF3": [
+          0,
+          0
+        ],
+        "9e6t9GD8EEnQwpm-zYcFc8OjImoK2D7N": [
+          17339,
+          174627
+        ],
+        "AUTqqeGB74PPSAJ6waiz6prT8DEVf-A7": [
+          0,
+          0
+        ],
+        "ChcneDEXiD6dzznmQNtTnlVflFy2nK2s": [
+          89,
+          2996
+        ],
+        "J4PblHagnYNO09IdrDjQShle2Z0Dk-Yu": [
+          215,
+          5249
+        ],
+        "R-WZzQD8oC4jGO-iBhylUkbCU3DaxqeM": [
+          24794,
+          371519
+        ],
+        "RqOwmltcpedYcPhPygoVqCihidZ5LAiF": [
+          985,
+          26568
+        ],
+        "Y1bfx3vT3ky1BNxc2AjRe9Md2jbdvb6N": [
+          0,
+          0
+        ],
+        "_Syk0BTVCWUxQSKa-dSkzl0FBLj7a0RQ": [
+          277771,
+          757019
+        ],
+        "_UTPXBuzIizvDtKewwJIiK77VZU-h_cg": [
+          11808,
+          208997
+        ],
+        "bYAxqF9cHadDvQVpTVb2ShohXapW09g-": [
+          12582,
+          50731
+        ],
+        "edlFaCsuH_AXJsyV4q3dadoV-nh2lj7R": [
+          897,
+          9138
+        ],
+        "gI9i7jV_rKL5TyY9CoEI9gysGu1W2HXj": [
+          11839,
+          178622
+        ],
+        "hSdtCdi8DB_-2fMpHEFL6zsIpgdK5wVz": [
+          0,
+          78587
+        ],
+        "iiEoSDUL0o0Pg3eejq0ktCBdfbWFqBbN": [
+          0,
+          0
+        ],
+        "oCoFhQBFW4tQ-Y6MYaOlsdtwHd4t3XdU": [
+          86777,
+          1478344
+        ],
+        "qFDP9gJDz4MyXNxjl6mIEPFCUb8n1guU": [
+          103837,
+          1380544
+        ],
+        "r7O3U6QanV_aqafpjva98r4ataD9BY50": [
+          0,
+          0
+        ],
+        "wXwTZnJHaWsMeYvf-hR0a3ZHrNXH3I0G": [
+          10283,
+          140656
+        ],
+        "wweXnLBKNzbCxRHgq6frkOOGKxM4zJ4A": [
+          13502,
+          78489
+        ],
+        "xTGvmcjzDX2cgYhUThR3KSsZIM1s5fCR": [
+          36344,
+          608968
+        ]
+      }
+    },
+    {
+      "model": "YOLO26n-sem",
+      "epoch": 13,
+      "sha256": "ff41136fc19d1d2a320414e84818f8594750c36e86571ce2ef0311f21c562977",
+      "road_to_sidewalk": 0.16385400610252404,
+      "sidewalk_precision": 0.7433433191713267,
+      "mIoU": 0.43212784235527657,
+      "sidewalk_recall": 0.9183022121986941,
+      "confusion": [
+        [
+          40129620,
+          236745,
+          719824,
+          147117,
+          10040,
+          118668,
+          688999,
+          11292
+        ],
+        [
+          673768,
+          2623260,
+          955008,
+          121009,
+          315518,
+          366209,
+          773624,
+          12
+        ],
+        [
+          935143,
+          465141,
+          29237702,
+          149606,
+          122360,
+          435037,
+          493601,
+          277
+        ],
+        [
+          159314,
+          29459,
+          191603,
+          264982,
+          14294,
+          42420,
+          89855,
+          0
+        ],
+        [
+          27768,
+          740090,
+          368992,
+          67669,
+          1621160,
+          72692,
+          1157,
+          0
+        ],
+        [
+          1679150,
+          687851,
+          7648291,
+          311747,
+          161186,
+          15231744,
+          438162,
+          356
+        ],
+        [
+          1096270,
+          23647,
+          208158,
+          58542,
+          194,
+          14197,
+          2534032,
+          5
+        ],
+        [
+          91666,
+          2594,
+          3125,
+          15212,
+          1730,
+          10332,
+          200,
+          6
+        ]
+      ],
+      "android_grid": {
+        "road_to_sidewalk": 0.1639468811835719,
+        "sidewalk_precision": 0.743326619667898,
+        "mIoU": 0.4320334242109407,
+        "sidewalk_recall": 0.9182452683687489,
+        "confusion": [
+          [
+            31707132,
+            187479,
+            568632,
+            116330,
+            8003,
+            93758,
+            544158,
+            8891
+          ],
+          [
+            532354,
+            2071869,
+            755049,
+            95923,
+            249410,
+            289413,
+            611422,
+            9
+          ],
+          [
+            740111,
+            367444,
+            23099928,
+            118501,
+            96771,
+            343715,
+            389915,
+            214
+          ],
+          [
+            125823,
+            23267,
+            151124,
+            209482,
+            11071,
+            33466,
+            71002,
+            0
+          ],
+          [
+            21942,
+            584571,
+            291361,
+            54105,
+            1280542,
+            57477,
+            908,
+            0
+          ],
+          [
+            1328421,
+            543457,
+            6043269,
+            247967,
+            127284,
+            12031277,
+            346036,
+            275
+          ],
+          [
+            866249,
+            18632,
+            164568,
+            46312,
+            162,
+            11286,
+            2002291,
+            5
+          ],
+          [
+            72401,
+            2043,
+            2486,
+            12044,
+            1315,
+            8111,
+            165,
+            4
+          ]
+        ]
+      },
+      "session_counts": {
+        "1rL8RTbI4jPqRkavZxrQbbM26iRfSLAH": [
+          14711,
+          276752
+        ],
+        "3ok1zz3n49UtV6i2AGMLv-2gBifNtc56": [
+          0,
+          602
+        ],
+        "4P1L1itAREhCiu6ZwFWRmOD5iCUdjcF3": [
+          0,
+          0
+        ],
+        "9e6t9GD8EEnQwpm-zYcFc8OjImoK2D7N": [
+          11549,
+          174627
+        ],
+        "AUTqqeGB74PPSAJ6waiz6prT8DEVf-A7": [
+          0,
+          0
+        ],
+        "ChcneDEXiD6dzznmQNtTnlVflFy2nK2s": [
+          113,
+          2996
+        ],
+        "J4PblHagnYNO09IdrDjQShle2Z0Dk-Yu": [
+          364,
+          5249
+        ],
+        "R-WZzQD8oC4jGO-iBhylUkbCU3DaxqeM": [
+          24727,
+          371519
+        ],
+        "RqOwmltcpedYcPhPygoVqCihidZ5LAiF": [
+          454,
+          26568
+        ],
+        "Y1bfx3vT3ky1BNxc2AjRe9Md2jbdvb6N": [
+          0,
+          0
+        ],
+        "_Syk0BTVCWUxQSKa-dSkzl0FBLj7a0RQ": [
+          285425,
+          757019
+        ],
+        "_UTPXBuzIizvDtKewwJIiK77VZU-h_cg": [
+          34873,
+          208997
+        ],
+        "bYAxqF9cHadDvQVpTVb2ShohXapW09g-": [
+          15182,
+          50731
+        ],
+        "edlFaCsuH_AXJsyV4q3dadoV-nh2lj7R": [
+          779,
+          9138
+        ],
+        "gI9i7jV_rKL5TyY9CoEI9gysGu1W2HXj": [
+          15418,
+          178622
+        ],
+        "hSdtCdi8DB_-2fMpHEFL6zsIpgdK5wVz": [
+          5618,
+          78587
+        ],
+        "iiEoSDUL0o0Pg3eejq0ktCBdfbWFqBbN": [
+          0,
+          0
+        ],
+        "oCoFhQBFW4tQ-Y6MYaOlsdtwHd4t3XdU": [
+          399452,
+          1478344
+        ],
+        "qFDP9gJDz4MyXNxjl6mIEPFCUb8n1guU": [
+          95233,
+          1380544
+        ],
+        "r7O3U6QanV_aqafpjva98r4ataD9BY50": [
+          0,
+          0
+        ],
+        "wXwTZnJHaWsMeYvf-hR0a3ZHrNXH3I0G": [
+          4721,
+          140656
+        ],
+        "wweXnLBKNzbCxRHgq6frkOOGKxM4zJ4A": [
+          7600,
+          78489
+        ],
+        "xTGvmcjzDX2cgYhUThR3KSsZIM1s5fCR": [
+          38789,
+          608968
+        ]
+      }
+    },
+    {
+      "model": "SwiftNet-R18",
+      "epoch": 10,
+      "sha256": "5bc6081ca88c89aa5f424aaa77ce4ee13a25d1760add0f0b95df1b69e134da16",
+      "road_to_sidewalk": 0.1081490863371267,
+      "sidewalk_precision": 0.8563269884557267,
+      "mIoU": 0.49158712609880906,
+      "sidewalk_recall": 0.8680234758353681,
+      "confusion": [
+        [
+          40286134,
+          96253,
+          433110,
+          94098,
+          7363,
+          232198,
+          881355,
+          31794
+        ],
+        [
+          1081623,
+          2328970,
+          630337,
+          67806,
+          188998,
+          798421,
+          713674,
+          18579
+        ],
+        [
+          1339000,
+          161931,
+          27636884,
+          71750,
+          87116,
+          1951238,
+          508097,
+          82851
+        ],
+        [
+          191932,
+          17910,
+          150874,
+          248618,
+          21032,
+          77384,
+          75889,
+          8288
+        ],
+        [
+          149083,
+          186441,
+          214000,
+          10605,
+          2135576,
+          144682,
+          869,
+          58272
+        ],
+        [
+          2550561,
+          128294,
+          3059874,
+          102826,
+          32106,
+          19840632,
+          426224,
+          17970
+        ],
+        [
+          959413,
+          14846,
+          147665,
+          38698,
+          1932,
+          84212,
+          2681939,
+          6340
+        ],
+        [
+          87680,
+          792,
+          1007,
+          9565,
+          0,
+          14743,
+          1032,
+          10046
+        ]
+      ],
+      "android_grid": {
+        "road_to_sidewalk": 0.10804201718442653,
+        "sidewalk_precision": 0.8564039864840823,
+        "mIoU": 0.49141769001412394,
+        "sidewalk_recall": 0.8677822864688506,
+        "confusion": [
+          [
+            31833693,
+            75879,
+            341705,
+            74077,
+            5847,
+            183211,
+            694743,
+            25228
+          ],
+          [
+            857777,
+            1838648,
+            497582,
+            53554,
+            149230,
+            630284,
+            563649,
+            14725
+          ],
+          [
+            1065371,
+            127641,
+            21830451,
+            56877,
+            68846,
+            1540619,
+            401214,
+            65580
+          ],
+          [
+            151893,
+            14086,
+            119013,
+            196379,
+            16416,
+            61018,
+            59857,
+            6573
+          ],
+          [
+            118655,
+            147097,
+            168822,
+            8348,
+            1687050,
+            114193,
+            694,
+            46047
+          ],
+          [
+            2024689,
+            101366,
+            2416051,
+            81259,
+            25388,
+            15668166,
+            336918,
+            14149
+          ],
+          [
+            761417,
+            11715,
+            116391,
+            30624,
+            1429,
+            66448,
+            2116466,
+            5015
+          ],
+          [
+            69204,
+            598,
+            818,
+            7474,
+            0,
+            11707,
+            805,
+            7963
+          ]
+        ]
+      },
+      "session_counts": {
+        "1rL8RTbI4jPqRkavZxrQbbM26iRfSLAH": [
+          21103,
+          276752
+        ],
+        "3ok1zz3n49UtV6i2AGMLv-2gBifNtc56": [
+          0,
+          602
+        ],
+        "4P1L1itAREhCiu6ZwFWRmOD5iCUdjcF3": [
+          0,
+          0
+        ],
+        "9e6t9GD8EEnQwpm-zYcFc8OjImoK2D7N": [
+          2575,
+          174627
+        ],
+        "AUTqqeGB74PPSAJ6waiz6prT8DEVf-A7": [
+          0,
+          0
+        ],
+        "ChcneDEXiD6dzznmQNtTnlVflFy2nK2s": [
+          505,
+          2996
+        ],
+        "J4PblHagnYNO09IdrDjQShle2Z0Dk-Yu": [
+          5,
+          5249
+        ],
+        "R-WZzQD8oC4jGO-iBhylUkbCU3DaxqeM": [
+          23057,
+          371519
+        ],
+        "RqOwmltcpedYcPhPygoVqCihidZ5LAiF": [
+          1558,
+          26568
+        ],
+        "Y1bfx3vT3ky1BNxc2AjRe9Md2jbdvb6N": [
+          0,
+          0
+        ],
+        "_Syk0BTVCWUxQSKa-dSkzl0FBLj7a0RQ": [
+          279222,
+          757019
+        ],
+        "_UTPXBuzIizvDtKewwJIiK77VZU-h_cg": [
+          21199,
+          208997
+        ],
+        "bYAxqF9cHadDvQVpTVb2ShohXapW09g-": [
+          18981,
+          50731
+        ],
+        "edlFaCsuH_AXJsyV4q3dadoV-nh2lj7R": [
+          1188,
+          9138
+        ],
+        "gI9i7jV_rKL5TyY9CoEI9gysGu1W2HXj": [
+          5177,
+          178622
+        ],
+        "hSdtCdi8DB_-2fMpHEFL6zsIpgdK5wVz": [
+          20,
+          78587
+        ],
+        "iiEoSDUL0o0Pg3eejq0ktCBdfbWFqBbN": [
+          0,
+          0
+        ],
+        "oCoFhQBFW4tQ-Y6MYaOlsdtwHd4t3XdU": [
+          143669,
+          1478344
+        ],
+        "qFDP9gJDz4MyXNxjl6mIEPFCUb8n1guU": [
+          76664,
+          1380544
+        ],
+        "r7O3U6QanV_aqafpjva98r4ataD9BY50": [
+          0,
+          0
+        ],
+        "wXwTZnJHaWsMeYvf-hR0a3ZHrNXH3I0G": [
+          3429,
+          140656
+        ],
+        "wweXnLBKNzbCxRHgq6frkOOGKxM4zJ4A": [
+          8759,
+          78489
+        ],
+        "xTGvmcjzDX2cgYhUThR3KSsZIM1s5fCR": [
+          23226,
+          608968
+        ]
+      }
+    },
+    {
+      "model": "PIDNet-S",
+      "epoch": 5,
+      "sha256": "8229df730802f2dea0e6e90be054c1bfc83713c16cce8baaa3137a28ee2f1e48",
+      "road_to_sidewalk": 0.06247194774284848,
+      "sidewalk_precision": 0.8150291214633072,
+      "mIoU": 0.41963737979126037,
+      "sidewalk_recall": 0.8687030540376955,
+      "confusion": [
+        [
+          40326530,
+          365133,
+          454280,
+          153006,
+          1940,
+          102096,
+          641596,
+          17724
+        ],
+        [
+          1049166,
+          3998004,
+          364112,
+          59511,
+          65966,
+          186175,
+          104836,
+          638
+        ],
+        [
+          1521378,
+          2126997,
+          27658521,
+          75931,
+          47999,
+          331448,
+          65060,
+          11533
+        ],
+        [
+          167861,
+          82212,
+          147994,
+          338159,
+          3192,
+          19905,
+          31191,
+          1413
+        ],
+        [
+          59416,
+          1394988,
+          81343,
+          29620,
+          1291475,
+          41396,
+          42,
+          1248
+        ],
+        [
+          2854548,
+          4605528,
+          5099753,
+          266640,
+          58120,
+          13236796,
+          35162,
+          1940
+        ],
+        [
+          2061936,
+          77126,
+          125267,
+          67360,
+          0,
+          7615,
+          1593377,
+          2364
+        ],
+        [
+          85189,
+          1354,
+          4353,
+          11534,
+          65,
+          10306,
+          634,
+          11430
+        ]
+      ],
+      "android_grid": {
+        "road_to_sidewalk": 0.06241237282184647,
+        "sidewalk_precision": 0.8151953632706508,
+        "mIoU": 0.4193579587857335,
+        "sidewalk_recall": 0.8679327042578371,
+        "confusion": [
+          [
+            31862396,
+            288810,
+            359189,
+            120698,
+            1582,
+            80710,
+            506909,
+            14089
+          ],
+          [
+            831937,
+            3156635,
+            287437,
+            46995,
+            52162,
+            147091,
+            82670,
+            522
+          ],
+          [
+            1222754,
+            1678545,
+            21834235,
+            60451,
+            38053,
+            261744,
+            51648,
+            9169
+          ],
+          [
+            132727,
+            64968,
+            116491,
+            266883,
+            2545,
+            15684,
+            24816,
+            1121
+          ],
+          [
+            48249,
+            1101152,
+            64034,
+            23232,
+            1020578,
+            32670,
+            39,
+            952
+          ],
+          [
+            2278113,
+            3636669,
+            4020204,
+            210397,
+            45926,
+            10447236,
+            27898,
+            1543
+          ],
+          [
+            1629632,
+            61235,
+            99015,
+            53315,
+            0,
+            6025,
+            1258387,
+            1896
+          ],
+          [
+            67282,
+            1075,
+            3447,
+            9044,
+            34,
+            8129,
+            510,
+            9048
+          ]
+        ]
+      },
+      "session_counts": {
+        "1rL8RTbI4jPqRkavZxrQbbM26iRfSLAH": [
+          5210,
+          276752
+        ],
+        "3ok1zz3n49UtV6i2AGMLv-2gBifNtc56": [
+          0,
+          602
+        ],
+        "4P1L1itAREhCiu6ZwFWRmOD5iCUdjcF3": [
+          0,
+          0
+        ],
+        "9e6t9GD8EEnQwpm-zYcFc8OjImoK2D7N": [
+          7041,
+          174627
+        ],
+        "AUTqqeGB74PPSAJ6waiz6prT8DEVf-A7": [
+          0,
+          0
+        ],
+        "ChcneDEXiD6dzznmQNtTnlVflFy2nK2s": [
+          696,
+          2996
+        ],
+        "J4PblHagnYNO09IdrDjQShle2Z0Dk-Yu": [
+          149,
+          5249
+        ],
+        "R-WZzQD8oC4jGO-iBhylUkbCU3DaxqeM": [
+          27595,
+          371519
+        ],
+        "RqOwmltcpedYcPhPygoVqCihidZ5LAiF": [
+          1010,
+          26568
+        ],
+        "Y1bfx3vT3ky1BNxc2AjRe9Md2jbdvb6N": [
+          0,
+          0
+        ],
+        "_Syk0BTVCWUxQSKa-dSkzl0FBLj7a0RQ": [
+          39928,
+          757019
+        ],
+        "_UTPXBuzIizvDtKewwJIiK77VZU-h_cg": [
+          46086,
+          208997
+        ],
+        "bYAxqF9cHadDvQVpTVb2ShohXapW09g-": [
+          15260,
+          50731
+        ],
+        "edlFaCsuH_AXJsyV4q3dadoV-nh2lj7R": [
+          1205,
+          9138
+        ],
+        "gI9i7jV_rKL5TyY9CoEI9gysGu1W2HXj": [
+          6001,
+          178622
+        ],
+        "hSdtCdi8DB_-2fMpHEFL6zsIpgdK5wVz": [
+          547,
+          78587
+        ],
+        "iiEoSDUL0o0Pg3eejq0ktCBdfbWFqBbN": [
+          0,
+          0
+        ],
+        "oCoFhQBFW4tQ-Y6MYaOlsdtwHd4t3XdU": [
+          85123,
+          1478344
+        ],
+        "qFDP9gJDz4MyXNxjl6mIEPFCUb8n1guU": [
+          35262,
+          1380544
+        ],
+        "r7O3U6QanV_aqafpjva98r4ataD9BY50": [
+          0,
+          0
+        ],
+        "wXwTZnJHaWsMeYvf-hR0a3ZHrNXH3I0G": [
+          1244,
+          140656
+        ],
+        "wweXnLBKNzbCxRHgq6frkOOGKxM4zJ4A": [
+          12308,
+          78489
+        ],
+        "xTGvmcjzDX2cgYhUThR3KSsZIM1s5fCR": [
+          79447,
+          608968
+        ]
+      }
+    }
+  ]
+}
