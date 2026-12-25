@@ -215,6 +215,7 @@ class Lab(private val activity: ComponentActivity,
         override val monocular=options.monocular
         val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,depthTest,options.nearTest,options.scanTest)
         override val nearTest=options.nearTest
+        override val nearRadius=options.settings.radius
         override val scanTest=options.scanTest
         @Volatile private var monitor:NearMonitor?=null
         fun truth(open:String) { monitor?.truth(open) }

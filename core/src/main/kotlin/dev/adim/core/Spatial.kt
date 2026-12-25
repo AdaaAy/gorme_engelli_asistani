@@ -118,37 +118,56 @@ object DepthProjector {
         fun at(p:Double)=if(values.isEmpty()) null else values[((values.size-1)*p).toInt()]
         return CentreDepth(n,values.size,at(.5),at(.1),at(.9))
     }
-    /** Middle three fifths of the image in nine cells. A tilt under about 20 degrees keeps the floor beyond 1.5 m. */
-    fun near(w:Int,h:Int,depth:Plane,conf:Plane?=null,k:Calibration?=null,view:View?=null,ground:Ground?=null):NearView {
+    /**
+     * Without a confirmed floor: middle three fifths of the image, distance along the camera axis, floor included.
+     * With it: the whole image, but only what stands in the body-width corridor, by horizontal distance.
+     * A tilted camera would otherwise report an eye-level object at 1.5 / cos(tilt) metres.
+     */
+    fun near(w:Int,h:Int,depth:Plane,conf:Plane?=null,k:Calibration?=null,view:View?=null,ground:Ground?=null,
+             radius:Float=.42f):NearView {
         val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
+        val space=if(ground!=null && k!=null && view!=null && view.horizon>=.35f) Triple(ground,k,view) else null
+        // Smoothed depth sinks below a shiny floor, so on its own it may only report a deep drop.
+        val drop=if(conf==null) -FloorGuard.DROP else -FloorGuard.HEIGHT
         var valid=0
         var total=0
         var near=0f
         var close=0f
         var cell=-1
-        for(j in 1..3) for(i in 1..3) {
+        for(j in 0..4) for(i in 0..4) {
+            val middle=j in 1..3 && i in 1..3
+            if(!middle && space==null) continue
             var n=0
+            var beside=0
             var a=0
             var b=0
             for (v in j*h/5 until (j+1)*h/5) for (u in i*w/5 until (i+1)*w/5) {
                 n++
                 val mm=data.getShort(depth.index(u,v)).toInt() and 65535
                 if(mm==0 || conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
-                valid++
-                if(mm>NearGuard.CLOSE_MM) continue
-                if(ground!=null && k!=null && view!=null) {
-                    val z=mm*.001f
-                    if(abs(ground.height(view.world((u-k.cx)*z/k.fx,(k.cy-v)*z/k.fy,z)))<FloorGuard.HEIGHT) continue
+                if(middle) valid++
+                var away=mm*.001f
+                if(space!=null) {
+                    val (g,c,pose)=space
+                    if(away>4f) continue
+                    val p=pose.world((u-c.cx)*away/c.fx,(c.cy-v)*away/c.fy,away)
+                    val dx=p.x-pose.origin.x
+                    val dz=p.z-pose.origin.z
+                    away=pose.ahead(dx,dz)
+                    val height=g.height(p)
+                    if(abs(pose.right(dx,dz))>radius) { beside++; continue }
+                    if(height>drop && height<FloorGuard.HEIGHT || height>2.2f) continue
                 }
-                if(mm<=NearGuard.LIMIT_MM) a++
-                if(mm<=NearGuard.CLOSE_MM) b++
+                if(away*1000<=NearGuard.LIMIT_MM) a++
+                if(away*1000<=NearGuard.CLOSE_MM) b++
             }
-            total+=n
-            val share=a.toFloat()/n.coerceAtLeast(1)
-            if(share>near) { near=share; cell=(j-1)*3+i-1 }
-            close=max(close,b.toFloat()/n.coerceAtLeast(1))
+            if(middle) total+=n
+            // An object reaching into the corridor must not be diluted by the part of the cell beside it.
+            val seen=max(n-beside,n/4).coerceAtLeast(1).toFloat()
+            if(a/seen>near) { near=a/seen; cell=j*5+i }
+            close=max(close,b/seen)
         }
-        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,ground!=null)
+        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,space!=null)
     }
     /** Pixels with confidence but no depth. A correctly matched pair should have almost none. */
     fun orphans(w:Int,h:Int,depth:Plane,conf:Plane):Int {

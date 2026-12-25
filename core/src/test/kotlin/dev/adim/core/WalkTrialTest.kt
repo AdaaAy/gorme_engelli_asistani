@@ -169,7 +169,7 @@ class WalkTrialTest {
     private val sure=Plane(java.nio.ByteBuffer.wrap(ByteArray(90*160) { -1 }),90,1)
     private fun floorFor(v:View,box:Float?=null)=FloorGuard().also { g ->
         for(i in 1..5) g.update(DepthProjector.decode(i*150*ms,90,160,depth(v,box),sure,k,v))
-    }.at(1,900*ms)
+    }.at(v,900*ms)
 
     @Test fun floorAloneIsNotAnObstacleWhenTheTabletLooksDown() {
         val v=tilted(40.0)
@@ -194,15 +194,75 @@ class WalkTrialTest {
         val table=buildList { for(i in -12..12) for(j in 4..20) add(Point(i*.05f,.35f,-j*.05f)) }
         val below=buildList { for(i in -12..12) for(j in 22..30) add(Point(i*.05f,0f,-j*.05f)) }
         for(i in 1..6) g.update(Cloud(i*150*ms,view(),table+below,.5f))
-        assertNull(g.at(1,900*ms)?.takeIf { it.level(Point(0f,0f,0f))>.1f })
+        assertNull(g.at(view(),900*ms)?.takeIf { it.level(Point(0f,0f,0f))>.1f })
         val f=FloorGuard()
         for(i in 1..6) f.update(Cloud(i*150*ms,view(),floor,.5f))
-        assertNotNull(f.at(1,s))
-        assertNull(f.at(2,s))
-        assertNull(f.at(1,5*s))
+        assertNotNull(f.at(view(),s))
+        assertNull(f.at(view(session=2),s))
+        assertNotNull(f.at(view(),8*s))
+        assertNull(f.at(view(x=1.7f),s))
+        assertNull(f.at(view(),12*s))
         val one=FloorGuard()
         one.update(Cloud(150*ms,view(),floor,.5f))
-        assertNull(one.at(1,200*ms))
+        assertNull(one.at(view(),200*ms))
+    }
+    @Test fun contradictedFloorIsDropped() {
+        val f=FloorGuard()
+        for(i in 1..6) f.update(Cloud(i*150*ms,view(),floor,.5f))
+        f.update(Cloud(s,view(),floor.map { Point(it.x,it.y+.18f,it.z) },.5f))
+        assertNull(f.at(view(),s+ms))
+    }
+    /** Upright boxes on the floor: centre x, front distance, half width, bottom, top. */
+    private fun room(v:View,vararg boxes:FloatArray):Plane {
+        val b=java.nio.ByteBuffer.allocate(90*160*2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for(y in 0 until 160) for(x in 0 until 90) {
+            val one=v.world((x-k.cx)/k.fx,(k.cy-y)/k.fy,1f)
+            val dy=one.y-1.3f
+            var z=if(dy< -.01f) -1.3f/dy else 6f
+            for(q in boxes) if(one.z<0) {
+                val at=-q[1]/one.z
+                if(at<z && abs(one.x*at-q[0])<q[2] && 1.3f+dy*at in q[3]..q[4]) z=at
+            }
+            b.putShort((z*1000).toInt().coerceIn(0,8000).toShort())
+        }
+        b.rewind()
+        return Plane(b,180,2)
+    }
+    private fun seen(v:View,vararg boxes:FloatArray)=DepthProjector.near(90,160,room(v,*boxes),null,k,v,assertNotNull(floorFor(v)))
+    @Test fun wideGapBetweenChairsDoesNotWarnButNarrowGapDoes() {
+        for(deg in listOf(20.0,35.0,50.0)) {
+            val v=tilted(deg)
+            fun gap(half:Float)=arrayOf(floatArrayOf(-half-.25f,1.2f,.25f,0f,.9f),floatArrayOf(half+.25f,1.2f,.25f,0f,.9f))
+            assertTrue(seen(v,*gap(.5f)).close<NearGuard.RAW_SHARE,"$deg wide")
+            assertTrue(seen(v,*gap(.3f)).near>=NearGuard.CORRIDOR_SHARE,"$deg narrow ${seen(v,*gap(.3f))}")
+        }
+    }
+    @Test fun distanceIsHorizontalWhenTheTabletLooksDown() {
+        val v=tilted(45.0)
+        val tall=floatArrayOf(0f,2f,.4f,0f,1.8f)
+        // Old rule: camera-axis depth of the upper part is under 1.5 m although the object is 2 m away.
+        assertTrue(DepthProjector.near(90,160,room(v,tall)).near>=NearGuard.FULL_SHARE)
+        assertEquals(0f,seen(v,tall).close)
+        assertTrue(seen(v,floatArrayOf(0f,1.4f,.4f,0f,1.8f)).near>=NearGuard.CORRIDOR_SHARE)
+    }
+    @Test fun commonObstaclesInTheCorridorStillWarn() {
+        for(deg in listOf(20.0,35.0,50.0)) for((name,q) in mapOf(
+            "low" to floatArrayOf(0f,1.1f,.25f,0f,.35f),
+            "pole" to floatArrayOf(0f,1.1f,.06f,0f,1.9f),
+            "left" to floatArrayOf(-.35f,1.1f,.12f,0f,.9f),
+            "wall" to floatArrayOf(0f,1.4f,2f,0f,2.4f))) {
+            val v=tilted(deg)
+            assertTrue(seen(v,q).near>=NearGuard.CORRIDOR_SHARE,"$name $deg ${seen(v,q)} old ${DepthProjector.near(90,160,room(v,q))}")
+        }
+    }
+    @Test fun deepDropWarnsAndSmoothedDipDoesNot() {
+        val v=tilted(45.0)
+        val g=assertNotNull(floorFor(v))
+        fun sunk(by:Float)=g.copy(c=g.c+by)
+        val z=depth(v)
+        assertEquals(0f,DepthProjector.near(90,160,z,null,k,v,sunk(.22f)).near)
+        assertTrue(DepthProjector.near(90,160,z,sure,k,v,sunk(.22f)).near>=NearGuard.RAW_SHARE)
+        assertTrue(DepthProjector.near(90,160,z,null,k,v,sunk(.35f)).near>=NearGuard.CORRIDOR_SHARE)
     }
     @Test fun oneFrameIsNotEnough() { assertTrue(run(scene(box(0f,1.3f,.15f)),frames=3).open.isEmpty()) }
     @Test fun walkingAwayOrANewAnchorEndsTheScan() {

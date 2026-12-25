@@ -111,7 +111,7 @@ class NearGuardTest {
         val full=DepthProjector.near(160,90,z)
         assertEquals(1f,full.valid)
         assertEquals(9f/32,full.near,.001f)
-        assertEquals(0,full.cell)
+        assertEquals(6,full.cell)
         val trusted=DepthProjector.near(160,90,z,Plane(conf,160,1))
         assertEquals(.5f,trusted.valid,.001f)
         assertEquals(NearView(0f,0f,0f,-1),DepthProjector.near(160,90,Plane(ByteBuffer.allocate(160*90*2),320,2)))

@@ -8,7 +8,7 @@ Tarih: 25 Aralık 2026. 0.9.5 kodu `main` ile birleştirildi. `main`'in güvenli
 |---|---|
 | ARCore ham derinliği | Tablette çalışıyor (SM-X210). 0.9.0'da dolu kareler bir zaman damgası kuralı yüzünden atılıyordu. |
 | Yakın engel uyarısı | Tablette denendi. Sandalye ve duvarda uyardı. |
-| Dur ve tara (açık taraf) | 0.9.4'te her tarafı kapalı gördü. 0.9.5'te düzeltildi, **tablette henüz denenmedi**. |
+| Dur ve tara (açık taraf) | 0.9.5'te uyarı boş alanda sustu. Zemin kaydı kaybolunca yanlış uyarı veriyordu, 0.9.6'da düzeltildi, **tablette henüz denenmedi**. |
 | GPS dönüş anonsu | Yazıldı, birim testleri geçti, **dışarıda hiç denenmedi**. |
 | Yüzey modeli (YOLO26n-sem 7. tur) | Çalışıyor ama sonucu geç geliyor. Taramada yalnız bir tarafı iptal edebilir. |
 

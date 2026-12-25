@@ -35,8 +35,8 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
 
     @Synchronized fun sample(t:Long,processed:Boolean,v:NearView) {
         if(!tracked) return
-        val near=v.near>=if(processed) FULL_SHARE else RAW_SHARE
-        val close=v.close>=if(processed) FULL_SHARE else RAW_SHARE
+        val near=v.near>=share(processed,v.floor)
+        val close=v.close>=share(processed,v.floor)
         val list=if(processed) full else raw
         list.addLast(Seen(t,near,close))
         while(list.first().t<t-RAW_WINDOW) list.removeFirst()
@@ -83,6 +83,9 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         const val CLOSE_MM=1800
         const val FULL_SHARE=.20f
         const val RAW_SHARE=.10f
+        /** Only obstacles inside the corridor remain once the floor is known, so less of a cell is enough. */
+        const val CORRIDOR_SHARE=.12f
+        fun share(processed:Boolean,floor:Boolean)=if(!processed) RAW_SHARE else if(floor) CORRIDOR_SHARE else FULL_SHARE
         const val VALID_SHARE=.5f
         // Processed depth arrives about 28 times a second, new raw depth about 7 times.
         private const val FULL_WINDOW=300_000_000L

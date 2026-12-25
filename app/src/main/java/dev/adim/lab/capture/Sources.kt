@@ -40,6 +40,7 @@ interface Sink {
     fun centre(row:String) {}
     fun testCloud(data:Cloud) {}
     val nearTest:Boolean get()=false
+    val nearRadius:Float get()=.42f
     fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) {}
     val scanTest:Boolean get()=false
     fun scan(cloud:Cloud,processed:Boolean) {}
@@ -307,7 +308,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
                 if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
                     DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
-                        floor.at(view.session,z.timestamp)))
+                        floor.at(view,z.timestamp),sink.nearRadius))
                 // Processed depth may only block a side, so five frames a second are enough.
                 if(sink.scanTest && start-lastScan>=200_000_000L) {
                     lastScan=start
@@ -354,7 +355,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     if(sink.nearTest) {
                         floor.update(data)
                         sink.near(false,frame.timestamp,z.timestamp,DepthProjector.near(z.width,z.height,z.planes[0].plane(),
-                            conf.planes[0].plane(),k,view,floor.at(view.session,z.timestamp)))
+                            conf.planes[0].plane(),k,view,floor.at(view,z.timestamp),sink.nearRadius))
                     }
                     if(sink.depthTest) {
                         val d=z.planes[0].plane()
