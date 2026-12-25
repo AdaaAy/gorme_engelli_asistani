@@ -109,15 +109,15 @@ class Signals(
     }
 
     /** Low priority speech. It never cuts anything, and the next warning flushes it. */
-    fun say(text:String,time:Long,allowed:()->Boolean,started:()->Unit) {
+    fun say(text:String,time:Long,allowed:()->Boolean,tag:String="route",started:()->Unit) {
         if(closed || !prefs.speech) return
         main.post {
             if(closed || !speaker || now()-time>250_000_000L || tts?.isSpeaking==true || !allowed()) return@post
             // Before speak, so a fast completion callback cannot arrive first.
             started()
-            val code=tts?.speak(text,TextToSpeech.QUEUE_ADD,null,"route-$time")
-            if(code!=TextToSpeech.SUCCESS) sentenceDone()
-            record("${now()},route_request_$code,route-$time")
+            val code=tts?.speak(text,TextToSpeech.QUEUE_ADD,null,"$tag-$time")
+            if(code!=TextToSpeech.SUCCESS && tag=="route") sentenceDone()
+            record("${now()},${tag}_request_$code,$tag-$time")
         }
     }
 

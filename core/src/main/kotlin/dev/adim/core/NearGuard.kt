@@ -6,7 +6,7 @@ package dev.adim.core
  * reach only sets the pace of the ticks and is never spoken.
  */
 data class NearView(val valid:Float,val near:Float,val close:Float,val cell:Int,val floor:Boolean=false,
-                    val stop:Float=near,val reach:Float?=null)
+                    val stop:Float=near,val reach:Float?=null,val tilt:Float?=null)
 
 enum class NearState(val message:String) {
     BLIND("Dur. Önümü göremiyorum"),
@@ -132,6 +132,6 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         private const val GAP=250_000_000L
         private const val BLIND_AFTER=600_000_000L
         private const val CLEAR_AFTER=1_000_000_000L
-        const val HEADER="time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state,floor,stop,reach,halt"
+        const val HEADER="time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state,floor,stop,reach,halt,tilt"
     }
 }

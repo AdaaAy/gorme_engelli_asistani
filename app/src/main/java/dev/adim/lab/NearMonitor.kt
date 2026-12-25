@@ -15,11 +15,13 @@ import java.io.Closeable
  */
 internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val showTilt:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
     private val voice=RouteVoice()
+    private val tilt=TiltGuide()
+    private var tooLow=false
     private val signals=Signals(ctx,Feedback(speech=true,tones=true,vibration=true),
         { log.row("signals",it) },info,gate={ _,_ -> true },sentenceDone=voice::finished)
     private val scan=if(options.scanTest) SideScan(options.settings.radius) else null
@@ -50,7 +52,8 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     fun sample(processed:Boolean,frame:Long,stamp:Long,v:NearView) {
         val t=now()
         guard.sample(t,processed,v)
-        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0},${v.stop},${v.reach ?: ""},${if(guard.stop) 1 else 0}")
+        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0},${v.stop},${v.reach ?: ""},${if(guard.stop) 1 else 0},${v.tilt?.toInt() ?: ""}")
+        v.tilt?.let { tilt.sample(t,it) }
     }
     fun scan(cloud:Cloud,processed:Boolean) {
         if(keepClouds) log.recordScan(cloud,if(processed) "full" else "raw")
@@ -91,6 +94,13 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
             show(state,stop)
         }
         if(guard.pulse(t)) signals.tick(t)
+        if(tilt.low!=tooLow) {
+            tooLow=tilt.low
+            log.row("events","$t,tilt_${if(tooLow) "LOW" else "OK"}")
+            showTilt(tooLow)
+        }
+        // Lowest priority: it waits for silence, and any warning cuts it.
+        if(!cue && tilt.due(t,state)) signals.say(TiltGuide.MESSAGE,t,{ guard.state!=NearState.NEAR },"tilt") { tilt.spoken(now()) }
         if(cue) {
             voice.warned(t)
             signals.offer(Alert(when(state) {
@@ -110,7 +120,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
             log.row("walk",listOf(t,guard.state,h.state,h.turn?.distance?.toInt(),h.turn?.delta,h.remaining,h.deviation,
                 h.accuracy,h.refresh).joinToString(",") { it?.toString() ?: "" })
             val text=voice.next(t,h,guard.state) ?: return
-            signals.say(text,t,{ voice.permits(now(),guard.state) },voice::started)
+            signals.say(text,t,{ voice.permits(now(),guard.state) },started=voice::started)
         } catch(e:Exception) {
             gps=null
             runCatching { source.close() }

@@ -238,6 +238,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             } }
             if(ui.scanTest) ScanPanel(ui.scan,mark)
             if(ui.pairDepth) PlacePanel(ui.pairStatus,mark)
+            if(ui.tooLow) Text(dev.adim.core.TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=colors.tertiary)
             Text("Tableti dik tut. Başlangıçta yavaşça sağa sola kaydır.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}

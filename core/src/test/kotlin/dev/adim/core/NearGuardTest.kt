@@ -216,4 +216,35 @@ class NearGuardTest {
             assertEquals(1600,g.plane.buf.getShort(g.plane.index(u,v)).toInt())
         }
     }
+
+    @Test fun tiltHintWaitsStaysQuietNearObstaclesAndRepeatsSlowly() {
+        val g=TiltGuide()
+        fun hold(from:Int,to:Int,deg:Float) { for(t in from until to step 100) g.sample(t*ms,deg) }
+        hold(0,900,60f)
+        assertFalse(g.due(900*ms,NearState.WATCH))
+        hold(900,1200,60f)
+        assertTrue(g.due(1200*ms,NearState.WATCH) && g.due(1200*ms,NearState.BLIND))
+        assertFalse(g.due(1200*ms,NearState.NEAR))
+        // Not started yet, so it is offered again. After that it rests.
+        assertTrue(g.due(1250*ms,NearState.WATCH))
+        g.spoken(1250*ms)
+        hold(1300,9200,60f)
+        assertFalse(g.due(9200*ms,NearState.WATCH))
+        hold(9200,9400,47f)
+        assertTrue(g.low && g.due(9400*ms,NearState.WATCH))
+        // An old angle is no reason to speak.
+        assertFalse(g.due(10200*ms,NearState.WATCH))
+        hold(10200,10400,40f)
+        assertFalse(g.low)
+        hold(10400,20000,-60f)
+        assertFalse(g.low)
+    }
+    @Test fun tiltIsMeasuredDownwards() {
+        fun view(deg:Double):View { val c=kotlin.math.cos(Math.toRadians(deg)).toFloat(); val s=kotlin.math.sin(Math.toRadians(deg)).toFloat()
+            return View(floatArrayOf(1f,0f,0f,0f,0f,c,-s,0f,0f,s,c,0f,0f,1.3f,0f,1f),1) }
+        assertEquals(50f,view(50.0).tilt,.1f)
+        assertEquals(-20f,view(-20.0).tilt,.1f)
+        // Looking down means that the axis reaches lower points.
+        assertTrue(view(50.0).world(0f,0f,1f).y<1.3f)
+    }
 }

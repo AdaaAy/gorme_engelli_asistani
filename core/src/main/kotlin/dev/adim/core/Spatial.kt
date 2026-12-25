@@ -12,6 +12,8 @@ class View(matrix: FloatArray, val session: Int) {
     init { require(pose.size == 16 && pose.all { it.isFinite() }) }
     val origin = Point(pose[12],pose[13],pose[14])
     val horizon = hypot(pose[8],pose[10])
+    /** Degrees the camera looks below the horizon. */
+    val tilt get()=Math.toDegrees(atan2(pose[9],horizon).toDouble()).toFloat()
     val fx = -pose[8]/horizon.coerceAtLeast(.001f)
     val fz = -pose[10]/horizon.coerceAtLeast(.001f)
     fun ahead(dx: Float,dz: Float) = dx*fx + dz*fz
@@ -186,7 +188,7 @@ object DepthProjector {
             val first=bins.indexOfFirst { sum+=it; sum>0 && sum/seen>=limit }
             if(first>=0) reach=min(reach ?: 9f,(first+1)*.1f)
         }
-        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,space!=null,stop,reach)
+        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,space!=null,stop,reach,view?.tilt)
     }
     /** Pixels with confidence but no depth. A correctly matched pair should have almost none. */
     fun orphans(w:Int,h:Int,depth:Plane,conf:Plane):Int {
