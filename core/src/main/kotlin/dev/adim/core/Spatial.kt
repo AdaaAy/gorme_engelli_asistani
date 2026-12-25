@@ -16,6 +16,11 @@ class View(matrix: FloatArray, val session: Int) {
     val fz = -pose[10]/horizon.coerceAtLeast(.001f)
     fun ahead(dx: Float,dz: Float) = dx*fx + dz*fz
     fun right(dx: Float,dz: Float) = -dx*fz + dz*fx
+    /** Inverse of [world]: camera axes with positive depth forward. */
+    fun local(p:Point):Point {
+        val dx=p.x-origin.x; val dy=p.y-origin.y; val dz=p.z-origin.z
+        return Point(dx*pose[0]+dy*pose[1]+dz*pose[2],dx*pose[4]+dy*pose[5]+dz*pose[6],-(dx*pose[8]+dy*pose[9]+dz*pose[10]))
+    }
     fun world(x: Float,y: Float,z: Float) = Point(
         origin.x + pose[0]*x + pose[4]*y - pose[8]*z,
         origin.y + pose[1]*x + pose[5]*y - pose[9]*z,
@@ -133,6 +138,10 @@ object DepthProjector {
         var total=0
         var near=0f
         var close=0f
+        var stop=0f
+        var reach:Float?=null
+        val limit=NearGuard.share(conf==null,space!=null)
+        val bins=IntArray(NearGuard.CLOSE_MM/100)
         var cell=-1
         for(j in 0..4) for(i in 0..4) {
             val middle=j in 1..3 && i in 1..3
@@ -141,33 +150,43 @@ object DepthProjector {
             var beside=0
             var a=0
             var b=0
+            var c=0
+            bins.fill(0)
             for (v in j*h/5 until (j+1)*h/5) for (u in i*w/5 until (i+1)*w/5) {
                 n++
                 val mm=data.getShort(depth.index(u,v)).toInt() and 65535
                 if(mm==0 || conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
                 if(middle && mm<=NearGuard.RANGE_MM) valid++
                 var away=mm*.001f
+                // Without a known floor, or at a drop, the whole 1.5 m calls for a stop.
+                var early=space==null
                 if(space!=null) {
-                    val (g,c,pose)=space
+                    val (g,cal,pose)=space
                     if(away>4f) continue
-                    val p=pose.world((u-c.cx)*away/c.fx,(c.cy-v)*away/c.fy,away)
+                    val p=pose.world((u-cal.cx)*away/cal.fx,(cal.cy-v)*away/cal.fy,away)
                     val dx=p.x-pose.origin.x
                     val dz=p.z-pose.origin.z
                     away=pose.ahead(dx,dz)
                     val height=g.height(p)
                     if(abs(pose.right(dx,dz))>radius) { beside++; continue }
                     if(height>drop && height<FloorGuard.HEIGHT || height>2.2f) continue
+                    early=height<=drop
                 }
                 if(away*1000<=NearGuard.LIMIT_MM) a++
-                if(away*1000<=NearGuard.CLOSE_MM) b++
+                if(away*1000<=if(early) NearGuard.LIMIT_MM else NearGuard.STOP_MM) c++
+                if(away*1000<=NearGuard.CLOSE_MM) { b++; bins[(away*10).toInt().coerceIn(0,bins.size-1)]++ }
             }
             if(middle) total+=n
             // An object reaching into the corridor must not be diluted by the part of the cell beside it.
             val seen=max(n-beside,n/4).coerceAtLeast(1).toFloat()
             if(a/seen>near) { near=a/seen; cell=j*5+i }
             close=max(close,b/seen)
+            stop=max(stop,c/seen)
+            var sum=0
+            val first=bins.indexOfFirst { sum+=it; sum>0 && sum/seen>=limit }
+            if(first>=0) reach=min(reach ?: 9f,(first+1)*.1f)
         }
-        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,space!=null)
+        return NearView(valid.toFloat()/total.coerceAtLeast(1),near,close,cell,space!=null,stop,reach)
     }
     /** Pixels with confidence but no depth. A correctly matched pair should have almost none. */
     fun orphans(w:Int,h:Int,depth:Plane,conf:Plane):Int {

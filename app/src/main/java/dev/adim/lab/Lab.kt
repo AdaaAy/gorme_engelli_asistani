@@ -43,7 +43,7 @@ data class Ui(
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
-    val nearTest:Boolean=false,val near:NearState?=null,
+    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint()
 )
 
@@ -54,6 +54,7 @@ private fun Mask.overlay(): Bitmap {
     return Bitmap.createBitmap(IntArray(data.size) { colors[data[it].toInt()] },width,height,Bitmap.Config.ARGB_8888)
 }
 
+internal val measurePlaces=listOf("TABLE","WALL").flatMap { o -> listOf(200,150,100).map { "${o}_$it" } }
 private val openSides=listOf("NONE","LEFT","CENTRE","RIGHT","LEFT+CENTRE","LEFT+RIGHT","CENTRE+RIGHT","LEFT+CENTRE+RIGHT")
 
 class Lab(private val activity: ComponentActivity,
@@ -83,6 +84,14 @@ class Lab(private val activity: ComponentActivity,
             ui.update { it.copy(incidents=if(value=="undo") stack.dropLast(1) else stack+value) }
             return
         }
+        if(value!=null && value.startsWith("at:")) {
+            val place=value.removePrefix("at:")
+            if(run.options.pairDepth && place in measurePlaces) {
+                run.log.row("events","${now()},at_$place")
+                ui.update { it.copy(marker=null,feedback="İşaretlendi. 5 saniye bekle.") }
+            }
+            return
+        }
         if (!run.ar || run.options.accessible || value !in listOf(null,"target","control","left","right","centre","blocked")) return
         run.log.row("events","${now()},mark_${value ?: "end"}")
         ui.update { it.copy(marker=value) }
@@ -94,10 +103,11 @@ class Lab(private val activity: ComponentActivity,
         require(!options.compareDepth || (ar && !options.monocular && !options.guiding && !options.accessible))
         require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || options.scanTest && model==Model.LIVE)))
         require(!options.scanTest || options.nearTest)
+        require(!options.pairDepth || options.nearTest && !options.scanTest && model==null)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
         val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
-            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,scanTest=options.scanTest,rgbOnly=clip?.rgbOnly ?: !ar,
+            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
             monoStatus=if(options.monocular) "AR noktaları bekleniyor" else null)
         try {
@@ -190,7 +200,7 @@ class Lab(private val activity: ComponentActivity,
                     score.p95?.let { "P95 $it ms" }, "Isınma sonrası ${score.samples} kare").joinToString(" · ")
                 messages+=score.summary
             }
-            monitor?.let { messages+="Engel uyarısı ${it.warnings} kez başladı. Kaçırılan engel sayılmadı." }
+            monitor?.let { messages+="Engel ${it.warnings} kez görüldü, ${it.stops} kez \"Dur\" dendi. Kaçırılan engel sayılmadı." }
             meter?.snapshot(now())?.let { d ->
                 val total=d.count(DepthEvent.RAW)
                 messages+="Ham derinlik $total kare · Nokta içeren ${d.usableFrames} kare"
@@ -213,7 +223,10 @@ class Lab(private val activity: ComponentActivity,
         @Volatile var firstFrame=0L
         @Volatile var disabled=false
         override val monocular=options.monocular
-        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,depthTest,options.nearTest,options.scanTest)
+        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,depthTest,options.nearTest,options.scanTest,options.pairDepth)
+        override val pairDepth=options.pairDepth
+        private val trial=if(options.pairDepth) DepthTrial(activity,{ log.row("pair",it) },{ log.row("events","${now()},$it") },
+            log::recordScan) { text -> show { it.copy(pairStatus=text) } } else null
         override val nearTest=options.nearTest
         override val nearRadius=options.settings.radius
         override val scanTest=options.scanTest
@@ -322,6 +335,7 @@ class Lab(private val activity: ComponentActivity,
             }
             val extras=buildMap {
                 if(monocular) put("DAV2",if(options.outdoor) "outdoor-238.onnx" else "dav2-q8.onnx")
+                if(options.pairDepth) { put("RELATIVE","dav2-q8.onnx"); put("OUTDOOR","outdoor-238.onnx") }
                 if(mode.nn && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
@@ -333,8 +347,9 @@ class Lab(private val activity: ComponentActivity,
             }
             if(nearTest) {
                 log.row("near",NearGuard.HEADER)
+                if(pairDepth) log.row("pair",DepthTrial.HEADER)
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
-                    { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } }) { state -> show { it.copy(near=state) } }
+                    { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -462,6 +477,7 @@ class Lab(private val activity: ComponentActivity,
             }
             log.record(f) { value -> show { it.copy(saved=value) } }
             if(monocular) reconstruct(f)
+            trial?.offer(f,thermal)
             if (model == null || disabled) {
                 show { it.copy(image=f.rgb, measuredAt=f.captured ?: f.arrival) }
                 return
@@ -630,6 +646,7 @@ class Lab(private val activity: ComponentActivity,
             meter?.let { val t=now(); log.row("diagnostics",it.snapshot(t).csv(t)) }
             observer?.close()
             monitor?.close()
+            trial?.close()
             val closing=depthWorker?.submit { depthEngine?.close() }
             depthWorker?.shutdown()
             inference.execute { try { engine?.close(); closing?.get() } finally { log.finish(outcome,finished) } }

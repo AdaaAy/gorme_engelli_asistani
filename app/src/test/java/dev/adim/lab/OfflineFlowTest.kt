@@ -169,6 +169,45 @@ class OfflineFlowTest {
         }
     }
 
+    @Test fun depthComparisonKeepsWarningAndRecordsPlacesFromTheStart() {
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity=controller.get()
+        var sink:dev.adim.lab.capture.Sink?=null
+        val lab=Lab(activity,depthSource={ sink=it; Closeable {} })
+        try {
+            lab.start(null,true,false,false,options=FieldOptions(compareDepth=true,previewAR=true,nearTest=true,pairDepth=true))
+            await(lab) { sink!=null }
+            val s=sink!!
+            assertTrue(s.pairDepth && s.nearTest && !s.scanTest && !s.monocular)
+            s.tracking(true,"test")
+            val view=dev.adim.core.View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
+            s.scan(dev.adim.core.Cloud(1_000_000L,view,emptyList(),0f),false)
+            fun feed(stop:Float) = repeat(12) { i ->
+                s.near(true,i+1L,i+1L,dev.adim.core.NearView(1f,.6f,.7f,4,true,stop,1.2f))
+                ShadowSystemClock.advanceBy(Duration.ofMillis(33))
+            }
+            feed(0f)
+            await(lab) { lab.ui.value.near==dev.adim.core.NearState.NEAR }
+            assertFalse(lab.ui.value.nearStop)
+            feed(.6f)
+            await(lab) { lab.ui.value.nearStop }
+            lab.mark("at:TABLE_150")
+            lab.mark("at:../x")
+            lab.stop()
+            await(lab) { lab.ui.value.written!=null }
+            assertNull(lab.ui.value.error)
+            val dir=File(dev.adim.lab.data.root(activity),lab.ui.value.written!!)
+            val events=File(dir,"events.csv").readLines()
+            assertEquals(1,events.count { ",at_" in it })
+            assertTrue(events.any { it.endsWith(",halt_ON") })
+            assertEquals(1,File(dir,"scan").listFiles()!!.size)
+            assertTrue(File(dir,"pair.csv").readLines().first().startsWith("time_ns,frame_ns,model"))
+        } finally {
+            lab.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun backgroundStopsRecordingAndPreservesPartialClip() = scenario { lab,activity ->
         lab.pause()
         ShadowSystemClock.advanceBy(Duration.ofSeconds(31))

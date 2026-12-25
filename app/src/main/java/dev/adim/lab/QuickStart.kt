@@ -191,6 +191,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
+                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true,pairDepth=true))}),
                         if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
                         live(Model.LIVE,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
                     }
@@ -226,7 +227,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         ui.nearTest -> {
             Text("${if(ui.scanTest) "Rota ve tarama" else "Engel uyarısı"} denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
             Text(when(ui.near) {
-                NearState.NEAR -> "Dur. Önünde engel var"
+                NearState.NEAR -> if(ui.nearStop) "Dur. Önünde engel var" else "Yaklaşık 1,5 metre içinde bir şey var"
                 NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
                 else -> "Dur. Önümü göremiyorum"
             },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
@@ -236,6 +237,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                 Text(listOfNotNull(r.remaining?.let { "Kalan $it m" },r.accuracy?.let { "GPS ±$it m" }).joinToString(" · "),color=colors.onSurfaceVariant)
             } }
             if(ui.scanTest) ScanPanel(ui.scan,mark)
+            if(ui.pairDepth) PlacePanel(ui.pairStatus,mark)
             Text("Tableti dik tut. Başlangıçta yavaşça sağa sola kaydır.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}

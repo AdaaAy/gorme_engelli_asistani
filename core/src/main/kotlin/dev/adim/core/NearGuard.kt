@@ -1,7 +1,12 @@
 package dev.adim.core
 
-/** Shares are 0..1. near and close are the fullest of nine cells, so a narrow obstacle is not averaged away. */
-data class NearView(val valid:Float,val near:Float,val close:Float,val cell:Int,val floor:Boolean=false)
+/**
+ * Shares are 0..1. near and close are the fullest of the cells, so a narrow obstacle is not averaged away.
+ * stop is the share that calls for "Dur". Unless the source knows better, everything near does.
+ * reach only sets the pace of the ticks and is never spoken.
+ */
+data class NearView(val valid:Float,val near:Float,val close:Float,val cell:Int,val floor:Boolean=false,
+                    val stop:Float=near,val reach:Float?=null)
 
 enum class NearState(val message:String) {
     BLIND("Dur. Önümü göremiyorum"),
@@ -13,11 +18,12 @@ enum class NearState(val message:String) {
  * Trial obstacle warning. It can only add a warning: no state means the path is clear.
  * Either raw or processed depth may raise NEAR. Leaving NEAR or BLIND needs a full second of
  * fresh depth without anything near, so losing data never counts as the obstacle going away.
+ * NEAR has two steps: ticks from 1.5 m, and the spoken stop from about 1 m.
  * On a shiny or plain surface smoothed depth stays full of invented values. It only counts as
  * seeing while measured raw depth supports it.
  */
 class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
-    private data class Seen(val t:Long,val near:Boolean,val close:Boolean)
+    private data class Seen(val t:Long,val near:Boolean,val close:Boolean,val stop:Boolean,val reach:Float?)
     private val raw=ArrayDeque<Seen>()
     private val full=ArrayDeque<Seen>()
     private var tracked=false
@@ -26,7 +32,12 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     private var clearSince:Long?=null
     private var changedAt=start
     private var cuedAt:Long?=null
+    private var stopSeen=0L
+    private var pulsedAt:Long?=null
     var state=NearState.BLIND
+        private set
+    /** Only true in NEAR. */
+    var stop=false
         private set
 
     @Synchronized fun tracking(ok:Boolean) {
@@ -40,8 +51,10 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         if(!tracked) return
         val near=v.near>=share(processed,v.floor)
         val close=v.close>=share(processed,v.floor)
+        val halt=v.stop>=share(processed,v.floor)
+        if(halt) stopSeen=t
         val list=if(processed) full else raw
-        list.addLast(Seen(t,near,close))
+        list.addLast(Seen(t,near,close,halt,v.reach))
         while(list.first().t<t-RAW_WINDOW) list.removeFirst()
         if(!processed && v.valid>=MEASURED_SHARE) measuredAt=t
         if(close || !measured(t)) clearSince=null
@@ -58,6 +71,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     /** Returns true when the current state should be announced. Must be called regularly. */
     @Synchronized fun tick(t:Long):Boolean {
         update(t)
+        if(state==NearState.NEAR && !stop) return false
         val sent=cuedAt
         val repeat=when(state) { NearState.NEAR -> 1_500_000_000L; NearState.BLIND -> blindRepeat; NearState.WATCH -> Long.MAX_VALUE }
         if(sent!=null && sent>=changedAt && t-sent<repeat) return false
@@ -65,27 +79,42 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         return true
     }
 
+    /** One tick is due. Faster as the obstacle comes closer, silent once the stop is spoken. */
+    @Synchronized fun pulse(t:Long):Boolean {
+        if(state!=NearState.NEAR || stop) return false
+        val reach=(raw+full).filter { t-it.t<=RAW_WINDOW }.mapNotNull { it.reach }.minOrNull() ?: 1.5f
+        val pause=(350+(reach-1f).coerceIn(0f,.5f)*1300).toLong()*1_000_000L
+        if(pulsedAt?.let { t-it<pause }==true) return false
+        pulsedAt=t
+        return true
+    }
+
     private fun update(t:Long) {
         val fresh=(validAt?.let { t-it<=BLIND_AFTER } ?: false) && measured(t)
         val next=when {
-            confirmed(raw,t,RAW_WINDOW) || confirmed(full,t,FULL_WINDOW) -> NearState.NEAR
+            confirmed(raw,t,RAW_WINDOW) { it.near } || confirmed(full,t,FULL_WINDOW) { it.near } -> NearState.NEAR
             !fresh -> NearState.BLIND
             state!=NearState.WATCH && clearSince.let { it==null || t-it<CLEAR_AFTER } -> state
             else -> NearState.WATCH
         }
         if(next!=state) { state=next; changedAt=t }
+        if(state!=NearState.NEAR) stop=false
+        else if(confirmed(raw,t,RAW_WINDOW) { it.stop } || confirmed(full,t,FULL_WINDOW) { it.stop }) {
+            if(!stop) { stop=true; changedAt=t }
+        } else if(t-stopSeen>=CLEAR_AFTER) stop=false
     }
 
     private fun measured(t:Long)=measuredAt?.let { t-it<=MEASURED_FOR } ?: false
-    private fun confirmed(list:ArrayDeque<Seen>,t:Long,window:Long):Boolean {
+    private fun confirmed(list:ArrayDeque<Seen>,t:Long,window:Long,hit:(Seen)->Boolean):Boolean {
         val recent=list.filter { t-it.t<=window }
-        val hits=recent.filter { it.near }
+        val hits=recent.filter(hit)
         return hits.size>=3 && hits.size*3>=recent.size*2 && hits.last().t-hits.first().t>=SPAN
     }
 
     companion object {
         const val LIMIT_MM=1500
         const val CLOSE_MM=1800
+        const val STOP_MM=1000
         const val FULL_SHARE=.20f
         const val RAW_SHARE=.10f
         /** Only obstacles inside the corridor remain once the floor is known, so less of a cell is enough. */
@@ -103,6 +132,6 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         private const val GAP=250_000_000L
         private const val BLIND_AFTER=600_000_000L
         private const val CLEAR_AFTER=1_000_000_000L
-        const val HEADER="time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state,floor"
+        const val HEADER="time_ns,source,frame_ns,depth_ns,valid,near,close,cell,state,floor,stop,reach,halt"
     }
 }

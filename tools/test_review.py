@@ -77,6 +77,22 @@ class TestReview(unittest.TestCase):
             self.assertIn('uyarısı 1.0 sn, göremiyorum 2.0 sn, sessiz ölçüm 3.0 sn',text)
             self.assertIn('5.0. sn uyarı başladı, merkezde ölçülen 1.43 m',text)
 
+    def test_pair_report_compares_methods_after_a_mark(self):
+        from review import pair_report, ALLOWED
+        self.assertTrue(ALLOWED.fullmatch('pair.csv'))
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)
+            (p/'events.csv').write_text("time_ns,event\n1000000000,at_TABLE_150\n")
+            (p/'distance.csv').write_text("time_ns,source,median_mm\n500000000,FULL,900\n2000000000,FULL,4100\n2100000000,RAW,\n")
+            (p/'near.csv').write_text("time_ns,source,floor,reach\n2000000000,FULL,1,1.7\n")
+            (p/'pair.csv').write_text("time_ns,model,anchor,floor,centre_mm,reach_m\n2000000000,RELATIVE,RAW,1,1650,1.5\n9000000000,RELATIVE,RAW,1,9999,9.9\n")
+            lines=[]
+            pair_report(p,lines)
+            text='\n'.join(lines)
+            self.assertIn('| TABLE_150 | ARCore işlenmiş | 1 | 1 | 4.10 | 1.7 |',text)
+            self.assertIn('| TABLE_150 | ARCore ham | 1 | 0 | — | — |',text)
+            self.assertIn('| TABLE_150 | RELATIVE / RAW | 1 | 1 | 1.65 | 1.5 |',text)
+
     def test_scan_report_flags_a_closed_side(self):
         from review import scan_report, walk_report, ALLOWED
         self.assertTrue(ALLOWED.fullmatch('scan.csv') and ALLOWED.fullmatch('walk.csv'))

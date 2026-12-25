@@ -22,7 +22,7 @@ MODELS = (*LEGACY,'SWIFT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|pair|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -616,8 +616,40 @@ def near_report(run,lines):
             before=[m for at,m in centre if 0<=t-at<=300_000_000]
             lines.append(f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkezde ölçülen {before[-1]/1000:.2f} m." if before
                          else f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkez ölçümü yok.")
+    halts=[int(r['time_ns']) for r in rows(run,'events') if r['event']=='halt_ON']
+    if halts:
+        lines.append('- "Dur" denen anlar: '+', '.join(f"{(t-start)/1e9:.1f}. sn" for t in halts)+'.')
     lines.append('')
     lines.append("Sessiz ölçüm yolun boş olduğunu göstermez. Kaçırılan engeller yalnız gözlemci notuyla bulunur.")
+
+
+def pair_report(run,lines):
+    """Depth of each method in the five seconds after an observer mark, against the taped distance."""
+    marks=[(int(r['time_ns']),r['event'][3:]) for r in rows(run,'events') if r['event'].startswith('at_')]
+    pairs=rows(run,'pair')
+    if not marks and not pairs:
+        return
+    lines+=['','### Derinlik karşılaştırması','',
+            '| Yer | Yöntem | Kare | Ölçülen | Merkez ortanca (m) | Koridorda en yakın (m) |','|---|---|---:|---:|---:|---:|']
+    table={}
+    for r in rows(run,'distance'):
+        if r['source'] in ('RAW','FULL'):
+            table.setdefault('ARCore '+('ham' if r['source']=='RAW' else 'işlenmiş'),[]).append((int(r['time_ns']),r['median_mm'],None))
+    for r in rows(run,'near'):
+        table.setdefault('ARCore '+('ham' if r['source']=='RAW' else 'işlenmiş'),[]).append((int(r['time_ns']),None,r.get('reach') if r.get('floor')=='1' else ''))
+    for r in pairs:
+        table.setdefault(f"{r['model']} / {r['anchor']}",[]).append((int(r['time_ns']),r['centre_mm'],r['reach_m'] if r['floor']=='1' else ''))
+    for t,place in marks:
+        for name,group in table.items():
+            inside=[x for x in group if 0<=x[0]-t<=5_000_000_000]
+            centre=[x[1] for x in inside if x[1] is not None]
+            seen=[int(x)/1000 for x in centre if x]
+            reach=[float(x[2]) for x in inside if x[2]]
+            lines.append(f"| {place} | {name} | {len(centre)} | {len(seen)} | "
+                         f"{f'{pct(seen,.5):.2f}' if seen else '—'} | {f'{pct(reach,.5):.1f}' if reach else '—'} |")
+    lines.append('')
+    lines.append('Yer adı metreyle ölçülen santimetreyi içerir. Merkez kamera ekseni boyunca, koridor yatay ölçülür. '
+                 'NONE, modelin ARCore ölçeği olmadan verdiği metredir. Bu ölçümler uyarıya girmez.')
 
 
 def scan_report(run,lines):
@@ -693,6 +725,7 @@ def summary(folder):
         rejected_report(run,lines)
         distance_report(run,lines)
         near_report(run,lines)
+        pair_report(run,lines)
         walk_report(run,lines)
         scan_report(run,lines)
         experiments(run,lines)

@@ -26,7 +26,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val captured: Long?,
-                  val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList())
+                  val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList(),
+                  val raw:Cloud?=null,val ground:Ground?=null)
 
 data class DepthDiagnostic(val time:Long,val frame:Long=0,val depth:Long?=null,
     val status:String,val tracking:String="",val rawSupported:Boolean?=null,
@@ -36,6 +37,8 @@ interface Sink {
     val meter:DepthMeter? get()=null
     val compareDepth:Boolean get()=false
     val depthTest:Boolean get()=false
+    /** Measure single-camera depth next to ARCore. Never used by a warning. */
+    val pairDepth:Boolean get()=false
     fun rejected(frame:RejectedDepth) {}
     fun centre(row:String) {}
     fun testCloud(data:Cloud) {}
@@ -138,6 +141,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     private var lastFullStamp=0L
     private var lastScan=0L
     private val floor=FloorGuard()
+    private var lastRaw:Cloud?=null
     private val thread = Thread(::read, "adim-raw-depth").apply { start() }
 
     private fun read() {
@@ -244,7 +248,9 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val dims=intr.imageDimensions
                     val lens=view?.let { Lens(it,Calibration(focal[0],focal[1],center[0],center[1]),dims[0],dims[1],degrees) }
                     val ts=f.timestamp
-                    val samples=if(sink.monocular && view!=null) sparse(f,cameraPose.inverse()) else emptyList()
+                    val samples=if((sink.monocular || sink.pairDepth) && view!=null) sparse(f,cameraPose.inverse()) else emptyList()
+                    val measured=lastRaw.takeIf { sink.pairDepth }
+                    val ground=if(sink.pairDepth && view!=null) floor.at(view,ts) else null
                     val img=f.acquireCameraImage()
                     lastRgb=start
                     converting.set(true)
@@ -252,7 +258,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         try {
                             img.use {
                                 if (alive.get()) sink.frame(Sample(img.rgb().oriented(degrees),img.timestamp,
-                                    start,capture(img.timestamp,start,realtime),lens,ts,samples))
+                                    start,capture(img.timestamp,start,realtime),lens,ts,samples,measured,ground))
                             }
                         } catch (e:Exception) {
                             if (alive.get()) sink.fail(e)
@@ -310,7 +316,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
                         floor.at(view,z.timestamp),sink.nearRadius))
                 // Processed depth may only block a side, so five frames a second are enough.
-                if(sink.scanTest && start-lastScan>=200_000_000L) {
+                if((sink.scanTest || sink.pairDepth) && start-lastScan>=200_000_000L) {
                     lastScan=start
                     sink.scan(DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view),true)
                 }
@@ -365,7 +371,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         note("RAW",DepthProjector.centre(z.width,z.height,d,c),DepthProjector.orphans(z.width,z.height,d,c))
                         note("RAW_ANY",DepthProjector.centre(z.width,z.height,d))
                     }
-                    if(sink.scanTest) sink.scan(data,false)
+                    if(sink.pairDepth) lastRaw=data
+                    if(sink.scanTest || sink.pairDepth) sink.scan(data,false)
                     // A frame-matched pair is measured but never enters the alert chain.
                     if(pairing==DepthPairing.EXACT) sink.cloud(data,start,cameraTime?.minus(offset))
                     else sink.testCloud(data)

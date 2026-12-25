@@ -15,7 +15,7 @@ import java.io.Closeable
  */
 internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val show:(NearState)->Unit):Closeable {
+                           private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
@@ -27,9 +27,13 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     @Volatile var semantic:Semantics?=null
     @Volatile private var rescan=false
     @Volatile private var shown="PENDING"
+    private val keepClouds=options.pairDepth
     private var last:NearState?=null
+    private var stopped=false
     private var scanLog=0L
     var warnings=0
+        private set
+    var stops=0
         private set
 
     init {
@@ -46,16 +50,17 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     fun sample(processed:Boolean,frame:Long,stamp:Long,v:NearView) {
         val t=now()
         guard.sample(t,processed,v)
-        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0}")
+        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0},${v.stop},${v.reach ?: ""},${if(guard.stop) 1 else 0}")
     }
     fun scan(cloud:Cloud,processed:Boolean) {
+        if(keepClouds) log.recordScan(cloud,if(processed) "full" else "raw")
         val s=scan ?: return
         if(rescan) { s.begin(cloud.view); rescan=false }
-        else if(!s.active && guard.state==NearState.NEAR) s.begin(cloud.view)
+        else if(!s.active && guard.stop) s.begin(cloud.view)
         val t=now()
         val r=s.add(cloud,processed,semantic,t)
         publish(r)
-        if(r!=null) log.recordScan(cloud,processed)
+        if(r!=null && !keepClouds) log.recordScan(cloud,if(processed) "full" else "raw")
         if(r==null || t-scanLog<200_000_000L) return
         scanLog=t
         log.row("scan",listOf(t,if(processed) "FULL" else "RAW",cloud.stamp,r.left,r.centre,r.right,r.ground,
@@ -71,12 +76,21 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         val t=now()
         val cue=guard.tick(t)
         val state=guard.state
-        if(state!=last) {
-            if(state==NearState.NEAR) warnings++
+        val stop=guard.stop
+        if(state!=last || stop!=stopped) {
+            if(state!=last) {
+                if(state==NearState.NEAR) warnings++
+                log.row("events","$t,near_$state")
+            }
+            if(stop!=stopped) {
+                if(stop) stops++
+                log.row("events","$t,halt_${if(stop) "ON" else "OFF"}")
+            }
             last=state
-            log.row("events","$t,near_$state")
-            show(state)
+            stopped=stop
+            show(state,stop)
         }
+        if(guard.pulse(t)) signals.tick(t)
         if(cue) {
             voice.warned(t)
             signals.offer(Alert(when(state) {

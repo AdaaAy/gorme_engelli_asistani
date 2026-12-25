@@ -40,6 +40,11 @@ ADR 0012 kaçınma yönünü fiziksel doğrulamaya kadar kapalı tutar. Tarama s
 
 **0.9.7.** Parlak zemindeki denemede (kayıt8) ham derinlik neredeyse hiç güvenilir nokta vermedi. İşlenmiş derinlik yine de her pikseli doldurdu. "Ölçüm başladı" denen sürenin %56'sında görüntünün ortası 6 metreden uzak görünüyordu, bu yüzden duvar ve sandalye uyarısı geç geldi. İşlenmiş derinlik artık yalnız son 3 saniyede ham ölçümle desteklenirse (orta alanın en az %2'si) ve 6 metrenin içindeyse görüyor sayılır. Yoksa "Dur. Önümü göremiyorum" denir. Beş kayıtta yeniden oynatıldı: hiçbir engel uyarısı "Ölçüm başladı"ya dönmedi, kayıt8'de göremiyorum süresi 1 saniyeden 71 saniyeye çıktı. **Bilinen bedel:** Tablet hareketsizken yeni ham kare gelmediği için 3 saniye sonra da "göremiyorum" denir. Uyarının erken gelmesini sağlamaz, görmediğini söyler. Kaydı `ADIM_NEAR` ile `ScanReplayTest.guard` yeniden oynatır.
 
+**0.9.8.** Mat zemindeki denemede (kayıt9) ARCore zemini ölçtü, masayı ölçmedi ve uyarı 89 cm'de geldi. İki değişiklik yapıldı.
+
+- **İki kademeli uyarı:** 1,5 metreden yakın engelde yaklaştıkça sıklaşan kısa tık sesi ve titreşim verilir. Yaklaşık 1 metreden yakınsa "Dur. Önünde engel var" denir. Zemin bilinmiyorsa veya zeminde boşluk görülürse "Dur" eskisi gibi 1,5 metrede gelir. Derinlik kesilirse yine "göremiyorum" denir. Rota, tık sırasında yeni cümle söylemez. Yan tarama "Dur" ile başlar. 1,5 metre [Mobilio kodundaki](https://github.com/Harvard-Slade-Lab/Mobilio/blob/main/scripts/DepthImage.cs) uyarı mesafesiyle aynıdır, 1 metre ilk deneme değeridir. **Bilinen bedel:** Doğrulama yaklaşık 0,3 saniye sürdüğü için yürürken "Dur" 1 metreden daha yakında duyulur.
+- **Derinlik karşılaştırması:** Ayrı ve onaylı bir ölçümdür. İki Depth Anything V2 modeli saniyede yaklaşık bir kare çalışır, uyarıya girmez. Ölçek ARCore özellik noktalarıyla ve ham derinlikle ayrı ayrı aranır. Metrik modelin ARCore'suz verdiği metre de yazılır (`NONE`). Gözlemci metreyle ölçülen yeri işaretler. Sonuç `pair.csv` dosyasındadır, `review.py` yöntemleri yan yana gösterir. Derinlik noktaları baştan sona `scan/` klasörüne yazılır, görüntü kaydedilmez.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

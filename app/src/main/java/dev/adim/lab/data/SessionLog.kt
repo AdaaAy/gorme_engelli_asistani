@@ -61,7 +61,7 @@ fun health(ctx: Context) = Health(
 
 /** Redacted numeric telemetry by default. Photos only for an explicit clip. */
 class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, val error: (Exception)->Unit,
-                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false,scanTest:Boolean=false) : Closeable {
+                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false,scanTest:Boolean=false,pairDepth:Boolean=false) : Closeable {
     private val id = System.currentTimeMillis().toString()+"-"+UUID.randomUUID().toString().take(6)
     val dir = File(root(ctx),id).apply { check(mkdirs()) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -78,7 +78,7 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         val meta = JSONObject().put("schema",6).put("id",id).put("device",Build.MODEL)
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
-            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest).put("scanTest",scanTest)
+            .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest).put("scanTest",scanTest).put("pairDepth",pairDepth)
             .put("perceptionPolicy","SEMANTIC_DEPTH_ONLY").put("liveModel",Model.LIVE.name)
             .put("depthValidated",dev.adim.core.PrototypeSafety.depthValidated)
             .put("avoidanceDirections",false)
@@ -151,18 +151,18 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
         }
     }
 
-    private var scans=0
-    private var fullScans=0
+    private val scans=java.util.concurrent.ConcurrentHashMap<String,AtomicInteger>()
+    private val scanLimit=if(pairDepth) 1200 else 600
     /** Depth points of the scan trial for offline replay. No picture, and never part of the ZIP. */
-    fun recordScan(c:Cloud,processed:Boolean) {
-        if(processed) { if(fullScans%3!=0 || fullScans>=600) { fullScans++; return }; fullScans++ }
-        else if(scans++>=600) return
+    fun recordScan(c:Cloud,kind:String) {
+        val n=scans.getOrPut(kind) { AtomicInteger() }.getAndIncrement()
+        if(n>=scanLimit || kind=="full" && n%3!=0) return
         if(pending.get()>=4) return
         pending.incrementAndGet()
         enqueue {
             try {
                 val folder=File(dir,"scan").apply { mkdirs() }
-                DataOutputStream(File(folder,"${c.stamp}.${if(processed) "full" else "raw"}").outputStream().buffered()).use {
+                DataOutputStream(File(folder,"${c.stamp}.$kind").outputStream().buffered()).use {
                     Recording.writeFrame(it,c)
                 }
             } finally { pending.decrementAndGet() }

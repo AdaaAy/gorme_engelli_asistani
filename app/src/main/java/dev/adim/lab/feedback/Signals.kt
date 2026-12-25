@@ -216,6 +216,18 @@ class Signals(
     }
 
 
+    /** Short tick before the spoken stop. It never cuts speech. */
+    fun tick(time:Long) {
+        if(closed) return
+        main.post {
+            if(closed) return@post
+            if(prefs.tones) runCatching { tones.play(Tones.TICK,0); record("${now()},tick_request,$time") }
+                .onFailure { record("${now()},tick_error,$time") }
+            if(prefs.vibration && vibrator.hasVibrator()) runCatching {
+                vibrator.vibrate(VibrationEffect.createOneShot(30,VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        }
+    }
     private fun silence() {
         tts?.stop()
         if (prefs.vibration) runCatching { vibrator.cancel() }

@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
     Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
 }
 
-@Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
     Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
     ModelPicker(p.model,pick)
     if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
@@ -50,10 +50,19 @@ import kotlin.math.roundToInt
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
         var ask by remember { mutableStateOf(false) }
-        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Yaklaşık 1,5 metreden yakın engelde sesle ve titreşimle uyarır. Deneyseldir.") { ask=true }
+        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","1,5 metrede tık sesi verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
             text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez.")},
             confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
+            dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
+    }
+    if(pair!=null) {
+        var ask by remember { mutableStateOf(false) }
+        MenuLink(Icons.Rounded.Radar,"Derinlik karşılaştırması","ARCore ve tek kamera derinliğini aynı anda ölçer. Uyarıyı yalnız ARCore verir.") { ask=true }
+        if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Derinlik karşılaştırması")},
+            text={Text("Masaya ve duvara 2 metre, 1,5 metre ve 1 metrede dur. Tableti yavaşça sağa sola kaydır ve ekrandaki düğmeyle mesafeyi işaretle. Görüntü kaydedilmez, derinlik noktaları tablette kalır. Gören bir gözlemciyle dene. Uyarı gelmemesi yolun boş olduğunu göstermez.",
+                modifier=Modifier.verticalScroll(rememberScrollState()))},
+            confirmButton={Button(onClick={ask=false; pair()}) { Text("Ölçümü başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
     }
     if(walk!=null) MenuLink(Icons.Rounded.Route,"Rota ve tarama denemesi","Dönüşleri ve yakın engeli sesle bildirir. Açık tarafı yalnız ekranda gözlemciye gösterir.",go=walk)
@@ -141,6 +150,18 @@ import kotlin.math.roundToInt
     Button(onClick={ask=true},enabled=ready,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)) {
         Text(if(gps) "Rotayı başlat" else "Taramayı başlat",fontWeight=Bold,fontSize=17.sp)
     }
+}
+
+/** The measuring tape is the reference, so the observer marks the real distance. */
+@Composable internal fun PlacePanel(status:String?,mark:(String)->Unit) = Block {
+    Text("Metreyle ölç, durunca işaretle",fontWeight=Bold,fontSize=18.sp)
+    for((code,name) in listOf("TABLE" to "Masa","WALL" to "Duvar"))
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            for((cm,label) in listOf(200 to "2 m",150 to "1,5 m",100 to "1 m"))
+                OutlinedButton(onClick={ mark("at:${code}_$cm") },modifier=Modifier.weight(1f).heightIn(min=56.dp)
+                    .semantics { contentDescription="$name $label" },contentPadding=PaddingValues(4.dp)) { Text("$name $label") }
+        }
+    Text(status ?: "İkinci ölçüm hazırlanıyor…",color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** For the sighted observer. TalkBack must not turn the silent result into spoken guidance. */

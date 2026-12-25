@@ -129,6 +129,20 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle { check(started.map { it.nearTest }==listOf(false,true)) }
     }
+    @Test fun depthComparisonNeedsConsentAndMarksTheMeasuredPlace() {
+        val started=mutableListOf<FieldOptions>()
+        simulated(ArStatus.READY) { m,ar,_,save,o -> check(m==null && ar && !save && !o.guiding); started.add(o) }
+        tools()
+        ui.onNodeWithText("Derinlik karşılaştırması").performScrollTo().performClick()
+        ui.runOnIdle { check(started.isEmpty()) }
+        ui.onNodeWithText("Ölçümü başlat").performClick()
+        ui.runOnIdle { check(started.single().run { pairDepth && nearTest && compareDepth && !scanTest && !monocular }) }
+        val marks=mutableListOf<String>()
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme { Surface { Column { PlacePanel(null) { marks.add(it) } } } } } }
+        ui.onNodeWithContentDescription("Masa 1,5 m").performClick()
+        ui.onNodeWithContentDescription("Duvar 1 m").performClick()
+        ui.runOnIdle { check(marks==listOf("at:TABLE_150","at:WALL_100") && marks.all { it.removePrefix("at:") in measurePlaces }) }
+    }
     @Test fun walkTrialNeedsConsentAndUsesTheSingleSurfaceModel() {
         val started=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,ar,_,save,o -> check(ar && !save && !o.guiding); started.add(m to o) }

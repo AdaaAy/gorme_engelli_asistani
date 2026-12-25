@@ -141,4 +141,79 @@ class NearGuardTest {
         assertEquals(.5f,trusted.valid,.001f)
         assertEquals(NearView(0f,0f,0f,-1),DepthProjector.near(160,90,Plane(ByteBuffer.allocate(160*90*2),320,2)))
     }
+
+    @Test fun ticksComeFirstAndStopOnlyWhenClose() {
+        val g=watching()
+        g.tick(1200*ms)
+        val ahead=NearView(1f,.5f,.6f,4,true,stop=0f,reach=1.4f)
+        g.feed(1200,1700,ahead)
+        assertEquals(NearState.NEAR,g.state)
+        assertFalse(g.stop)
+        assertFalse(g.tick(1700*ms))
+        assertTrue(g.pulse(1700*ms))
+        assertFalse(g.pulse(2000*ms))
+        g.feed(1700,2600,ahead)
+        assertTrue(g.pulse(2600*ms))
+        // Closer means faster.
+        g.feed(2600,3200,ahead.copy(reach=1.1f))
+        assertTrue(g.pulse(3200*ms))
+        g.feed(3200,3700,ahead.copy(reach=1.1f))
+        assertTrue(g.pulse(3700*ms))
+        // Two close frames are not enough, consistent ones are, and the sentence comes at once.
+        g.feed(3700,4100,ahead.copy(stop=.5f,reach=.9f))
+        assertTrue(g.stop)
+        assertTrue(g.tick(4100*ms))
+        assertFalse(g.pulse(4600*ms))
+        // Stepping back needs a full second before the ticks return.
+        g.feed(4100,4900,ahead)
+        assertTrue(g.stop)
+        g.feed(4900,5300,ahead)
+        assertFalse(g.stop)
+        assertEquals(NearState.NEAR,g.state)
+    }
+    @Test fun lostDepthWhileTickingIsSpokenAsBlind() {
+        val g=watching()
+        g.feed(1200,1700,NearView(1f,.5f,.6f,4,true,stop=0f,reach=1.4f))
+        g.tick(2400*ms)
+        assertEquals(NearState.BLIND,g.state)
+        assertFalse(g.pulse(2400*ms))
+        assertFalse(g.stop)
+    }
+    @Test fun unknownFloorKeepsTheEarlyStop() {
+        val w=50; val h=50
+        fun image(mm:Int)=Plane(ByteBuffer.allocate(w*h*2).order(ByteOrder.LITTLE_ENDIAN).apply { repeat(w*h) { putShort(mm.toShort()) }; rewind() },w*2,2)
+        val blind=DepthProjector.near(w,h,image(1400))
+        assertEquals(1f,blind.stop)
+        val view=View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
+        val k=Calibration(50f,50f,25f,25f)
+        val floor=Ground(0f,0f,0f,1f)
+        val far=DepthProjector.near(w,h,image(1400),null,k,view,floor)
+        assertTrue(far.near>.9f)
+        assertEquals(0f,far.stop)
+        assertEquals(1.4f,far.reach!!,.11f)
+        val close=DepthProjector.near(w,h,image(900),null,k,view,floor)
+        assertTrue(close.stop>.9f)
+        // A drop is not something to tick at: it calls for a stop from 1.5 m.
+        val step=DepthProjector.near(w,h,image(1400),null,k,view,Ground(0f,0f,1.9f,1f))
+        assertTrue(step.stop>.9f)
+    }
+    @Test fun singleCameraDepthReturnsToTheSensorGrid() {
+        for(rotation in listOf(0,90,180,270)) {
+            val view=View(floatArrayOf(1f,0f,0f,0f,0f,.8f,.6f,0f,0f,-.6f,.8f,0f,.3f,1.3f,.2f,1f),1)
+            val lens=Lens(view,Calibration(500f,500f,320f,240f),640,480,rotation)
+            val side=rotation==90 || rotation==270
+            val w=if(side) 48 else 64; val h=if(side) 64 else 48
+            // A marked point must come back at the same place and depth.
+            val p=Point(.3f,.2f,1.6f)
+            val again=view.local(view.world(p.x,p.y,p.z))
+            assertEquals(p.x,again.x,.001f); assertEquals(p.y,again.y,.001f); assertEquals(p.z,again.z,.001f)
+            val ids=FloatArray(w*h) { it+1f }
+            val id=Monocular.pairs(lens,listOf(p),ids,w,h).single().raw.toInt()-1
+            val raw=FloatArray(w*h) { 3f }.apply { this[id]=1.6f }
+            val g=Monocular.grid(raw,w,h,lens,Scale(1.0,0.0,0,0f,9f,true))
+            assertEquals(64 to 48,g.w to g.h)
+            val u=(g.k.cx+g.k.fx*p.x/p.z).toInt(); val v=(g.k.cy-g.k.fy*p.y/p.z).toInt()
+            assertEquals(1600,g.plane.buf.getShort(g.plane.index(u,v)).toInt())
+        }
+    }
 }
