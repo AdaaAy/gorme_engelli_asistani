@@ -118,8 +118,10 @@ class NearGuardTest {
         g.feed(1220,1500,near)
         assertTrue(g.tick(1500*ms))
         assertFalse(g.tick(1600*ms))
-        g.feed(1500,5510,near)
-        assertTrue(g.tick(5510*ms))
+        // Once is enough: from here on the beeps carry the warning.
+        g.feed(1500,9510,near)
+        assertFalse(g.tick(9510*ms))
+        assertTrue(g.stop && g.pulse(9510*ms))
     }
     @Test fun noMessageClaimsAClearPath() {
         for(s in NearState.entries) for(word in listOf("temiz","boş","güvenli","geç"))
@@ -151,9 +153,9 @@ class NearGuardTest {
         assertFalse(g.stop)
         assertFalse(g.tick(1700*ms))
         assertTrue(g.pulse(1700*ms))
-        assertFalse(g.pulse(2000*ms))
+        assertFalse(g.pulse(1900*ms))
         assertTrue(listOf(1.8f,1.5f,1.2f,.9f,.6f,.2f).map(NearGuard::pace).zipWithNext().all { (a,b) -> b<=a })
-        assertEquals(listOf(700L,150L),listOf(1.5f,.6f).map(NearGuard::pace))
+        assertEquals(listOf(500L,120L),listOf(1.5f,.6f).map(NearGuard::pace))
         g.feed(1700,2600,ahead)
         assertTrue(g.pulse(2600*ms))
         // Closer means faster.
@@ -165,12 +167,12 @@ class NearGuardTest {
         g.feed(3700,4100,ahead.copy(stop=.5f,reach=.9f))
         assertTrue(g.stop)
         assertTrue(g.tick(4100*ms))
-        // The beeps go on and get faster, the sentence rests for four seconds.
+        // The beeps go on and get faster, the word is said once.
         assertTrue(g.pulse(4110*ms))
         assertFalse(g.pulse(4200*ms))
-        assertFalse(g.tick(4500*ms))
         // Stepping back needs a full second before the ticks return.
         g.feed(4100,4900,ahead)
+        assertFalse(g.tick(4900*ms))
         assertTrue(g.stop)
         g.feed(4900,5300,ahead)
         assertFalse(g.stop)
@@ -184,11 +186,13 @@ class NearGuardTest {
         assertFalse(g.pulse(2400*ms))
         assertFalse(g.stop)
     }
-    @Test fun unknownFloorKeepsTheEarlyStop() {
+    @Test fun unknownFloorStopsALittleEarlierAndOnlyAMeasuredDropStopsAtOnce() {
         val w=50; val h=50
         fun image(mm:Int)=Plane(ByteBuffer.allocate(w*h*2).order(ByteOrder.LITTLE_ENDIAN).apply { repeat(w*h) { putShort(mm.toShort()) }; rewind() },w*2,2)
         val blind=DepthProjector.near(w,h,image(1400))
-        assertEquals(1f,blind.stop)
+        assertEquals(1f,blind.near)
+        assertEquals(0f,blind.stop)
+        assertEquals(1f,DepthProjector.near(w,h,image(1150)).stop)
         val view=View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
         val k=Calibration(50f,50f,25f,25f)
         val floor=Ground(0f,0f,0f,1f)
@@ -198,9 +202,16 @@ class NearGuardTest {
         assertEquals(1.4f,far.reach!!,.11f)
         val close=DepthProjector.near(w,h,image(900),null,k,view,floor)
         assertTrue(close.stop>.9f)
-        // A drop is not something to tick at: it calls for a stop from 1.5 m.
-        val step=DepthProjector.near(w,h,image(1400),null,k,view,Ground(0f,0f,1.9f,1f))
-        assertTrue(step.stop>.9f)
+        // A drop that raw depth measured calls for a stop from 1.5 m.
+        val low=Ground(0f,0f,1.9f,1f)
+        val sure=Plane(ByteBuffer.wrap(ByteArray(w*h) { -1 }),w,1)
+        assertTrue(DepthProjector.near(w,h,image(1400),sure,k,view,low).stop>.9f)
+        // Smoothed depth alone beeps slowly first, and still says stop at one metre.
+        val step=DepthProjector.near(w,h,image(1200),null,k,view,low)
+        assertTrue(step.near>.9f)
+        assertEquals(0f,step.stop)
+        assertEquals(1.5f,step.reach!!,.01f)
+        assertTrue(DepthProjector.near(w,h,image(900),null,k,view,low).stop>.9f)
     }
     @Test fun singleCameraDepthReturnsToTheSensorGrid() {
         for(rotation in listOf(0,90,180,270)) {

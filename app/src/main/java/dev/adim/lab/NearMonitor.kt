@@ -32,6 +32,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     private val keepClouds=options.nearTest
     private var last:NearState?=null
     private var stopped=false
+    private var fromBlind=true
     private var scanLog=0L
     var warnings=0
         private set
@@ -82,6 +83,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         val stop=guard.stop
         if(state!=last || stop!=stopped) {
             if(state!=last) {
+                fromBlind=last==null || last==NearState.BLIND
                 if(state==NearState.NEAR) warnings++
                 log.row("events","$t,near_$state")
             }
@@ -94,7 +96,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
             show(state,stop)
             if(guard.started) ready()
         }
-        if(guard.pulse(t)) signals.tick(t)
+        if(guard.pulse(t)) { voice.warned(t); signals.tick(t) }
         if(tilt.low!=tooLow) {
             tooLow=tilt.low
             log.row("events","$t,tilt_${if(tooLow) "LOW" else "OK"}")
@@ -103,12 +105,18 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         // Lowest priority: it waits for silence, and any warning cuts it.
         if(!cue && tilt.due(t,state)) signals.say(TiltGuide.MESSAGE,t,{ guard.state!=NearState.NEAR },"tilt") { tilt.spoken(now()) }
         if(cue) {
-            voice.warned(t)
-            signals.offer(Alert(when(state) {
+            if(state!=NearState.WATCH) voice.warned(t)
+            // The start of measuring is a short tone. After an obstacle the beeps just end.
+            if(state!=NearState.WATCH || fromBlind) signals.offer(Alert(when(state) {
                 NearState.NEAR -> Risk.URGENT
                 NearState.BLIND -> Risk.STALE
                 NearState.WATCH -> Risk.UNCERTAIN
-            },note=if(state==NearState.BLIND && !guard.started) NearGuard.PREPARING else state.message),t)
+            },note=when {
+                state==NearState.NEAR -> NearGuard.STOP
+                state==NearState.WATCH -> ""
+                guard.started -> state.message
+                else -> NearGuard.PREPARING
+            }),t)
         }
     }
     /** A route failure must never stop the warning loop. */

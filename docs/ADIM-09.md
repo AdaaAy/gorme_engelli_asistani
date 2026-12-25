@@ -53,6 +53,15 @@ Masa ölçümünde (kayıt10, 0.9.8) tık yaklaşık 1,5 metrede, "Dur" 1,0 metr
 
 0.9.8 ve 0.9.9 denemelerinde üç duvar ve üç masa yaklaşmasında "Dur" yaklaşık 1–1,4 metrede geldi, kaçırılan olmadı. Bir masa denemesi baştan yanlış uyarı verdiği için sayılmadı. Parlak zeminli koridorda yanlış "Dur" gelmedi, ama ölçüm başladıktan sonraki sürenin yaklaşık yarısında uygulama göremiyordu. Bu yüzden koridor sonucu tek başına düşük yanlış alarm kanıtı değildir.
 
+**0.9.11.** 0.9.10'da iki duvar denemesinde bip duyulmadı: yaklaşma başlar başlamaz uzun "Dur. Önünde engel var" cümlesi geldi ve bipi susturdu. Kayıtlardaki noktalar bunun iki nedenini gösterdi. Parlak zeminde yumuşatılmış derinlik, ham ölçümün zemini gördüğü yerde 0,2–0,5 metre aşağıya çöküyor ve çukur sanılıyordu. Zemin bilinmediğinde de "Dur" 1,5 metrede söyleniyordu.
+
+- Uyarı artık önce biptir: 1,5 metrede 0,5 saniyede bir, 0,6 metre ve daha yakında 0,12 saniyede bir. "Dur" tek kelimedir ve yaklaşık 1 metrede bir kez söylenir. Bip, "Dur" dışındaki her cümleyi keser.
+- "Ölçüm başladı. Engelleri kaçırabilirim" cümlesi söylenmez, ekranda kalır. Ölçümün başladığı kısa bir tonla bildirilir. İlk "Bekle" cümlesi ses hazır olur olmaz söylenir.
+- Yumuşatılmış derinlikteki bir çukur, oraya giden bakış çizgisi son 5 saniyede ham ölçümle görülmüş zeminden geçiyorsa sayılmaz. Doğrulanamayan çukur yavaş bip verir ve 1 metrede "Dur" dedirtir. Ham ölçümün gördüğü çukur eskisi gibi 1,5 metrede "Dur" dedirtir.
+- Zemin bilinmiyorsa "Dur" 1,5 yerine 1,2 metrede gelir, bip yine 1,5 metrede başlar.
+
+Yalnız yumuşatılmış derinliğin gördüğü gerçek bir çukurda "Dur" yarım metre geç gelir. Merdiven ve kaldırım kenarı henüz denenmedi.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

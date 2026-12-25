@@ -9,11 +9,11 @@ import kotlin.test.Test
 
 /**
  * Compares the current warning area with the 0.9.5 one on private scan recordings.
- * ADIM_SCAN=<.../scan> [ADIM_FLOOR=1] ./gradlew :core:test --tests '*ScanReplayTest*'. Skipped without the variable.
+ * ADIM_SCAN=<.../scan folders separated by ;> [ADIM_FLOOR=1] ./gradlew :core:test --tests '*ScanReplayTest*'. Skipped without the variable.
  */
 class ScanReplayTest {
-    @Test fun replay() {
-        val dir=File(System.getenv("ADIM_SCAN") ?: return)
+    @Test fun replay() { for(name in (System.getenv("ADIM_SCAN") ?: return).split(';')) replay(File(name)) }
+    private fun replay(dir:File) {
         val files=dir.listFiles()!!.filter { it.extension in listOf("raw","full") }.sortedBy { it.nameWithoutExtension.toLong() }
         val start=files.first().nameWithoutExtension.toLong()
         val clouds=files.map { it.extension to DataInputStream(it.inputStream().buffered()).use(Recording::readFrame) }
@@ -38,8 +38,8 @@ class ScanReplayTest {
             val plane=Plane(b,w*2,2)
             val g=floor.at(c.view,c.stamp)
             val conf=if(kind=="raw") Plane(ByteBuffer.wrap(ByteArray(w*h) { -1 }),w,1) else null
-            val old=DepthProjector.near(w,h,plane,conf)
-            val new=DepthProjector.near(w,h,plane,conf,k,c.view,g)
+            val old=DepthProjector.near(w,h,plane,conf,k,c.view,g)
+            val new=DepthProjector.near(w,h,plane,conf,k,c.view,g,solid=g?.let { f -> { p -> floor.solid(f,c.view.origin,p,c.stamp) } })
             val hit=new.near>=NearGuard.share(kind=="full",g!=null)
             out.append("%6.2f %-4s %s tilt %2.0f valid %.2f old %.2f new %.2f close %.2f stop %.2f reach %.1f cell %d floor %s\n".format((c.stamp-start)/1e9,kind,if(hit) "NEAR" else "-   ",
                 Math.toDegrees(acos(c.view.horizon.coerceAtMost(1f)).toDouble()),old.valid,old.near,new.near,new.close,new.stop,new.reach ?: 0f,new.cell,g!=null))

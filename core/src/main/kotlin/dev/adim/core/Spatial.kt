@@ -131,7 +131,7 @@ object DepthProjector {
      * A tilted camera would otherwise report an eye-level object at 1.5 / cos(tilt) metres.
      */
     fun near(w:Int,h:Int,depth:Plane,conf:Plane?=null,k:Calibration?=null,view:View?=null,ground:Ground?=null,
-             radius:Float=.42f):NearView {
+             radius:Float=.42f,solid:((Point)->Boolean)?=null):NearView {
         val data=depth.buf.order(ByteOrder.LITTLE_ENDIAN)
         val space=if(ground!=null && k!=null && view!=null && view.horizon>=.35f) Triple(ground,k,view) else null
         // Smoothed depth sinks below a shiny floor, so on its own it may only report a deep drop.
@@ -160,8 +160,10 @@ object DepthProjector {
                 if(mm==0 || conf!=null && (conf.buf[conf.index(u,v)].toInt() and 255)<128) continue
                 if(middle && mm<=NearGuard.RANGE_MM) valid++
                 var away=mm*.001f
-                // Without a known floor, or at a drop, the whole 1.5 m calls for a stop.
-                var early=space==null
+                // A measured drop calls for a stop from 1.5 m. Smoothed depth alone often invents one, so it beeps
+                // slowly and says stop at the usual distance. Without a known floor the stop comes a little earlier.
+                var early=false
+                var unsure=false
                 if(space!=null) {
                     val (g,cal,pose)=space
                     if(away>4f) continue
@@ -172,11 +174,13 @@ object DepthProjector {
                     val height=g.height(p)
                     if(abs(pose.right(dx,dz))>radius) { beside++; continue }
                     if(height>drop && height<FloorGuard.HEIGHT || height>2.2f) continue
-                    early=height<=drop
+                    if(height<=drop && conf==null && solid?.invoke(p)==true) continue
+                    early=height<=drop && conf!=null
+                    unsure=height<=drop && conf==null
                 }
                 if(away*1000<=NearGuard.LIMIT_MM) a++
-                if(away*1000<=if(early) NearGuard.LIMIT_MM else NearGuard.STOP_MM) c++
-                if(away*1000<=NearGuard.CLOSE_MM) { b++; bins[(away*10).toInt().coerceIn(0,bins.size-1)]++ }
+                if(away*1000<=when { early -> NearGuard.LIMIT_MM; space==null -> NearGuard.UNSURE_STOP_MM; else -> NearGuard.STOP_MM }) c++
+                if(away*1000<=NearGuard.CLOSE_MM) { b++; bins[(if(unsure && away*1000>NearGuard.STOP_MM) NearGuard.LIMIT_MM/100-1 else (away*10).toInt()).coerceIn(0,bins.size-1)]++ }
             }
             if(middle) total+=n
             // An object reaching into the corridor must not be diluted by the part of the cell beside it.

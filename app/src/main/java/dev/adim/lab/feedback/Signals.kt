@@ -33,6 +33,7 @@ class Signals(
     private val tones=Tones(profile)
     private var guideAt=0L
     private var alertAt=0L
+    private var urgentAt=0L
     private var spokenAt=0L
     private var previousSpoken:String?=null
     private var lastRoute:RouteState?=null
@@ -81,6 +82,7 @@ class Signals(
 
     private fun setup(status:Int) {
         val engine=tts ?: return
+        var first:String?=null
         if (status==TextToSpeech.SUCCESS) {
             val voice=engine.voices.orEmpty().firstOrNull {
                 it.locale.language=="tr" && !it.isNetworkConnectionRequired &&
@@ -88,6 +90,11 @@ class Signals(
             }
             if (voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS) {
                 speaker=true
+                // The first trial sentence is offered before the voice is ready. Say it now.
+                current?.takeIf { gate!=null && previousSpoken==null && it.risk==Risk.STALE }?.let {
+                    previousSpoken=it.message; spokenAt=now()
+                    first=it.message
+                }
                 engine.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 @Suppress("OVERRIDE_DEPRECATION")
@@ -105,6 +112,7 @@ class Signals(
                 })
             }
         }
+        first?.let { record("${now()},tts_request_${engine.speak(it,TextToSpeech.QUEUE_ADD,null,"first")},first") }
         info(if (speaker) "Türkçe çevrimdışı ses hazır" else "Türkçe çevrimdışı ses bulunamadı")
     }
 
@@ -205,7 +213,8 @@ class Signals(
                 record("${now()},tone_request,$id")
             }.onFailure { record("${now()},tone_error,$id") }
             val message=spoken(a,resources.getString(dev.adim.lab.R.string.prototype_stop_scan))
-            if (prefs.speech && speaker && (previousSpoken!=message || time-spokenAt>3_000_000_000L)) {
+            if(a.risk==Risk.URGENT) urgentAt=now()
+            if (prefs.speech && speaker && message.isNotBlank() && (previousSpoken!=message || time-spokenAt>3_000_000_000L)) {
                 spokenAt=time
                 previousSpoken=message
                 val code=tts?.speak(message,TextToSpeech.QUEUE_FLUSH,null,id)
@@ -216,12 +225,14 @@ class Signals(
     }
 
 
-    /** Parking sensor beep. It never cuts speech and leaves room for the spoken stop, which is a warning itself. */
+    /** Parking sensor beep. It cuts every sentence except the short spoken stop. */
     fun tick(time:Long) {
         if(closed) return
         main.post {
             if(closed || now()-time>250_000_000L) return@post
-            if(sounding?.risk==Risk.URGENT && tts?.isSpeaking==true) return@post
+            if(sounding?.risk==Risk.URGENT) { if(tts?.isSpeaking==true && now()-urgentAt<700_000_000L) return@post }
+            // A sentence about missing depth is out of date once something is near.
+            else if(tts?.isSpeaking==true) { tts?.stop(); sounding=null }
             if(prefs.tones) runCatching { tones.play(Tones.TICK,0); record("${now()},tick_request,$time") }
                 .onFailure { record("${now()},tick_error,$time") }
             if(prefs.vibration && vibrator.hasVibrator()) runCatching {

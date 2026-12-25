@@ -312,9 +312,10 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 }
                 lastFullStamp=z.timestamp
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
+                val ground=floor.at(view,z.timestamp)
                 if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
                     DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
-                        floor.at(view,z.timestamp),sink.nearRadius))
+                        ground,sink.nearRadius,ground?.let { g -> { p -> floor.solid(g,view.origin,p,z.timestamp) } }))
                 // Processed depth may only block a side, so five frames a second are enough.
                 if(sink.nearTest && start-lastScan>=200_000_000L) {
                     lastScan=start

@@ -180,6 +180,29 @@ class WalkTrialTest {
         assertEquals(0f,r.close)
         assertTrue(r.floor)
     }
+    @Test fun measuredFloorDisprovesASunkenSurfaceButNotAnUnseenHole() {
+        val v=tilted(40.0)
+        val floor=FloorGuard()
+        for(i in 1..5) floor.update(DepthProjector.decode(i*150*ms,90,160,depth(v),sure,k,v))
+        val g=assertNotNull(floor.at(v,900*ms))
+        // The line to a point half a metre too low crosses the measured floor one metre ahead.
+        val sunk=v.origin.let { o -> Point(0f,-.5f,o.z-1.8f/1.3f) }
+        assertTrue(g.height(sunk)< -.4f)
+        assertTrue(floor.solid(g,v.origin,sunk,900*ms))
+        // Never measured there, too old, or not below the floor at all.
+        assertFalse(floor.solid(g,v.origin,Point(sunk.x+3f,sunk.y,sunk.z),900*ms))
+        assertFalse(floor.solid(g,v.origin,sunk,900*ms+6*s))
+        assertFalse(floor.solid(g,v.origin,Point(0f,.4f,-1.2f),900*ms))
+        val scene=Plane(depth(v).buf.let { b -> java.nio.ByteBuffer.allocate(90*160*2).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            for(i in 0 until 90*160) putShort(i*2,(b.getShort(i*2)*1.4f).toInt().coerceAtMost(8000).toShort()) } },180,2)
+        val old=DepthProjector.near(90,160,scene,null,k,v,g)
+        val new=DepthProjector.near(90,160,scene,null,k,v,g,solid={ floor.solid(g,v.origin,it,900*ms) })
+        assertTrue(old.near>=NearGuard.CORRIDOR_SHARE,"$old")
+        assertTrue(new.near<NearGuard.CORRIDOR_SHARE,"$new")
+        // An obstacle on the same floor is untouched.
+        val box=depth(v,1.2f)
+        assertEquals(DepthProjector.near(90,160,box,null,k,v,g),DepthProjector.near(90,160,box,null,k,v,g,solid={ floor.solid(g,v.origin,it,900*ms) }))
+    }
     @Test fun obstacleOnTheFloorStillWarnsWhenTheTabletLooksDown() {
         for(deg in listOf(0.0,20.0,40.0)) {
             val v=tilted(deg)

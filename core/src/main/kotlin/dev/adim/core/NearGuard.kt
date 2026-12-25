@@ -18,7 +18,7 @@ enum class NearState(val message:String) {
  * Trial obstacle warning. It can only add a warning: no state means the path is clear.
  * Either raw or processed depth may raise NEAR. Leaving NEAR or BLIND needs a full second of
  * fresh depth without anything near, so losing data never counts as the obstacle going away.
- * NEAR beeps like a parking sensor from 1.5 m, faster as it gets closer. From about 1 m it also says stop.
+ * NEAR beeps like a parking sensor from 1.5 m, faster as it gets closer. At about 1 m it says stop once.
  * On a shiny or plain surface smoothed depth stays full of invented values. It only counts as
  * seeing while measured raw depth supports it.
  */
@@ -76,7 +76,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         update(t)
         if(state==NearState.NEAR && !stop) return false
         val sent=cuedAt
-        val repeat=when(state) { NearState.NEAR -> 4_000_000_000L; NearState.BLIND -> if(started) blindRepeat else maxOf(blindRepeat,6_000_000_000L); NearState.WATCH -> Long.MAX_VALUE }
+        val repeat=when(state) { NearState.NEAR -> Long.MAX_VALUE; NearState.BLIND -> if(started) blindRepeat else maxOf(blindRepeat,6_000_000_000L); NearState.WATCH -> Long.MAX_VALUE }
         if(sent!=null && sent>=changedAt && t-sent<repeat) return false
         cuedAt=t
         return true
@@ -118,12 +118,15 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         const val LIMIT_MM=1500
         const val CLOSE_MM=1800
         const val STOP_MM=1000
+        const val UNSURE_STOP_MM=1200
         const val FULL_SHARE=.20f
         const val RAW_SHARE=.10f
         /** Only obstacles inside the corridor remain once the floor is known, so less of a cell is enough. */
         const val CORRIDOR_SHARE=.12f
-        /** Milliseconds between beeps: 700 at 1.5 m, 150 at 0.6 m and closer. */
-        fun pace(reach:Float)=(150+((reach-.6f)/.9f).coerceIn(0f,1f)*550).toLong()
+        /** Milliseconds between beeps: 500 at 1.5 m, 120 at 0.6 m and closer. */
+        fun pace(reach:Float)=(120+((reach-.6f)/.9f).coerceIn(0f,1f)*380).toLong()
+        /** The beeps carry the warning, so the sentence is one word. */
+        const val STOP="Dur"
         const val PREPARING="Bekle. Tableti yavaşça yana kaydır"
         fun share(processed:Boolean,floor:Boolean)=if(!processed) RAW_SHARE else if(floor) CORRIDOR_SHARE else FULL_SHARE
         const val VALID_SHARE=.5f
