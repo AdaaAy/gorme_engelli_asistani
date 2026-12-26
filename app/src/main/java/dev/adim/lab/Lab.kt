@@ -43,7 +43,7 @@ data class Ui(
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
-    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
+    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val quiet:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint()
 )
 
@@ -307,7 +307,7 @@ class Lab(private val activity: ComponentActivity,
             if (!ar || clip!=null) { fail(e); return }
             disabled=true
             observer?.semantic=null
-            monitor?.semantic=null
+            monitor?.run { semantic=null; modelFailed=true }
             Log.e("AdimLab","Model disabled",e)
             log.row("events","${now()},error_semantic_${e.javaClass.simpleName}")
             show { it.copy(engine="Yalnız derinlik",overlay=null,
@@ -351,7 +351,8 @@ class Lab(private val activity: ComponentActivity,
                 if(pairDepth) log.row("pair",DepthTrial.HEADER)
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
                     { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } },
-                    { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
+                    { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } },
+                    { q -> show { it.copy(quiet=q) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -474,6 +475,7 @@ class Lab(private val activity: ComponentActivity,
                 lastQuality=f.arrival
                 show { it.copy(quality=q,interval=period/1_000_000) }
                 log.row("quality","${f.arrival},${q.mean},${q.contrast},${q.detail},${period/1_000_000}")
+                monitor?.dark=q.dark
                 if(q.issue!=null) { observer?.semantic=null; monitor?.semantic=null }
             }
             log.record(f) { value -> show { it.copy(saved=value) } }
@@ -495,6 +497,7 @@ class Lab(private val activity: ComponentActivity,
                         val start = now()
                         val p = runner.run(f.rgb)
                         val done = now()
+                        monitor?.modelAt=done
                         val delivery = ms(done-f.arrival)
                         val age = f.captured?.let { ms(done-it) }
                         average=if (average==0.0) p.total else average*.8+p.total*.2

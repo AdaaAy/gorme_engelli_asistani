@@ -13,6 +13,13 @@ data class Feedback(val speech:Boolean=false,val tones:Boolean=false,val vibrati
     val enabled get() = speech || tones || vibration
 }
 
+/** Warnings share the media volume. Below 40 % a street easily covers them. */
+internal fun quiet(context:Context):Boolean {
+    val audio=context.getSystemService(AudioManager::class.java) ?: return false
+    val max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    return !audio.isVolumeFixed && max>0 && audio.getStreamVolume(AudioManager.STREAM_MUSIC)*10<max*4
+}
+
 /** A trial warning brings its own sentence. The generic one must not replace it. */
 internal fun spoken(a:Alert,generic:String)=if(a.risk.priority==1 && a.note==null) generic else a.message
 
@@ -29,6 +36,8 @@ class Signals(
     private val resources=context.resources
     private var tts:TextToSpeech?=null
     private var speaker=false
+    /** Speech is off, or this device has no offline Turkish voice. False while the voice is still loading. */
+    private var voiceless=!prefs.speech
     private val vibrator=if (Build.VERSION.SDK_INT>=31) context.getSystemService(VibratorManager::class.java).defaultVibrator
         else @Suppress("DEPRECATION") context.getSystemService(Vibrator::class.java)
     private val tones=Tones(profile)
@@ -123,8 +132,10 @@ class Signals(
                 })
             }
         }
+        voiceless=!speaker
         first?.let { record("${now()},tts_request_${engine.speak(it,TextToSpeech.QUEUE_ADD,null,"first")},first") }
-        if(!closed) info(if (speaker) "Türkçe çevrimdışı ses hazır" else "Türkçe çevrimdışı ses bulunamadı")
+        if(!closed) info(if (speaker) "Türkçe çevrimdışı ses hazır" else if(gate!=null) resources.getString(dev.adim.lab.R.string.no_voice)
+            else "Türkçe çevrimdışı ses bulunamadı")
     }
 
     /** Low priority speech. It never cuts anything, and the next warning flushes it. */
@@ -138,6 +149,15 @@ class Signals(
             if(code!=TextToSpeech.SUCCESS && tag=="route") sentenceDone()
             record("${now()},${tag}_request_$code,$tag-$time")
         }
+    }
+
+    /** One long vibration for a message that may not be heard. */
+    fun nudge() {
+        if(closed || !prefs.vibration || !vibrator.hasVibrator()) return
+        main.post { if(!closed) runCatching {
+            vibrator.vibrate(VibrationEffect.createOneShot(400,VibrationEffect.DEFAULT_AMPLITUDE))
+            record("${now()},nudge_request,")
+        } }
     }
 
     fun offerRoute(route:RouteHint,time:Long) {
@@ -208,21 +228,25 @@ class Signals(
             lastDirection=null
             val id=time.toString()
             record("${now()},dispatch,$id")
+            // Without a sentence, "measuring began" and "cannot see" must not sound the same.
+            val sign=if(gate==null || !voiceless) null else when(a.risk) { Risk.UNCERTAIN -> Tones.READY; Risk.STALE -> Tones.LOST; else -> null }
             if (prefs.vibration && vibrator.hasVibrator()) runCatching {
                 val pattern=when {
                     a.risk==Risk.URGENT -> longArrayOf(0,95,50,95,50,140)
                     a.risk.priority>=3 -> longArrayOf(0,100,60,100)
+                    sign==Tones.LOST -> longArrayOf(0,300,150,300)
                     else -> longArrayOf(0,70)
                 }
                 vibrator.vibrate(VibrationEffect.createWaveform(pattern,-1))
                 record("${now()},vibrate_request,$id")
             }.onFailure { record("${now()},vibrate_error,$id") }
+            val kind=when(sign) { Tones.READY -> "_ready"; Tones.LOST -> "_lost"; else -> "" }
             if (prefs.tones) runCatching {
-                val freq=when { a.risk==Risk.URGENT -> 1000; a.risk.priority>=3 -> 730; else -> 450 }
+                val freq=sign ?: when { a.risk==Risk.URGENT -> 1000; a.risk.priority>=3 -> 730; else -> 450 }
                 val pan=when { guiding -> 0; a.side==Side.LEFT -> -48; a.side==Side.RIGHT -> 48; else -> 0 }
                 tones.play(freq,pan)
-                record("${now()},tone_request,$id")
-            }.onFailure { record("${now()},tone_error,$id") }
+                record("${now()},tone_request$kind,$id")
+            }.onFailure { record("${now()},tone_error$kind,$id") }
             val message=spoken(a,resources.getString(dev.adim.lab.R.string.prototype_stop_scan))
             if(a.risk==Risk.URGENT) urgentAt=now()
             if (prefs.speech && speaker && message.isNotBlank() && (previousSpoken!=message || time-spokenAt>3_000_000_000L)) {

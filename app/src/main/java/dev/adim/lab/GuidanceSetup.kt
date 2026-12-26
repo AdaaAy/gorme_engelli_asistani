@@ -80,7 +80,14 @@ import kotlin.math.roundToInt
             Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
             if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
             if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")
-            if(!mono) Text("Derinlik desteği başlangıçta kontrol edilir.")
+            if(!mono) {
+                Text("Derinlik desteği başlangıçta kontrol edilir.")
+                val ctx=LocalContext.current
+                val low by produceState(dev.adim.lab.feedback.quiet(ctx)) {
+                    while(true) { kotlinx.coroutines.delay(500); value=dev.adim.lab.feedback.quiet(ctx) }
+                }
+                if(low) Text(stringResource(R.string.low_volume_note),fontWeight=Bold,color=MaterialTheme.colorScheme.error)
+            }
             Text("Gören bir gözlemciyle, trafiğe kapalı alanda sabit durarak dene. Uygulama engelleri kaçırabilir. Yola çıkma.",color=MaterialTheme.colorScheme.tertiary)
         }},
         confirmButton={Button(enabled=ready,onClick=accept) { Text(if(ready) "Gözlemciyle başlat" else "GPS bekleniyor") }},

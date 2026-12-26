@@ -27,8 +27,9 @@ class CuePolicy {
 }
 
 data class Quality(val mean:Int,val contrast:Int,val detail:Int) {
+    val dark get() = mean<22
     val issue get() = when {
-        mean<22 -> "Çok karanlık"
+        dark -> "Çok karanlık"
         mean>242 -> "Aşırı parlak"
         contrast<16 || detail<2 -> "Görüntü ayrıntısı düşük"
         else -> null

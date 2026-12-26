@@ -27,6 +27,7 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0017 | [Uyarılar beklenmedik biçimde biterse duyurulur](0017-uyarilar-durdu-isareti.md) | Kabul edildi; telefonda arama denemesi bekliyor |
 | 0018 | [İnsan ve araç tanıma yalnız gösterim ekranında](0018-insan-arac-gosterim-ekrani.md) | Kabul edildi |
 | 0019 | [Canlı zemin modeli PP Vistas 50 + SANPO 9 + Dikey 10](0019-yeni-zemin-modelleri.md) | Kabul edildi; tablette deneme bekliyor |
+| 0020 | [Zemin görülmediğinde, ses kısıkken ve Türkçe ses yokken verilen işaretler](0020-gorememe-ve-ses-uyarilari.md) | Kabul edildi; tablette deneme bekliyor |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
 modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita

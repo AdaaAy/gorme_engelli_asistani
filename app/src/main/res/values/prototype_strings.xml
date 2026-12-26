@@ -8,4 +8,10 @@
     <string name="prototype_gps_waiting">GPS bekleniyor</string>
     <string name="warnings_stopped">Uyarılar durdu.</string>
     <string name="objects_notice">Yalnız gösterim. Uyarı vermez ve mesafe ölçmez. Kutu görünmemesi yolun boş olduğunu göstermez.</string>
+    <string name="dark_surface">Çok karanlık. Yolu ve kaldırımı ayırt edemiyorum.</string>
+    <string name="dark_blind">Çok karanlık. Durun ve çevreyi tarayın.</string>
+    <string name="surface_stopped">Zemin tanıma durdu. Yol uyarısı veremiyorum.</string>
+    <string name="low_volume">Ses düzeyi düşük. Sesi açın.</string>
+    <string name="low_volume_note">Ses düzeyi düşük. Uyarıları duymayabilirsin, sesi aç.</string>
+    <string name="no_voice">Türkçe çevrimdışı ses bulunamadı. Yükselen üç ses: ölçüm başladı. Kalın iki ses: göremiyorum.</string>
 </resources>

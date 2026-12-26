@@ -104,6 +104,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.20.** Canlı zemin modeli PP Vistas 50 + SANPO 9 + Dikey 10 oldu; karşılaştırmadaki YOLO da Vistas 62 + SANPO 7 + Dikey 10 ile yenilendi. Ayrıntı: [ADR 0019](adr/0019-yeni-zemin-modelleri.md).
 
+**0.9.21.** Karanlıkta ve zemin modeli durduğunda cümle, ses kısıkken başlangıç uyarısı, Türkçe ses yokken ayırt edilen tonlar eklendi. Bip ve "Dur" değişmedi. Ayrıntı: [ADR 0020](adr/0020-gorememe-ve-ses-uyarilari.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

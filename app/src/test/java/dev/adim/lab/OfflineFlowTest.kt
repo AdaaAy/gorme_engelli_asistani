@@ -274,6 +274,93 @@ class OfflineFlowTest {
     }
     @Test fun theStopButtonStaysQuiet() = assertTrue(ended { lab,_,_ -> lab.stop() }.none { ",end_" in it })
 
+    private class Run3(val signals:List<String>,val events:List<String>,val said:List<String>,val ui:Ui)
+    /** Main guidance with or without an offline Turkish voice. The surface model fails when [broken]. */
+    private fun guided(voice:Boolean,volume:Int,broken:Boolean=false,dark:Boolean=false,steps:Int=30):Run3 {
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity=controller.get()
+        shadowOf(activity.getSystemService(android.os.VibratorManager::class.java).defaultVibrator).setHasVibrator(true)
+        val audio=activity.getSystemService(android.media.AudioManager::class.java)
+        val max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+        audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,max*volume/100,0)
+        org.robolectric.shadows.ShadowTextToSpeech.reset()
+        if(voice) org.robolectric.shadows.ShadowTextToSpeech.addVoice(android.speech.tts.Voice("tr",java.util.Locale.forLanguageTag("tr-TR"),400,200,false,emptySet()))
+        var sink:dev.adim.lab.capture.Sink?=null
+        val lab=Lab(activity,depthSource={ sink=it; Closeable {} },predictor={m,_->object:Predictor {
+            override val backend="test"
+            override val model=m
+            override fun run(source:Bitmap)=if(broken) error("model") else Prediction(Mask(2,2,ByteArray(4)),1.0,2.0,1.0)
+            override fun close() {}
+        }})
+        try {
+            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            await(lab) { sink!=null && lab.ui.value.engine=="test" }
+            val tts=shadowOf(org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance())
+            tts.onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
+            val s=sink!!
+            s.tracking(true,"test")
+            val frame=Bitmap.createBitmap(64,64,Bitmap.Config.ARGB_8888)
+            for(i in 0 until 4096) frame.setPixel(i%64,i/64,if(dark) 0xff050505.toInt() else if((i/3+i/64)%2==0) 0xffe0e0e0.toInt() else 0xff303030.toInt())
+            var id=0L
+            repeat(steps) { step ->
+                repeat(8) {
+                    id++
+                    s.near(false,id,id,dev.adim.core.NearView(.3f,0f,0f,4,true,0f))
+                    s.near(true,id,id,dev.adim.core.NearView(1f,0f,0f,4,true,0f))
+                    ShadowSystemClock.advanceBy(Duration.ofMillis(40))
+                }
+                s.frame(dev.adim.lab.capture.Sample(frame,id,now(),now()))
+                Thread.sleep(70)
+                shadowOf(Looper.getMainLooper()).idle()
+            }
+            // Depth stops.
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+            repeat(200) { shadowOf(Looper.getMainLooper()).idle(); if(lab.ui.value.near!=dev.adim.core.NearState.BLIND) Thread.sleep(10) }
+            assertEquals(dev.adim.core.NearState.BLIND,lab.ui.value.near)
+            Thread.sleep(120); shadowOf(Looper.getMainLooper()).idle()
+            val shown=lab.ui.value
+            val said=tts.spokenTextList.toList()
+            lab.stop()
+            repeat(500) { shadowOf(Looper.getMainLooper()).idle(); if(lab.ui.value.written==null) Thread.sleep(10) }
+            val dir=File(dev.adim.lab.data.root(activity),lab.ui.value.written!!)
+            return Run3(File(dir,"signals.csv").readLines(),File(dir,"events.csv").readLines(),said,shown)
+        } finally {
+            lab.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+    @Test fun withoutAVoiceStartingAndNotSeeingSoundDifferent() {
+        val r=guided(voice=false,volume=80)
+        assertTrue(r.signals.joinToString("\n"),r.signals.any { "_ready," in it } && r.signals.any { "_lost," in it })
+        assertFalse(r.ui.quiet)
+        assertTrue(r.events.none { "volume_LOW" in it || "surface_" in it })
+        assertTrue(r.said.isEmpty())
+    }
+    @Test fun signTonesRiseFallOrRepeatLow() {
+        val tones=dev.adim.lab.feedback.Tones(dev.adim.core.SoundProfile())
+        // Zero crossings of the left channel in each 0.2 s note.
+        fun pitch(key:Int)=tones.wave(key).toList().chunked(9600).map { n -> val l=n.filterIndexed { i,_ -> i%2==0 }; l.zipWithNext().count { (a,b) -> a<0 && b>=0 }*5 }
+        val start=pitch(dev.adim.lab.feedback.Tones.READY); val end=pitch(dev.adim.lab.feedback.Tones.END); val lost=pitch(dev.adim.lab.feedback.Tones.LOST)
+        assertTrue(start.toString(),start.size==3 && start[0]<start[1] && start[1]<start[2])
+        assertEquals(start.reversed(),end)
+        assertTrue(lost.toString(),lost.size==3 && lost[1]==0 && lost[0]==lost[2] && lost[0]<start[0])
+        assertEquals(3360,tones.wave(dev.adim.lab.feedback.Tones.TICK).size)
+    }
+    @Test fun aFailedModelAndLowVolumeAreSpoken() {
+        val r=guided(voice=true,volume=20,broken=true)
+        assertTrue(r.said.toString(),r.said.count { it=="Ses düzeyi düşük. Sesi açın." }==1)
+        assertTrue(r.said.toString(),r.said.count { it=="Zemin tanıma durdu. Yol uyarısı veremiyorum." }==1)
+        assertTrue(r.ui.quiet && r.events.any { it.endsWith(",surface_STOPPED") } && r.signals.any { "nudge_request" in it })
+        // With a voice the tones stay as they were.
+        assertTrue(r.signals.none { "_ready" in it || "_lost" in it })
+    }
+    @Test fun darknessIsNamedWithAndWithoutDepth() {
+        val r=guided(voice=true,volume=80,dark=true)
+        assertTrue(r.said.toString(),"Çok karanlık. Yolu ve kaldırımı ayırt edemiyorum." in r.said)
+        assertEquals("Çok karanlık. Durun ve çevreyi tarayın.",r.said.last())
+        assertTrue(r.said.none { "Ses düzeyi" in it })
+    }
+
     @Test fun depthComparisonKeepsWarningAndRecordsPlacesFromTheStart() {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity=controller.get()
