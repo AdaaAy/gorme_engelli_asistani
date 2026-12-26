@@ -186,8 +186,8 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                         }
                         }
                         if(!field) model?.let {
-                            Text(if(prefs.compact) "SANPO · 10. tur · 256 × 256" else it.description,color=muted,fontSize=13.sp)
-                            if(it==Model.SWIFT) SwiftOption(prefs.smallSwift) { small -> update(prefs.copy(smallSwift=small)) }
+                            Text(if(prefs.compact) "Cityscapes · 19 sınıf · 256 × 256" else it.description,color=muted,fontSize=13.sp)
+                            if(it==Model.EVIT) EvitOption(prefs.smallEvit) { small -> update(prefs.copy(smallEvit=small)) }
                         }
                         if (!field) Toggle("ARCore Raw Depth","Açıksa kamera görüntüsüne mesafe ölçümü ekler.",depth) { depth=it }
                         if(depth && !field) Toggle("İşlenmiş derinliği de ölç","Ham ve işlenmiş kapsama aynı oturumda ölçülür. İşlenmiş veri yön kararına girmez.",compareDepth) { compareDepth=it }
@@ -229,7 +229,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                     FieldOptions(if(field || (depth && cues)) Feedback(speech,sound,vibration) else Feedback(),
                         Settings(bodyWidth=widths[body]),field,
                         compareDepth=!field && depth && compareDepth,
-                        compact=!field && model==Model.SWIFT && prefs.compact,runtime=runtime,previewAR=depth && !field))
+                        compact=!field && model==Model.EVIT && prefs.compact,runtime=runtime,previewAR=depth && !field))
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)

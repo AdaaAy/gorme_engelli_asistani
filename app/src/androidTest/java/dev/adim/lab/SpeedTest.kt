@@ -25,7 +25,7 @@ class SpeedTest {
         }
         val power=context.getSystemService(PowerManager::class.java)
         fun thermal()=if(android.os.Build.VERSION.SDK_INT>=29) power.currentThermalStatus else -1
-        val cases=Model.entries.map { it to false } + (Model.SWIFT to true)
+        val cases=Model.entries.map { it to false } + (Model.EVIT to true)
         val modes=args.getString("profile")?.let { listOf(RuntimeMode.valueOf(it)) } ?: RuntimeMode.entries
         for((m,compact) in cases) {
             if(args.getString("model")?.let { it!=m.name }==true) continue

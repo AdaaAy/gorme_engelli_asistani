@@ -188,7 +188,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana sayfaya dön") }
                     }
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,profile,::go)
-                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
+                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(model=it))},{save(prefs.copy(smallEvit=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),

@@ -7,7 +7,9 @@ numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 
 ## Güncel durum
 
-[Adım Lab 4 · Dört modelin canlı kullanımı ve cihaz kontrol listesi](adr/0020-dort-model-deneyi.md) — 0.9.20 tabanlı inceleme dalı.
+[Adım Lab 4 · Dört modelin canlı kullanımı ve cihaz kontrol listesi](adr/0020-dort-model-deneyi.md) — 0.9.21-local4 inceleme dalında PP Vistas, YOLO26n-sem, PIDNet-S ve EfficientViT-B1 seçilebilir. SwiftNet eski kayıtlarda kendi adıyla kalır. [Paket ve model denetimi](../benchmark/results/adim-lab-4-0.9.21.md).
+
+## Ana sürümün geçmişi
 
 [Ana sayfadaki durum ve eksik listesi](../README.md)
 güncel özeti verir. Adım Lab tabanı, tablet kayıtları ve tek model prototipi

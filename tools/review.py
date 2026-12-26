@@ -19,11 +19,13 @@ from PIL import Image
 
 LEGACY = ('PID','YOLO','PP')
 FOUR = (*LEGACY,'SWIFT')
-MODELS = (*FOUR,'PPV')
-NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18',PPV='PP Vistas')
+OLD_FIVE = (*FOUR,'PPV')
+CURRENT = ('PID','YOLO','EVIT','PPV')
+MODELS = (*OLD_FIVE,'EVIT')
+NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18',PPV='PP Vistas',EVIT='EfficientViT-B1')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|pair|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT|PPV)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|pair|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT|PPV|EVIT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -65,7 +67,7 @@ def import_archive(path, folder):
 
 
 def pull(folder, pictures=False, serial=None, only=None):
-    adb = ['adb'] + (['-s',serial] if serial else []) + ['exec-out','run-as','dev.adim.lab']
+    adb = ['adb'] + (['-s',serial] if serial else []) + ['exec-out','run-as','dev.adim.lab.four']
     listing = subprocess.check_output(adb + ['ls','files/runs'],text=True,errors='replace')
     names = [n for n in listing.split() if SESSION.fullmatch(n)]
     if not names:
@@ -133,9 +135,11 @@ def comparison_models(run):
         named=info['comparisonModels']
         if set(named)-set(MODELS):
             raise ValueError('Bilinmeyen karşılaştırma modeli')
-        return tuple(m for m in MODELS if m in named)
+        return tuple(named)
+    if (run/'EVIT').is_dir():
+        return CURRENT
     if (run/'PPV').is_dir():
-        return MODELS
+        return OLD_FIVE
     if info.get('schema',0)>=5 or (run/'SWIFT').is_dir():
         return FOUR
     return LEGACY
@@ -464,9 +468,12 @@ def experiments(run,lines):
                 fields=('road','sidewalk','plain','striped','curb','cut','terrain','cover')
                 names=('yol','kaldırım','geçit','çizgili geçit','bordür','kaldırım inişi','arazi','ızgara veya kapak')
             else:
-                title=('SwiftNet-R18' if model=='SWIFT' else model)+' SANPO'
+                title='EfficientViT-B1 Cityscapes' if model=='EVIT' else ('SwiftNet-R18' if model=='SWIFT' else model)+' SANPO'
                 fields=('road','sidewalk','curb','crossing','paved_path','terrain','stairs')
                 names=('yol','kaldırım','bordür','yaya geçidi','kaplamalı patika','arazi','merdiven')
+                if model=='EVIT':
+                    fields=('road','sidewalk','terrain')
+                    names=('yol','kaldırım','arazi')
             total=sum(sum(int(r[k]) for k in ('other',)+fields) for r in subset)
             shares=[ratio(sum(int(r[k]) for r in subset),total) for k in fields]
             lines.append(title+" · Tahmin edilen piksel payları · "+', '.join(f'{n} {v}' for n,v in zip(names,shares)))

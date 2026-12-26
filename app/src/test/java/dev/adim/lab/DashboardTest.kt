@@ -176,15 +176,15 @@ class DashboardTest {
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
         ui.onNodeWithText("PP · Vistas").performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SwiftNet · 256 × 256").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithText("EfficientViT-B1").performClick()
+        ui.onNodeWithText("EfficientViT-B1 · 256 × 256").performScrollTo().assertIsOff().performClick()
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Ana sayfa").performClick()
-        ui.onNodeWithText("SwiftNet-R18").assertExists()
+        ui.onNodeWithText("EfficientViT-B1").assertExists()
         ui.onNodeWithText("Yönlendirmeyi başlat").performClick()
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
-        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.SWIFT,Model.SWIFT) && starts.none { it.second.compact }) }
+        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.EVIT,Model.EVIT) && starts.none { it.second.compact }) }
     }
     @Test fun allFourModelsCanStartSupervisedGuidance() {
         val models = mutableListOf<Model?>()
@@ -252,6 +252,15 @@ class DashboardTest {
         ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
         ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
         check(Preferences.load(ui.activity)==Preferences(Model.PID,66,speech=false))
+    }
+
+    @Test fun upgradeMigratesOnlyTheOldSwiftSelection() {
+        val prefs=ui.activity.getSharedPreferences("navigation",0)
+        prefs.edit().putString("model","SWIFT").putBoolean("smallSwift",true).putInt("width",66).commit()
+        val migrated=Preferences.load(ui.activity)
+        check(migrated.model==Model.EVIT && migrated.compact && migrated.width==66)
+        migrated.copy(model=Model.PPV,smallEvit=false).save(ui.activity)
+        check(Preferences.load(ui.activity)==Preferences(Model.PPV,66))
     }
 
     @Test fun singleCameraExperimentKeepsWarningsOff() {
@@ -374,8 +383,8 @@ class DashboardTest {
         ui.onNodeWithText("PP · Vistas").assertExists().performClick()
         ui.onNodeWithText("PIDNet-S").performClick()
         ui.onNodeWithText("PIDNet-S").assertExists().performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
+        ui.onNodeWithText("EfficientViT-B1").performClick()
+        ui.onNodeWithText("Cityscapes · 19 sınıf · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
         ui.onNodeWithText("Dört modeli karşılaştır").assertIsNotEnabled()
     }

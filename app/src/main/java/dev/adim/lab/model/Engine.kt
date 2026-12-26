@@ -50,13 +50,13 @@ enum class RuntimeMode(val title:String) {
     val nn get()=this==NN || this==HALF
 }
 
-const val SMALL_SWIFT="swift-e10-256.onnx"
+const val SMALL_EVIT="efficientvit-b1-cityscapes-256.onnx"
 
 /** Created, run and closed on one dedicated thread, including any accelerated sessions. */
 class Engine(private val context: Context, override val model: Model, gpu: Boolean,
              private val mode:RuntimeMode=if(gpu) RuntimeMode.NN else RuntimeMode.CPU,
              private val compact:Boolean=false) : Predictor {
-    init { require(!compact || model==Model.SWIFT) }
+    init { require(!compact || model==Model.EVIT) }
     private val width = if(compact) 256 else model.input
     private val height = if(compact) 256 else model.inputHeight
     private val area = width * height
@@ -128,7 +128,7 @@ private class Ort(private val ctx: Context, val model: Model, private val mode:R
         mode.nn -> "ORT "+(if(split) "2-stage " else "")+"NNAPI+CPU"+(if(mode==RuntimeMode.HALF) " FP16" else "")
         mode==RuntimeMode.XNN -> "ORT XNNPACK+CPU"
         else -> "ORT CPU4"
-    } + " SANPO E${model.epoch}" + (if(model.portrait>0) "+P${model.portrait}" else "") + if(compact) " 256" else ""
+    } + " ${model.trainingTag}" + if(compact) " 256" else ""
     private val env = OrtEnvironment.getEnvironment()
     private val shape = longArrayOf(1,3,height.toLong(),width.toLong())
     private val labels = ByteArray(width * height)
@@ -144,7 +144,7 @@ private class Ort(private val ctx: Context, val model: Model, private val mode:R
         }
         env.createSession(ctx.mappedGraph(file),opt)
     }
-    private val session=open(if(split) "${model.name}-1.onnx" else if(compact) SMALL_SWIFT else model.asset)
+    private val session=open(if(split) "${model.name}-1.onnx" else if(compact) SMALL_EVIT else model.asset)
     private val second=try { if(split) open("${model.name}-2.onnx") else null }
         catch(e:Throwable) { session.close(); throw e }
     private val name = session.inputNames.single()

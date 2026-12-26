@@ -99,13 +99,13 @@ class Lab(private val activity: ComponentActivity,
 
     fun start(model: Model?, ar: Boolean, gpu: Boolean, save: Boolean, clip: Clip? = null, options:FieldOptions=FieldOptions()) {
         if (active != null || ui.value.saving || !foreground) return
-        require(!options.compact || (model==Model.SWIFT && clip==null))
+        require(!options.compact || (model==Model.EVIT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && (!options.guiding || options.nearTest) && !options.accessible))
         require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (if(options.scanTest || options.guiding) model!=null else model==null)))
         require(!options.scanTest || options.nearTest && !options.guiding)
         require(!options.pairDepth || options.nearTest && !options.scanTest && model==null)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
-        val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
+        val title = if (options.compact) "EfficientViT-B1 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
             accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
@@ -320,7 +320,7 @@ class Lab(private val activity: ComponentActivity,
                 val tested=requireNotNull(model)
                 val extras=buildMap {
                     if(tested.split) for(i in 1..2) put("${tested.name}-$i","${tested.name}-$i.onnx")
-                    if(tested==Model.SWIFT) put("SWIFT256",SMALL_SWIFT)
+                    if(tested==Model.EVIT) put("EVIT256",SMALL_EVIT)
                 }
                 log.fingerprint(models,extras,openModel=modelAsset)
                 log.row("bench","model,width,requested,engine,n,p50_ms,p95_ms,agreement,thermal,state")
@@ -359,7 +359,7 @@ class Lab(private val activity: ComponentActivity,
                 },0,50,TimeUnit.MILLISECONDS)
                 if(options.route!=null) sampler.scheduleWithFixedDelay({ if(alive.get()) m.route() },500,250,TimeUnit.MILLISECONDS)
             }
-            log.row("events","${now()},runtime_${mode.name}_swift256_${options.compact}_compare_${options.compareDepth}")
+            log.row("events","${now()},runtime_${mode.name}_evit256_${options.compact}_compare_${options.compareDepth}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
             if(models.isNotEmpty())

@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 
 @Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
     ModelPicker(p.model,pick)
-    if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
+    if(p.model==Model.EVIT) Block { EvitOption(p.smallEvit,small) }
     MenuLink(Icons.Rounded.Speed,"Telefon hız testi",stringResource(R.string.benchmark_hint),go=speed)
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
@@ -76,6 +76,7 @@ import kotlin.math.roundToInt
     AlertDialog(onDismissRequest=cancel,title={Text(if(mono) "Derinlik ölçümü" else "Gözetimli yönlendirme")},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.confirm_model,model.title,model.trained),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
+            if(model==Model.EVIT) Text(stringResource(R.string.evit_limit),color=MaterialTheme.colorScheme.tertiary)
             Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
             if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
             if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")

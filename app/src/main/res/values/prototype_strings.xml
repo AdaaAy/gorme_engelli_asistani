@@ -15,6 +15,7 @@
     <string name="compare_done">Dört model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.</string>
     <string name="compare_header">Aynı kareler, dört model</string>
     <string name="compare_order">%1$s aynı kaydı sırayla CPU üzerinde işler. Isınma için üç ek geçiş yapılır.</string>
-    <string name="swift_hint">Aynı ağırlıklarla daha az işlem. Yalnızca canlı testi etkiler. Yönlendirme ve karşılaştırma tam boyutta çalışır.</string>
+    <string name="evit_limit">EfficientViT-B1 yol, kaldırım ve araziyi ayırır. Merdiven, bordür ve yaya geçidini ayrı tanımaz.</string>
+    <string name="evit_hint">Aynı ağırlıklarla daha az işlem. Yalnızca canlı testi etkiler. Yönlendirme ve karşılaştırma tam boyutta çalışır.</string>
     <string name="benchmark_hint">Seçilen modeli CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.</string>
 </resources>

@@ -5,15 +5,22 @@ import java.nio.ByteOrder
 import kotlin.test.*
 
 class CoreTest {
-    @Test fun allModelsShareSanpoClasses() {
+    @Test fun modelsDecodeTheirOwnLabelSpace() {
         for (m in Model.entries) {
             assertEquals(512,m.input)
             assertEquals(288,m.inputHeight)
+            if (m==Model.EVIT) {
+                assertEquals(listOf(1,2,0,0,0,0,0,0,0,7,0,0,0,0,0,0,0,0,0),(0..18).map { m.surface(it).toInt() })
+                assertFailsWith<IllegalArgumentException> { m.surface(19) }
+                assertFailsWith<IllegalArgumentException> { m.surface(-1) }
+                assertEquals("Cityscapes",m.trainingTag)
+                continue
+            }
             assertEquals(listOf(0,1,2,5,11,10,7,9),(0..7).map { m.surface(it).toInt() })
             assertFailsWith<IllegalArgumentException> { m.surface(8) }
             assertFailsWith<IllegalArgumentException> { m.surface(-1) }
         }
-        assertEquals(mapOf("YOLO" to 7, "SWIFT" to 10, "PID" to 5, "PPV" to 9),
+        assertEquals(mapOf("YOLO" to 7, "EVIT" to null, "PID" to 5, "PPV" to 9),
             Model.entries.associate { it.name to it.epoch })
         assertEquals(listOf(Model.YOLO,Model.PPV),Model.entries.filter { it.portrait==10 && it.trained.endsWith("+ dikey 10") })
     }

@@ -20,25 +20,30 @@ import org.robolectric.annotation.GraphicsMode
 class EngineHostTest {
     @Test fun benchmarkKeepsFallbackSeparateAndUsesNoCamera() = benchmark(Model.YOLO)
     @Test fun trialModelRunsInTheRealEngine() = benchmark(Model.PPV)
+    @Test fun efficientViTBenchmarkChecksBothInputSizes() = benchmark(Model.EVIT)
     private fun benchmark(model:Model) {
         val ctx=RuntimeEnvironment.getApplication()
         val results=mutableListOf<List<String>>()
         val summary=dev.adim.lab.model.Benchmark.run(ctx,model,{true},{}) { results+=it.split(",") }
-        assertEquals(4,results.size)
+        val widths=if(model==Model.EVIT) listOf("512","256") else listOf("512")
+        assertEquals(widths.size*4,results.size)
+        assertEquals(widths,results.filter { it[2]=="CPU" }.map { it[1] })
+        assertTrue(results.all { it.first()==model.name })
+        if(model==Model.EVIT) assertTrue(results.filter { it[2]=="CPU" }.all { it[3].contains("Cityscapes") && it.last()=="OK" })
         assertEquals("CPU",results.first()[2])
         assertEquals("OK",results.first().last())
         assertTrue(results.filter { it[3].contains("fallback") }.all { it.last()=="CPU_FALLBACK" })
         assertTrue(summary.contains("Kamera kapalı"))
         assertTrue(summary.contains("En kısa P95"))
     }
-    @Test fun swiftSquareSupportsPortraitAndLandscape() {
+    @Test fun evitSquareSupportsPortraitAndLandscape() {
         val ctx=RuntimeEnvironment.getApplication()
-        Engine(ctx,Model.SWIFT,false,compact=true).use { engine ->
+        Engine(ctx,Model.EVIT,false,compact=true).use { engine ->
             for(suffix in listOf("", "_portrait")) {
                 val image=BitmapFactory.decodeFile("src/androidTest/assets/reference/rgb_sanpo$suffix.png")
                 val mask=engine.run(requireNotNull(image)).mask
                 assertEquals(256,maxOf(mask.width,mask.height))
-                assertTrue(mask.data.all { it.toInt() in setOf(0,1,2,5,7,9,10,11) })
+                assertTrue(mask.data.all { it.toInt() in setOf(0,1,2,7) })
                 assertTrue(engine.backend.endsWith("256"))
             }
         }

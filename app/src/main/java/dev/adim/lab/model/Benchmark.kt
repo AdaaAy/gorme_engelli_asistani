@@ -27,7 +27,7 @@ internal object Benchmark {
         val frames=listOf(input(0),input(1))
         val lines=mutableListOf(model.title+" · Yapay görüntü · Kamera kapalı")
         try {
-            for(small in if(model==Model.SWIFT) listOf(false,true) else listOf(false)) {
+            for(small in if(model==Model.EVIT) listOf(false,true) else listOf(false)) {
                 val label=if(small) "256 × 256" else "512 × 288"
                 lines.add(label)
                 var best=Double.POSITIVE_INFINITY

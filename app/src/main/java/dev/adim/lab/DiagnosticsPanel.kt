@@ -34,8 +34,8 @@ import dev.adim.lab.model.RuntimeMode
     Text(note+if(mode==RuntimeMode.HALF) " Düşük hassasiyet tahmini değiştirebilir." else "",fontSize=14.sp)
 }
 
-@Composable internal fun SwiftOption(enabled:Boolean,update:(Boolean)->Unit) {
-    Toggle("SwiftNet · 256 × 256",androidx.compose.ui.res.stringResource(R.string.swift_hint),enabled,update)
+@Composable internal fun EvitOption(enabled:Boolean,update:(Boolean)->Unit) {
+    Toggle("EfficientViT-B1 · 256 × 256",androidx.compose.ui.res.stringResource(R.string.evit_hint),enabled,update)
 }
 
 @Composable internal fun DiagnosticsPanel(ui:Ui) {
