@@ -204,7 +204,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 if (!ui.running && compare) {
                     Block {
                         Text("Aynı kareler, beş model",fontSize=17.sp,fontWeight=Bold,color=white)
-                        Text("PIDNet 5, YOLO 7, PP 3, SwiftNet 10 ve canlı model PP Vistas 7 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
+                        Text("PIDNet 5, YOLO 7 + dikey 10, PP 3, SwiftNet 10 ve canlı model PP Vistas 9 + dikey 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
                         if (clips.isEmpty()) Text("Canlı testte karşılaştırma kaydını açın. Birkaç saniye sonra testi durdurun.",color=amber)
                         else Choice(current?.label() ?: "Kayıt seçin",clips.map { it.label() }) { chosen=it }
                         Text("Süre sonuçları doğruluğu göstermez. Maskeler bilgisayarda aynı kare üzerinden incelenebilir.",color=muted,fontSize=13.sp)

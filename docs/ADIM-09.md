@@ -102,6 +102,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.19.** Ana sayfaya "İnsan ve araç tanıma" gösterim ekranı eklendi. Uyarılara bağlı değildir, mesafe söylemez, kayıt tutmaz. Ayrıntı: [ADR 0018](adr/0018-insan-arac-gosterim-ekrani.md).
 
+**0.9.20.** Canlı zemin modeli PP Vistas 50 + SANPO 9 + Dikey 10 oldu; karşılaştırmadaki YOLO da Vistas 62 + SANPO 7 + Dikey 10 ile yenilendi. Ayrıntı: [ADR 0019](adr/0019-yeni-zemin-modelleri.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

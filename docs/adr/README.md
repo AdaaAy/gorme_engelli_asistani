@@ -21,11 +21,12 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0011 | [Tek ürün ve güvenli algılama](0011-tek-urun-ve-guvenli-algilama.md) | Arşiv; güncel prototip kararı 0012 |
 | 0012 | [Semantik + derinlik yaya prototipi](0012-semantik-derinlik-yaya-prototipi.md) | Güncel prototip; nesne entegrasyonu durduruldu, cihaz doğrulaması bekliyor. Canlı model seçimi 0014 |
 | 0013 | [ESHOT kapsam dışı](0013-eshot-kapsam-disi.md) | Kabul edildi |
-| 0014 | [Canlı zemin modeli PP Vistas](0014-canli-zemin-modeli-pp-vistas.md) | Kabul edildi; kuru hava ve başka semt denemesi bekliyor |
+| 0014 | [Canlı zemin modeli PP Vistas](0014-canli-zemin-modeli-pp-vistas.md) | Kabul edildi; model sürümü 0019 ile yenilendi, kuru hava ve başka semt denemesi bekliyor |
 | 0015 | [Ana düğmede bip ve "Dur"](0015-ana-dugmede-bip-ve-dur.md) | Kabul edildi; zemin cümlesi maddesi 0016 |
 | 0016 | [Zemin uyarısı bip ile aynı derinliği kullanır](0016-zemin-uyarisi-ayni-derinlik.md) | Kabul edildi; gündüz saha denemesi bekliyor |
 | 0017 | [Uyarılar beklenmedik biçimde biterse duyurulur](0017-uyarilar-durdu-isareti.md) | Kabul edildi; telefonda arama denemesi bekliyor |
 | 0018 | [İnsan ve araç tanıma yalnız gösterim ekranında](0018-insan-arac-gosterim-ekrani.md) | Kabul edildi |
+| 0019 | [Canlı zemin modeli PP Vistas 50 + SANPO 9 + Dikey 10](0019-yeni-zemin-modelleri.md) | Kabul edildi; tablette deneme bekliyor |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
 modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita

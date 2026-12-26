@@ -16,8 +16,8 @@ bir cihaz veya saha doğrulaması değildir.
 Güncel öncelik **mevcut Adım Lab üzerinde tek
 semantik model + derinlik + GPS + ses prototipi** olarak değişti. Ayrı nesne
 modeli/V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
-Tek canlı model 0.9.14 ile PP Vistas SANPO 7. turdur; seçim gerekçesi ve
-sınırları [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md) içindedir.
+Tek canlı model 0.9.20 ile PP Vistas SANPO 9 + dikey 10'dur; gerekçe ve sınırlar
+[ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md) ve [ADR 0019](adr/0019-yeni-zemin-modelleri.md) içindedir.
 Ana düğme 0.9.15 ile bip ve "Dur" uyarısını kullanır ([ADR 0015](adr/0015-ana-dugmede-bip-ve-dur.md));
 zemin cümleleri 0.9.16 ile aynı derinliği kullanır, 0.9.17 ile yol uyarısı kaldırımdan alçak zemini de sayar ([ADR 0016](adr/0016-zemin-uyarisi-ayni-derinlik.md)).
 Kaçınma yönleri ve mesafe anonsu fiziksel doğrulama tamamlanana kadar kapalıdır.

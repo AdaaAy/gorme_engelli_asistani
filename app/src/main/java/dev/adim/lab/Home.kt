@@ -77,7 +77,7 @@ internal enum class Screen(val title:String) {
             Model.entries.forEach { m ->
                 DropdownMenuItem(text={Column {
                     Text(m.title,fontWeight=Bold)
-                    Text("SANPO · ${m.epoch}. tur",fontSize=13.sp,color=c.onSurfaceVariant)
+                    Text("SANPO · ${m.trained}",fontSize=13.sp,color=c.onSurfaceVariant)
                 }},onClick={open=false; onPick(m)},modifier=Modifier.heightIn(min=64.dp).semantics { selected=m==model },
                     trailingIcon={if(m==model) Icon(Icons.Rounded.Check,null,tint=c.primary)})
             }

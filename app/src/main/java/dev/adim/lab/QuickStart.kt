@@ -338,7 +338,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
 @Composable private fun Times(ui:Ui) {
     if (ui.results.isEmpty()) return
     Text("Kare başına işlem süresi",fontWeight=Bold)
-    for (row in ui.results) Text("${row.model.title} · ${row.model.epoch}. tur · ${row.frames} kare\nOrtanca %.1f ms   ·   P95 %.1f ms".format(row.p50,row.p95))
+    for (row in ui.results) Text("${row.model.title} · ${row.model.trained} · ${row.frames} kare\nOrtanca %.1f ms   ·   P95 %.1f ms".format(row.p50,row.p95))
     Text("Süreler modelin doğruluğunu göstermez.",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

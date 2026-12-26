@@ -1,6 +1,7 @@
 # 0014 — Canlı zemin modeli PP Vistas
 
 Tarih: 26 Aralık 2026. Durum: kabul edildi (ekip kararı); kuru hava ve başka semt denemesi bekliyor.
+Model sürümü [ADR 0019](0019-yeni-zemin-modelleri.md) ile yenilendi.
 ADR 0012'nin yalnız "Tek canlı model seçimi" bölümünün yerini alır.
 
 ## Karar

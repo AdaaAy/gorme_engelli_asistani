@@ -128,7 +128,7 @@ private class Ort(private val ctx: Context, val model: Model, private val mode:R
         mode.nn -> "ORT "+(if(split) "2-stage " else "")+"NNAPI+CPU"+(if(mode==RuntimeMode.HALF) " FP16" else "")
         mode==RuntimeMode.XNN -> "ORT XNNPACK+CPU"
         else -> "ORT CPU4"
-    } + " SANPO E${model.epoch}" + if(compact) " 256" else ""
+    } + " SANPO E${model.epoch}" + (if(model.portrait>0) "+P${model.portrait}" else "") + if(compact) " 256" else ""
     private val env = OrtEnvironment.getEnvironment()
     private val shape = longArrayOf(1,3,height.toLong(),width.toLong())
     private val labels = ByteArray(width * height)
