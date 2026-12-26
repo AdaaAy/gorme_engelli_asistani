@@ -104,6 +104,35 @@ class DashboardTest {
         ui.onNodeWithText("Eşzamanlı 1 çift",substring=true).assertExists()
     }
 
+    @Test fun objectDemoShowsBoxesWithoutDistanceOrClearClaim() {
+        val image=Bitmap.createBitmap(480,640,Bitmap.Config.ARGB_8888).apply { eraseColor(0xff556677.toInt()) }
+        val found=listOf(Found(Thing.PERSON,.8f,.1f,.2f,.35f,.9f),Found(Thing.CAR,.6f,.5f,.4f,.98f,.7f))
+        val state=androidx.compose.runtime.mutableStateOf(Look(image,found,9f))
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme(colorScheme=darkColorScheme()) { Surface { Column { ObjectsView(state.value,null) } } } } }
+        ui.onNodeWithText("1 insan · 1 otomobil").assertIsDisplayed()
+        ui.onNodeWithText("Uyarı vermez ve mesafe ölçmez",substring=true).assertIsDisplayed()
+        capture("objects")
+        ui.runOnIdle { state.value=Look(image,emptyList(),9f) }
+        ui.onNodeWithText("Şu an tanınan insan veya araç yok").assertIsDisplayed()
+    }
+    /** The demo gets frames, reports boxes, saves nothing and frees its model. */
+    @Test fun objectDemoRunsOutsideASession() {
+        val runs=dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0
+        var sink:dev.adim.lab.capture.Sink?=null
+        val shown=mutableListOf<Look>(); val freed=CountDownLatch(1); var errors=0
+        val demo=ObjectDemo(ui.activity,ui.activity,{ shown+=it },{ errors++ },
+            { object:dev.adim.lab.model.Finder { override fun find(source:Bitmap)=listOf(Found(Thing.BUS,.7f,0f,0f,1f,1f)); override fun close() { freed.countDown() } } },
+            { sink=it; java.io.Closeable {} })
+        val image=Bitmap.createBitmap(48,64,Bitmap.Config.ARGB_8888)
+        sink!!.frame(dev.adim.lab.capture.Sample(image,1,1,1))
+        check(shown.single().found.single().thing==Thing.BUS)
+        demo.close()
+        check(freed.await(5,TimeUnit.SECONDS))
+        sink!!.frame(dev.adim.lab.capture.Sample(image,2,2,2)); sink!!.fail(IllegalStateException())
+        check(shown.size==1 && errors==0)
+        check((dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0)==runs)
+    }
+
     @Test fun diagnosticStartsWithoutModelRecordingOrGuidance() {
         var checked=false
         simulated(ArStatus.READY) { m,ar,fast,save,o ->

@@ -16,8 +16,8 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.9.18"
+        versionCode = 29
+        versionName = "0.9.19"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -65,7 +65,10 @@ val checkModels by tasks.registering {
         check(listOf("pp-tiny.onnx","pidnet_s.tflite","walk8.onnx","yolo26n-sem.onnx").none { folder.resolve(it).exists() }) {
             "Eski model ağırlıklarını assets/models dışına taşıyın."
         }
-        for ((name,expected) in trained) {
+        // The demo screen is left out of a build without its model. A present file must be the right one.
+        val demo = "yolo26n-320.onnx" to "bf4242a3d7b9a0a684f172d51db1328906e1341c420bf3803db80a1f4ffa5e88"
+        val extra = if (folder.resolve(demo.first).exists()) mapOf(demo) else emptyMap()
+        for ((name,expected) in trained+extra) {
             val sha = MessageDigest.getInstance("SHA-256")
             folder.resolve(name).inputStream().buffered().use { input ->
                 val data = ByteArray(65536)

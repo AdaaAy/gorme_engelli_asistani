@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import dev.adim.core.Model
 import dev.adim.core.NearState
 import dev.adim.lab.data.*
+import dev.adim.lab.model.hasObjectModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,6 +91,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     }
     val completed by completedRuns.collectAsState()
     val active=ui.running || ui.saving || exporting
+    val objects=remember { context.hasObjectModel() }
     val top=page in listOf(Screen.HOME,Screen.HISTORY,Screen.SETTINGS)
     val profile=remember(page,ui.running,ui.saving,completed) { loadProfile(context) }
     var last by remember { mutableStateOf(ui.written) }
@@ -196,10 +198,11 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
                         live(Model.LIVE,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
                     }
+                    page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
                     page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                     else -> Home(ar,
-                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)})
+                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},if(objects) ({go(Screen.OBJECTS)}) else null)
                 }
                 Spacer(Modifier.height(8.dp))
             }

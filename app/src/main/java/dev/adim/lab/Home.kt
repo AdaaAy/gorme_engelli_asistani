@@ -23,7 +23,7 @@ import dev.adim.core.Model
 internal enum class Screen(val title:String) {
     HOME("Ana sayfa"), HISTORY("Sonuçlar"), SETTINGS("Ayarlar"),
     ROUTE("Hedefe git"), AUDIO("Yön sesi"), STUDY("Kişisel ses deneyi"),
-    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç")
+    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma")
 }
 
 @Composable internal fun BottomTabs(page:Screen,select:(Screen)->Unit) {
@@ -86,7 +86,7 @@ internal enum class Screen(val title:String) {
 }
 
 @Composable internal fun Home(ar:ArStatus,
-                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit) {
+                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit,objects:(()->Unit)?=null) {
     val c=MaterialTheme.colorScheme
     val simple=ar==ArStatus.CAMERA
     val ink=Color(0xff062c2c)
@@ -112,6 +112,7 @@ internal enum class Screen(val title:String) {
     }
     if(!simple) MenuLink(Icons.Rounded.LocationOn,"Hedefe git","GPS ile adres veya rota seç",Color(0xffa7bcff),route)
     MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır","Tek kayıtta beş model · 30 sn",Color(0xff8ed9ff),compare)
+    if(objects!=null) MenuLink(Icons.Rounded.CenterFocusWeak,"İnsan ve araç tanıma","Kamerada kutu içinde gösterir · Uyarı vermez",Color(0xffffc476),objects)
     if(simple) {
         MenuLink(Icons.Rounded.Explore,"Yönlendirme ve hedef","Bu cihazda ARCore desteği bulunamadı.",c.onSurfaceVariant,guide)
     } else {
