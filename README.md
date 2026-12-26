@@ -1,10 +1,10 @@
 # Görme Asistanı
 
 Görme engelli kullanıcılar için geliştirilen Android toplu taşıma asistanı bitirme projesi.
-Hedef yolculuk akışı; durağa yürüme sırasında engel uyarısı, ESHOT hat numarasını
-okuma, durak takibi ve sesli iniş bildirimidir. Bu akışın tamamı henüz uçtan uca doğrulanmadı.
+Güncel iş, yürürken engel uyarısı ve GPS rota tarifidir. Bu akış henüz uçtan uca doğrulanmadı.
+ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi [kapsam dışıdır](docs/adr/0013-eshot-kapsam-disi.md).
 
-**Güncel durum — 25 Aralık 2026:** Çalışma, danışman kararıyla mevcut **Adım Lab**
+**Güncel durum — 25 Aralık 2026:** Çalışma, mevcut **Adım Lab**
 üzerinde tek semantik segmentasyon modeli + derinlik + GPS + ses prototipine odaklanıyor.
 Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş için doğrulanmış değildir.**
 
@@ -41,9 +41,9 @@ Model karşılaştırmaları: [SANPO sonuçları](docs/results/sanpo/dort_model.
 2. **Güvenilir derinlik:** Zaman damgası düzeltmesi normal modlara, ölçümle doğrulanarak taşınmalı. 0,5 / 1 / 2 / 3 / 5 metre fiziksel referansla mesafe doğrulanmalı. Bu tamamlanana kadar kaçınma yönü ve mesafe anonsu kapalı kalmalı.
 3. **Etiketli saha değerlendirmesi:** Engel kaçırma, yanlış uyarı ve **false-safe rate** (engel varken güvenli/temiz kabul etme oranı) ölçülmeli. SANPO'nun sekiz yüzey sınıfı insan, araç, direk ve çukuru ayrı sınıflar olarak tanımaz; bunların eksiksiz algılandığı iddia edilmiyor.
 4. **Uçtan uca gecikme ve dayanıklılık:** Fiziksel ses başlangıcı, kamera/ağ kaybı, rota sırasında kritik ses önceliği ve 15–30 dakikalık termal kararlılık sınanmalı. **10 FPS ve P95 uyarı gecikmesi <250 ms hedefleri karşılandı denemez.**
-5. **Erişilebilirlik ve yolculuk:** Güncel prototipte gerçek cihaz/TalkBack ve Türkçe ses doğrulaması; ardından toplu taşıma yolculuğunun uçtan uca değerlendirmesi bekliyor.
+5. **Erişilebilirlik ve yolculuk:** Güncel prototipte gerçek cihaz/TalkBack ve Türkçe ses doğrulaması; ardından yürüyüş akışının uçtan uca değerlendirmesi bekliyor.
 
-## Toplu taşıma hedefinin durumu
+## Ana uygulamadaki yürüyüş adımlarının durumu
 
 Aşağıdaki çalışmalar ana `android/` uygulamasındadır; güncel Adım Lab prototipiyle
 birleştirilmiş ve doğrulanmış tek bir yolculuk akışı oluşturmaz.
@@ -52,8 +52,6 @@ birleştirilmiş ve doğrulanmış tek bir yolculuk akışı oluşturmaz.
 |---|---|
 | Durağa yürüme | Rota modülü ve sözleşmesi mevcut; ana uygulamada canlı rota doğrulaması bekliyor. |
 | Yürürken engel uyarısı | Cihaz içi algılama ve ses hattı mevcut; etiketli saha başarımı ve fiziksel P95 ses gecikmesi doğrulanmadı. |
-| ESHOT hat numarası okuma | Fotoğraf üzerinden ML Kit OCR pilotu mevcut; canlı kamera OCR'ı ve gerçek tabela değerlendirmesi bekliyor. |
-| Durak takibi ve iniş bildirimi | 619 Seyrek → Ulukent için deneysel GPS takip ve ses kodu mevcut. Ana menüden başlatılamıyor; gerçek yolculuk doğrulaması bekliyor. |
 
 Ayrıntılar ve geçmiş kayıtlar: [proje durum belgesi](docs/README.md).
 
@@ -62,11 +60,11 @@ Ayrıntılar ve geçmiş kayıtlar: [proje durum belgesi](docs/README.md).
 | Konum | İçerik |
 |---|---|
 | [`app/`](app/) ve [`core/`](core/) | **Güncel Adım Lab prototipi:** Android arayüzü/algılama adaptörleri ve bağımsız karar mantığı |
-| [`android/`](android/) | Korunan ana toplu taşıma uygulaması; ayrı Gradle projesi |
+| [`android/`](android/) | Korunan ana uygulama; ayrı Gradle projesi |
 | [`tools/`](tools/) | Cihaz kontrolü, oturum raporu ve değerlendirme araçları |
 | [`sanpo_colab/`](sanpo_colab/) ve [`ml/`](ml/) | Önceki model araştırmaları, eğitim ve değerlendirme araçları; yeni eğitim bu aşamada kapsam dışı |
 | [`benchmark/results/`](benchmark/results/) | Ölçüm koşulları, sonuçlar ve doğrulama sınırları |
-| [`docs/adr/`](docs/adr/) | Mimari ve kapsam kararları; güncel prototip kararı ADR 0012 |
+| [`docs/adr/`](docs/adr/) | Mimari ve kapsam kararları; güncel prototip kararı ADR 0012, kapsam ADR 0013 |
 
 ## Yeniden üretme
 

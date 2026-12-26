@@ -38,7 +38,7 @@ canlı süreler ön/son işlemeyi kapsar, sensör pozlamasını ve ses çıkış
 ## Mevcut sınırlar
 
 - Mesafe modeli önceki dış ortam modelidir; mesafe hatası bu sürümle çözülmüş değildir.
-- Sesli yönlendirme, güvenli yol kararı, OCR ile hat okuma, durak takibi, ESHOT ve
+- Sesli yönlendirme, güvenli yol kararı, OCR ile hat okuma, durak takibi ve
   koltuk/kapı yönlendirme bu APK'da yoktur.
 - RF-DETR, DEIMv2, PIDNet ve SegFormer henüz bu APK'ya aktarılmadı.
 - CPU çalışır; GPU/NPU hızlandırması etkin değildir. Telefon hızına dair yeni sonuç yoktur.

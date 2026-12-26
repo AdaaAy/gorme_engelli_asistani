@@ -1,4 +1,4 @@
-// Algılama modülü: kamera, tespit, derinlik, risk. İnternete ve navigation/transit'e
+// Algılama modülü: kamera, tespit, derinlik, risk. İnternete ve navigation'a
 // bağımlılığı YOKTUR (harita servisi çökse bile engel uyarıları sürmeli).
 plugins {
     alias(libs.plugins.android.library)
@@ -24,7 +24,6 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
-    implementation(libs.mlkit.text.recognition)
     implementation(libs.onnxruntime)
     api(project(":core"))
 

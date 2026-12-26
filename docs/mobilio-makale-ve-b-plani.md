@@ -37,7 +37,7 @@ Bu inceleme bütün deponun kod denetimi değildir.
 ## B planı olarak uygun mu?
 
 **Durağa yürüyüş için kısmen uygun; hazır Android yedeği veya tüm projenin alternatifi değil.**
-ESHOT tabela OCR'si, durak sırası ve iniş bildirimini çözmüyor. Unity/C#
+Unity/C#
 uygulamasını Kotlin/Compose projesine taşımak büyük ek iş olur.
 [Yazar deposu](https://github.com/Harvard-Slade-Lab/Mobilio) MIT lisanslı
 algoritma örnekleri ve deney verileri sunuyor; hazır Kotlin entegrasyonu veya

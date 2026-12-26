@@ -1,6 +1,6 @@
 # ADR 0004: Kapsam yalnızca görme engelliler için toplu taşıma asistanı
 
-- **Durum:** Kabul edildi
+- **Durum:** Kısmen yerine geçti: [0013](0013-eshot-kapsam-disi.md) (ESHOT hat okuma ve durak takibi kapsam dışı)
 - **Tarih:** 2026-11-10
 - **Karar verenler:** Proje ekibi (2 kişi), danışman geri bildirimi doğrultusunda
 

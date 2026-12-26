@@ -1,18 +1,19 @@
 # Görme Asistanı proje dokümantasyonu
 
-Android uygulaması görme engelli kullanıcıların durağa yürümesini, doğru ESHOT
-hattını bulmasını ve doğru durakta inmesini desteklemek için geliştiriliyor.
-Kapsamın gerekçesi [ADR 0004](adr/0004-kapsam-toplu-tasima-asistani.md) içinde.
+Android uygulaması görme engelli kullanıcıların durağa engel uyarısı ve rota
+tarifiyle yürümesini desteklemek için geliştiriliyor. ESHOT'a özel hat
+numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
+[ADR 0013](adr/0013-eshot-kapsam-disi.md).
 
 ## Güncel durum
 
-Danışman incelemesi için [ana sayfadaki durum ve eksik listesi](../README.md)
+[Ana sayfadaki durum ve eksik listesi](../README.md)
 güncel özeti verir. Adım Lab tabanı, tablet kayıtları ve tek model prototipi
 #33 → #34 → #36 sırasıyla `main` dalına alındı. Önceki kapsam dışı PR
 kayıtları kapatıldı; dallar ve commit geçmişi korunuyor. Bu düzenleme yeni
 bir cihaz veya saha doğrulaması değildir.
 
-Danışman geri bildirimiyle güncel öncelik **mevcut Adım Lab üzerinde tek
+Güncel öncelik **mevcut Adım Lab üzerinde tek
 semantik model + derinlik + GPS + ses prototipi** olarak değişti. Ayrı nesne
 modeli/V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
 Tek canlı model 0.9.14 ile PP Vistas SANPO 7. turdur; seçim gerekçesi ve
@@ -69,8 +70,6 @@ Güncel yanıtın canlı doğrulaması, TalkBack ve içerik doğruluğu bekliyor
 |---|---|---|
 | Durağa yürüme | Rota sağlayıcısı için modül ve sözleşme var. Canlı rota doğrulaması bekliyor. | Bir güzergâhta durağa kadar yürüyüş akışını doğrula. |
 | Yürürken engel uyarısı | Ana APK'da ONNX algılama var. Cihazda uyarı duyuldu. [Aşama ölçümünde](../benchmark/results/latency-phases-2026-11-18.md) en yavaş uyarılarda en çok süre kare beklemede geçti. Kamera kaynağına seçilmeyen kareleri de sayan ölçüm eklendi, cihaz doğrulaması bekliyor. | Kamera callback aralıklarıyla tespitin kare seçimini karşılaştır. Model ve sahne bilgisiyle yeniden ölç. Etiketli sahnelerde false-safe rate ölç. |
-| ESHOT hat numarası okuma | Debug sürümlerine paketli ML Kit ile fotoğraf seçme, ham metin/sayı adayları, beklenen hatla değerlendirme ve JSONL dışa aktarma deneyi eklendi. Canlı OCR ve cihaz doğrulaması bekliyor. | [Fotoğraf pilot protokolüyle](../benchmark/eshot-fotograf-ocr-protokolu.md) 50–100 tabela görüntüsünde tam eşleşme, belirsizlik ve hataları ölç. |
-| Durak takibi ve sesli iniş bildirimi | 619 Seyrek → Ulukent için çevrimdışı durak/güzergâh kopyası, telefon GPS'i, sıralı takip ve sesli bildirim kodu var; ana menü girişi kaldırıldığı için şu anda ekrandan başlatılamıyor. [ADR 0008](adr/0008-deneysel-durak-takibi.md). Cihaz/yolculuk doğrulaması bekliyor. | Seçilen biniş durağından gerçek yolculukta konum, durak geçişleri ve bildirimleri kaydet. |
 
 20 Kasım cihaz denemesinde kullanıcı art arda durma uyarıları bildirdi.
 Kaydedilen bazı ses istekleri arasında 0,2–0,8 saniye vardı. Süren kesintide

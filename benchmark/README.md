@@ -13,8 +13,6 @@ Her sahne bir klasördür: video veya kare dizisi, etiketler ve meta bilgi.
 | Yaya trafiği | karşıdan gelen insanlar | recall, zamansal tutarlılık |
 | Zor koşullar | gece, yağmur, ters ışık, cam yüzey | false-safe rate |
 | Mesafe referansı | şerit metreyle 0.5/1/2/3/5 m işaretli engeller | mesafe MAE |
-| ESHOT hat tabelası | otobüs önü/yan tabela, farklı mesafe/açı | OCR doğruluğu |
-| Durak takibi | gerçek hat yolculuğu GPS kaydı | durak hatası |
 
 `meta.yaml` örneği: cihaz, çözünürlük, ışık koşulu, kamera yüksekliği (cm), konum (ilçe), tarih.
 
@@ -31,8 +29,6 @@ Her sahne bir klasördür: video veya kare dizisi, etiketler ve meta bilgi.
 | **Mesafe MAE** | Uyarı verilen engellerde \|tahmin − gerçek\| metre ortalaması. Mesafe aralıklarına göre ayrı raporlanır |
 | **Analizden ses isteğine P95** | `FRAME_ANALYSIS_STARTED` → `AUDIO_REQUESTED` süresinin 95. yüzdeliği (nearest-rank). Örnek sayısı, filtrelenen ve istek kabul edilmeyen uyarı sayılarıyla birlikte raporlanır |
 | **FPS / batarya** | Sürekli çalışmada ortalama FPS ve 30 dakikadaki batarya yüzdesi düşüşü |
-| **OCR doğruluğu** | Hat numarasının tam eşleşme oranı (ilk okunduğu mesafe ile birlikte) |
-| **Durak hatası** | "İneceğin durak" bildiriminin gerçek durağa göre erken/geç kalan durak sayısı |
 
 ## Cihaz üzerinde gecikme kaydı
 
@@ -147,8 +143,7 @@ $adb = "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"
 & $adb shell run-as com.gormeasistani cp /data/local/tmp/benchmark-session.json files/benchmark-session.json
 ```
 
-Birden çok cihaz bağlıysa her adb çağrısına `-s SERI_NO` ekle. TÜBİTAK flavor
-paketi `com.gormeasistani.tubitak` olur. Dosya kalıcıdır: **her deneyden önce
+Birden çok cihaz bağlıysa her adb çağrısına `-s SERI_NO` ekle. Dosya kalıcıdır: **her deneyden önce
 güncelle**, sonra algılamayı yeniden başlat. Oturum içinde sahne/ışık/yükseklik/
 yön/mesafe değişirse yeni oturum aç. Dosya yok/bozuk veya alan boşsa `UNKNOWN`
 yazılır; engel uyarısı engellenmez. `missing_metadata` boş olmayan oturumlar tam
@@ -221,7 +216,6 @@ veriyi iki kez ekleme. JSONL v1 okumaya devam edilir.
 - [Kamera akışı ve ses tekrarları · 20 Kasım 2026](results/camera-flow-2026-11-20.md)
 - [Derinlik açık/kapalı ilk karşılaştırma · 20 Kasım 2026](results/depth-comparison-2026-11-20.md)
 - [`templates/results_detection.csv`](templates/results_detection.csv): tespit + derinlik + gecikme
-- [`templates/results_ocr.csv`](templates/results_ocr.csv): hat numarası OCR
 
 Ham çıktılar `benchmark/results/raw/` altına yazılır (git'e girmez). Özet tablolar
 `benchmark/results/` altına commit'lenir.

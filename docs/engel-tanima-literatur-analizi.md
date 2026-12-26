@@ -63,7 +63,7 @@ yeterliliğini veya kullanım lisansını doğrulamaz.
 | 27 | Açık rögar | ROD Manhole; durum kontrolü, kapalı kapak zor negatif; yerel çekim | K |
 | 28 | Ağaç | WOTR tree; VIDVIP tree; ROD Tree | D |
 | 29 | Kapı | VIDVIP door | D |
-| 30 | Durak tabelası | VIDVIP bus_stop_sign; ESHOT yerel tabela çekimleri | K |
+| 30 | Durak tabelası | VIDVIP bus_stop_sign; yerel tabela çekimleri | K |
 | 31 | Durak kabini | İzmir özgün çekimleri | Y |
 | 32 | Yaya geçidi | WOTR crosswalk; VIDVIP crosswalk; ROD Pedestrian crosswalk | D |
 
