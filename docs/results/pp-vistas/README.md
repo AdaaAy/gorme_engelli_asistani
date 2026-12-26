@@ -4,9 +4,9 @@
 
 | Model | Yolu kaldırım sanma ↓ | Kaldırımı bulma ↑ | İndir |
 |---|---:|---:|---|
-| **PP Vistas 50** | %0,68 | %14,00 | [ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-vistas-v1/vistas50.zip) |
+| **PP Vistas 50** | %0,68 | %14,00 | [ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-models-v1/vistas50.zip) |
 | **PP Vistas 50 + SANPO 9** | %7,83 | %77,20 | [ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-models-v1/pp-vistas50-sanpo09.zip) |
-| **PP Vistas 50 + SANPO 9 + Dikey** | %7,48 | %82,69 | [ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-portrait-v1/pp-vistas50-sanpo09-portrait10.zip) |
+| **PP Vistas 50 + SANPO 9 + Dikey** | %7,48 | %82,69 | [ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-models-v1/pp-vistas50-sanpo09-portrait10.zip) |
 
 **Dikey** sürüm, ikinci satırdaki modelden başlayarak 10 ek tur eğitildi. Her turda karelerin yarısı dikey, yarısı yataydı. Dikey eğitimin etkisini görmek için ikinci ve üçüncü satırı karşılaştırın.
 

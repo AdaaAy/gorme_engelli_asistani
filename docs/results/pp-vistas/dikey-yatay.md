@@ -1,6 +1,6 @@
 # PP-MobileSeg-Tiny · Dikey ve yatay görüntülerle 10 ek tur
 
-**[PP Vistas 50 + SANPO 9 + Dikey · ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-portrait-v1/pp-vistas50-sanpo09-portrait10.zip)** · [Android kurulumu](README.md#android)
+**[PP Vistas 50 + SANPO 9 + Dikey · ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-models-v1/pp-vistas50-sanpo09-portrait10.zip)** · [Android kurulumu](README.md#android)
 
 **İki hedefi birlikte karşılayan tur çıkmadı.** Dikey görüntüde yolun en fazla %8’ini kaldırım sanan turlar arasında en çok kaldırımı **+10** buldu. Yol hatası %7,47, kaldırım yakalama %82,69 oldu. Yakalama hedefi %85’ti. +10 cihazda denenebilmesi için ayrıca ONNX’e çevrildi. Uygulamadaki model değişmedi.
 
