@@ -16,8 +16,8 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 27
-        versionName = "0.9.17"
+        versionCode = 28
+        versionName = "0.9.18"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

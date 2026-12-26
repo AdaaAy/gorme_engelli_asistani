@@ -219,6 +219,61 @@ class OfflineFlowTest {
         }
     }
 
+    /** Runs the main guidance, ends it with [end] and returns the lines of the signal log. */
+    private fun ended(end:(Lab,dev.adim.lab.capture.Sink,File)->Unit):List<String> {
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity=controller.get()
+        val vibrator=activity.getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+        shadowOf(vibrator).setHasVibrator(true)
+        var sink:dev.adim.lab.capture.Sink?=null
+        val lab=Lab(activity,depthSource={ sink=it; Closeable {} },predictor={m,_->object:Predictor {
+            override val backend="test"
+            override val model=m
+            override fun run(source:Bitmap)=Prediction(Mask(2,2,ByteArray(4)),1.0,2.0,1.0)
+            override fun close() {}
+        }})
+        try {
+            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            await(lab) { sink!=null }
+            sink!!.tracking(true,"test")
+            val dir=dev.adim.lab.data.root(activity).listFiles()!!.single()
+            end(lab,sink!!,dir)
+            repeat(500) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if(!lab.ui.value.running && !lab.ui.value.saving) return@repeat
+                Thread.sleep(10)
+            }
+            assertFalse(lab.ui.value.running || lab.ui.value.saving)
+            // The voice, tone and wake lock are let go even if the sentence never reports its end.
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+            val lock=org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock()
+            assertFalse(lock?.isHeld ?: false)
+            return File(dir,"signals.csv").readLines()
+        } finally {
+            org.robolectric.shadows.ShadowPowerManager.clearWakeLocks()
+            lab.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+    private fun heard(rows:List<String>)=rows.any { "end_vibrate_request" in it } && rows.any { "end_tone_" in it }
+
+    @Test fun leavingTheAppOrTurningTheScreenOffIsAnnounced() = assertTrue(heard(ended { lab,_,_ -> lab.pause() }))
+    @Test fun aCameraErrorIsAnnounced() = assertTrue(heard(ended { _,s,_ -> s.fail(IllegalStateException("camera")) }))
+    /** The scan folder cannot be made, as on full storage. The announcement does not need the log. */
+    @Test fun aFailedRecordIsAnnounced() {
+        val before=org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock()
+        var held:Any?=null
+        ended { lab,s,dir ->
+            File(dir,"scan").deleteRecursively()
+            File(dir,"scan").writeText("x")
+            s.scan(dev.adim.core.Cloud(1L,dev.adim.core.View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1),emptyList(),0f),false)
+            repeat(300) { shadowOf(Looper.getMainLooper()).idle(); if(lab.ui.value.running) Thread.sleep(10) }
+            held=org.robolectric.shadows.ShadowPowerManager.getLatestWakeLock()
+        }
+        assertNull(before); assertNotNull(held)
+    }
+    @Test fun theStopButtonStaysQuiet() = assertTrue(ended { lab,_,_ -> lab.stop() }.none { ",end_" in it })
+
     @Test fun depthComparisonKeepsWarningAndRecordsPlacesFromTheStart() {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity=controller.get()

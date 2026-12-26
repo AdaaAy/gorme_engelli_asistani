@@ -25,6 +25,7 @@ class Signals(
     private val main=Handler(Looper.getMainLooper())
     private val policy=CuePolicy()
     private val routeGate=RouteSpeechGate()
+    private val app=context.applicationContext
     private val resources=context.resources
     private var tts:TextToSpeech?=null
     private var speaker=false
@@ -67,7 +68,14 @@ class Signals(
     @Volatile private var closed=false
     @Volatile private var current:Alert?=null
     private var sounding:Alert?=null
+    /** The session is over and its last message is still on the way. */
+    @Volatile private var ending=false
+    private var wake:PowerManager.WakeLock?=null
+    private val finish=Runnable { release() }
+    private val shakeAgain=Runnable { if(ending) shake() }
     init {
+        // A new session has its own voice. The last message of the previous one is out of date.
+        last?.release()
         if(guiding && audioValid) audio.registerAudioDeviceCallback(deviceChange,main)
         if(prefs.tones) runCatching { tones.prepare() }.onFailure { info("Ses hazırlığı başarısız") }
         if (prefs.vibration && !vibrator.hasVibrator()) info("Titreşim desteklenmiyor")
@@ -75,6 +83,7 @@ class Signals(
             tts=TextToSpeech(context.applicationContext) { status ->
                 main.post {
                     if (!closed) setup(status)
+                    else if(ending) { setup(status); farewell() }
                 }
             }
         }
@@ -91,7 +100,7 @@ class Signals(
             if (voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS) {
                 speaker=true
                 // The first trial sentence is offered before the voice is ready. Say it now.
-                current?.takeIf { gate!=null && previousSpoken==null && it.risk==Risk.STALE }?.let {
+                current?.takeIf { gate!=null && previousSpoken==null && it.risk==Risk.STALE && !closed }?.let {
                     previousSpoken=it.message; spokenAt=now()
                     first=it.message
                 }
@@ -101,11 +110,13 @@ class Signals(
                 engine.setOnUtteranceProgressListener(object: UtteranceProgressListener() {
                     override fun onStart(id:String?) { if (!closed) record("${now()},tts_start,$id") }
                     override fun onDone(id:String?) {
+                        if(id==END) main.post(finish)
                         if(id?.startsWith("route-")==true) sentenceDone()
                         if (!closed) record("${now()},tts_done,$id")
                     }
                     @kotlin.Deprecated("Android legacy callback")
                     override fun onError(id:String?) {
+                        if(id==END) main.post(finish)
                         if(id?.startsWith("route-")==true) sentenceDone()
                         if (!closed) record("${now()},tts_error,$id")
                     }
@@ -113,7 +124,7 @@ class Signals(
             }
         }
         first?.let { record("${now()},tts_request_${engine.speak(it,TextToSpeech.QUEUE_ADD,null,"first")},first") }
-        info(if (speaker) "Türkçe çevrimdışı ses hazır" else "Türkçe çevrimdışı ses bulunamadı")
+        if(!closed) info(if (speaker) "Türkçe çevrimdışı ses hazır" else "Türkçe çevrimdışı ses bulunamadı")
     }
 
     /** Low priority speech. It never cuts anything, and the next warning flushes it. */
@@ -246,12 +257,65 @@ class Signals(
         tones.stop()
         sounding=null
     }
-    override fun close() {
+    override fun close()=close(false)
+
+    /**
+     * Main thread. When warnings end without the user asking for it, silence would sound like a clear path.
+     * Then a falling tone, a long vibration and one sentence follow, and only after that everything is released.
+     */
+    fun close(unexpected:Boolean) {
+        if(closed) return
         closed=true
         if(guiding && profile.calibrated) audio.unregisterAudioDeviceCallback(deviceChange)
         silence()
+        if(!unexpected || !prefs.enabled) { release(); return }
+        ending=true
+        last=this
+        // The screen may already be off. The limit is a fallback, normally the end of the sentence releases it.
+        wake=runCatching { app.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"adimlab:ending").apply { acquire(ENDING_MS+1_000) } }.getOrNull()
+        main.postDelayed(finish,ENDING_MS)
+        if(prefs.vibration && vibrator.hasVibrator()) {
+            shake()
+            // Android cancels an app's vibration at the moment the screen turns off.
+            main.postDelayed(shakeAgain,1_200)
+        }
+        // Without an offline Turkish voice the tone is the only sound left, so it ignores its own setting.
+        if(prefs.tones || !speaker) runCatching { tones.play(Tones.END,0); record("${now()},end_tone_request,") }
+            .onFailure { record("${now()},end_tone_error,") }
+        farewell()
+    }
+    private fun shake() {
+        runCatching {
+            // Other usages are refused for an app in the background.
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0,400,150,400),-1),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+            record("${now()},end_vibrate_request,")
+        }.onFailure { record("${now()},end_vibrate_error,") }
+    }
+    private fun farewell() {
+        if(!prefs.speech || !speaker) return
+        val engine=tts ?: return
+        engine.playSilentUtterance(Tones.END_MS,TextToSpeech.QUEUE_FLUSH,null)
+        val code=engine.speak(resources.getString(dev.adim.lab.R.string.warnings_stopped),TextToSpeech.QUEUE_ADD,null,END)
+        record("${now()},end_tts_request_$code,")
+    }
+    private fun release() {
+        ending=false
+        if(last===this) last=null
+        main.removeCallbacks(finish)
+        main.removeCallbacks(shakeAgain)
         tones.close()
         tts?.shutdown()
         tts=null
+        wake?.let { runCatching { if(it.isHeld) it.release() } }
+        wake=null
+    }
+    companion object {
+        private const val END="ending"
+        private const val ENDING_MS=7_000L
+        /** At most one, only while its last message runs. Main thread. */
+        private var last:Signals?=null
     }
 }

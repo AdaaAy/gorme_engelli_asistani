@@ -6,4 +6,5 @@
     <string name="prototype_safety">Kaçınma yönü ve mesafe anonsu doğrulama tamamlanana kadar kapalıdır. Kaldırım maskesi geçiş izni değildir.</string>
     <string name="prototype_direction_sound">Yön önerisi doğrulanana kadar çift ton çalmaz. Ses testini şimdiden yapabilirsin.</string>
     <string name="prototype_gps_waiting">GPS bekleniyor</string>
+    <string name="warnings_stopped">Uyarılar durdu.</string>
 </resources>

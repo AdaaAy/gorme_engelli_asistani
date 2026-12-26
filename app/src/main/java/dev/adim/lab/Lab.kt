@@ -142,7 +142,8 @@ class Lab(private val activity: ComponentActivity,
             else -> Outcome.SAVED
         }
         if(summary!=null) run.log.summary(summary)
-        run?.shutdown(outcome) { ok ->
+        // Only the stop button ends a session on purpose. Anything else must be heard.
+        run?.shutdown(outcome,error!=null || interrupted) { ok ->
             val dir=run.log.dir
             val files=if(ok && autoReplay) File(dir,"rgb").listFiles()?.filter { it.extension=="jpg" }?.sortedBy { it.name } else null
             main.post {
@@ -639,13 +640,13 @@ class Lab(private val activity: ComponentActivity,
             lastTime=t
         }
 
-        fun shutdown(outcome:Outcome,finished:(Boolean)->Unit) {
+        fun shutdown(outcome:Outcome,unexpected:Boolean,finished:(Boolean)->Unit) {
             alive.set(false)
             source?.close()
             sampler.shutdown()
             meter?.let { val t=now(); log.row("diagnostics",it.snapshot(t).csv(t)) }
-            observer?.close()
-            monitor?.close()
+            observer?.close(unexpected)
+            monitor?.close(unexpected)
             trial?.close()
             val closing=depthWorker?.submit { depthEngine?.close() }
             depthWorker?.shutdown()

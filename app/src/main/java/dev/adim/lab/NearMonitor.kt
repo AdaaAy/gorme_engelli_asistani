@@ -168,5 +168,6 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
             signals.say("Rota durdu",now(),{ guard.state!=NearState.NEAR }) {}
         }
     }
-    override fun close() { gps?.close(); signals.close() }
+    override fun close()=close(false)
+    fun close(unexpected:Boolean) { gps?.close(); signals.close(unexpected) }
 }

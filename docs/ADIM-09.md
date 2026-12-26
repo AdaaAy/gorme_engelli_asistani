@@ -98,6 +98,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.17.** "Taşıt yolu olasılığı" artık kaldırımdan 30 cm'ye kadar alçaktaki zemini de sayar ve 4 metreye kadar bakar. Öteki zemin cümleleri, bip ve "Dur" değişmedi. Asfalt kaldırımda ve yola paralel yürürken gereksiz uyarı artabilir. Ayrıntı: ADR 0016, "Ek: 0.9.17".
 
+**0.9.18.** Oturum Durdur düğmesi dışında bir nedenle biterse üç alçalan ton, titreşim ve "Uyarılar durdu" cümlesi gelir. Bip ve "Dur" değişmedi. Ayrıntı: [ADR 0017](adr/0017-uyarilar-durdu-isareti.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

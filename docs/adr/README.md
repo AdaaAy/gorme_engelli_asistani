@@ -24,6 +24,7 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0014 | [Canlı zemin modeli PP Vistas](0014-canli-zemin-modeli-pp-vistas.md) | Kabul edildi; kuru hava ve başka semt denemesi bekliyor |
 | 0015 | [Ana düğmede bip ve "Dur"](0015-ana-dugmede-bip-ve-dur.md) | Kabul edildi; zemin cümlesi maddesi 0016 |
 | 0016 | [Zemin uyarısı bip ile aynı derinliği kullanır](0016-zemin-uyarisi-ayni-derinlik.md) | Kabul edildi; gündüz saha denemesi bekliyor |
+| 0017 | [Uyarılar beklenmedik biçimde biterse duyurulur](0017-uyarilar-durdu-isareti.md) | Kabul edildi; telefonda arama denemesi bekliyor |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
 modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita
