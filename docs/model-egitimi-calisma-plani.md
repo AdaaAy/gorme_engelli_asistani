@@ -51,7 +51,7 @@ edilen ignore yöntemiyle temsil edilemiyorsa görüntü incelemeye ayrılır.
 
 | Hedef | Önerilen başlangıç pozitif görüntü sayısı | Örnekleme |
 |---|---:|---|
-| Durak tabelası | 300–500 | ESHOT farklı tabela tasarımları, yaklaşma açıları, ters ışık |
+| Durak tabelası | 300–500 | Farklı tabela tasarımları, yaklaşma açıları, ters ışık |
 | Durak kabini | 300–500 | Camlı, açık, dolu, boş ve kısmi görünümler |
 | Açık rögar | 200–400 | Güvenli, izinli çekimler; açık/yarı açık/kapalı ayrımı |
 | Çukur | 300–500 | Kaldırım üzerindeki farklı biçimler, gölgeler |

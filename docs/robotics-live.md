@@ -27,9 +27,6 @@ Bitirme debug sürümü için:
 adb shell am start -n com.gormeasistani/com.gormeasistani.robotics.RoboticsLiveActivity
 ```
 
-TÜBİTAK debug sürümünde komuttaki paket adını `com.gormeasistani.tubitak`
-olarak değiştirin; activity sınıfı aynı kalır.
-
 ## İlk deneme
 
 1. [Google AI Studio](https://aistudio.google.com/) üzerinden modelin hesabınızda

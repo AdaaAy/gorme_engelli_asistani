@@ -25,24 +25,15 @@ android {
         buildConfigField("String", "SOURCE_COMMIT", "\"${sourceCommit.get()}\"")
         buildConfigField("boolean", "SOURCE_DIRTY", sourceDirty.get().toString())
         buildConfigField("String", "INFERENCE_ENGINE_VERSION", "\"${libs.onnxruntime.get().versionConstraint.requiredVersion}\"")
-        buildConfigField("String", "OCR_LIBRARY_VERSION", "\"${libs.mlkit.text.recognition.get().versionConstraint.requiredVersion}\"")
         versionCode = 1
         versionName = "0.1.0"
     }
 
-    // İki sürüm tek koddan çıkar. `bitirme`: sunum sürümü, toplu taşıma kapalı.
-    // `tubitak`: toplu taşıma açık; yan yana kurulabilsin diye farklı applicationId alır.
+    // Tek sürüm kaldı; `bitirme` adı mevcut derleme komutları değişmesin diye korunur.
     flavorDimensions += "kapsam"
     productFlavors {
         create("bitirme") {
             dimension = "kapsam"
-            buildConfigField("boolean", "TRANSIT_ENABLED", "false")
-        }
-        create("tubitak") {
-            dimension = "kapsam"
-            applicationIdSuffix = ".tubitak"
-            versionNameSuffix = "-tubitak"
-            buildConfigField("boolean", "TRANSIT_ENABLED", "true")
         }
     }
 
@@ -73,7 +64,6 @@ dependencies {
     implementation(project(":perception"))
     implementation(project(":perception-arcore"))
     implementation(project(":navigation"))
-    implementation(project(":transit"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

@@ -81,7 +81,7 @@ dönüşür. Kritik riskte başına “Dur!” eklenir. Güvenilir mesafe yoksa 
 akışının güvenli varsayılanı StopAndScan'dir. Yeni nesneye özel anonslar bu
 taslakla uygulanmış sayılmaz; zamansal tutarlılık ve mesafe doğrulaması gerekir.
 
-Durak tabelası yalnızca görsel bir adaydır. Doğru ESHOT durağına bağlamak için
+Durak tabelası yalnızca görsel bir adaydır. Doğru durağa bağlamak için
 `app` katmanında konum doğruluğu, statik durak koordinatları, hat/yön ve varsa
 okunan durak kodu birlikte değerlendirilmelidir. Çelişki veya birden fazla
 adayda kimlik belirsiz kalır; “doğru duraktasınız” teyidi verilmez. Eşikler

@@ -1,6 +1,6 @@
 # ADR 0008: Sıralı konum doğrulamasıyla deneysel durak takibi
 
-- Durum: Uygulandı, cihaz ve yolculuk doğrulaması bekliyor
+- Durum: Kapsam dışı, yerine geçti: [0013](0013-eshot-kapsam-disi.md). Kod yolculukta doğrulanmadan silindi
 - Tarih: 2026-11-28
 - Kapsam: İlk deneme 619, Seyrek → Ulukent Aktarma Merkezi 2
 

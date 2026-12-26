@@ -2,7 +2,7 @@
 
 ## Güncel prototip kararı — 24 Aralık 2026
 
-Danışman geri bildirimiyle bu aşama mevcut Adım Lab (`app/`, `core/`)
+Bu aşama mevcut Adım Lab (`app/`, `core/`)
 segmentasyon/derinlik/GPS/ses bileşenleri üzerinde yürür (ADR 0012).
 Ayrı nesne modeli ve V3 entegrasyonu durduruldu. Tek canlı semantik aday
 YOLO26n-sem 7. turdur; yeni uygulama/eğitim başlatılmaz. Ana `android/`
@@ -12,9 +12,9 @@ Adım Lab testleri için `android/` içinden `../gradlew.bat -p ..` kullanılabi
 Doğrulanmamış derinlikten kaçınma yönü/mesafe üretilmez.
 
 Görme engelli kullanıcılar için Android **toplu taşıma asistanı** (bitirme projesi + TÜBİTAK
-2209-A, 2 kişi). Kapsam yalnızca toplu taşıma yolculuğudur (ADR 0004): durağa yürüme (durağa
-yaya yönlendirmesi + yürürken engel uyarısı), doğru hattı bulma (ESHOT hat numarası OCR),
-doğru durakta inme (durak takibi, sesli iniş teyidi). Otobüs içi yönlendirme (kapı/giriş, boş
+2209-A, 2 kişi). Güncel iş durağa yürümedir: yaya yönlendirmesi + yürürken
+engel uyarısı. ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi
+**kapsam dışı** (ADR 0013). Otobüs içi yönlendirme (kapı/giriş, boş
 koltuk, kart okutucu ve dur butonu, inme kapısı; ADR 0003) bitirme projesinde kapsamda,
 2209-A başvurusunda ileri çalışmadır. Genel amaçlı yaya navigasyonu ve GPS'siz bina içi
 navigasyon **kapsam dışı**.
@@ -32,8 +32,7 @@ navigasyon **kapsam dışı**.
 
 ```bash
 ./gradlew assembleDebug          # debug APK
-./gradlew installBitirmeDebug    # bağlı cihaza kur (sunum sürümü, toplu taşıma kapalı)
-./gradlew installTubitakDebug    # toplu taşıma açık sürüm (applicationId sonu .tubitak)
+./gradlew installBitirmeDebug    # bağlı cihaza kur (sunum sürümü)
 ./gradlew test                   # tüm JVM unit testleri
 ./gradlew :core:test             # yalnızca core (en hızlı geri bildirim)
 ./gradlew connectedAndroidTest   # cihaz/emülatör testleri
@@ -46,20 +45,19 @@ navigasyon **kapsam dışı**.
 |---|---|---|
 | `:core` | Saf Kotlin/JVM: modeller, `Guidance`, saat, gecikme istatistiği | (hiçbiri) |
 | `:audio` | TTS, konuşma tanıma, önceden kayıtlı uyarı sesleri | `:core` |
-| `:perception` | CameraX, `Detector`, `DepthProvider`, `InferenceEngine`, `RiskAssessor`, OCR | `:core` |
+| `:perception` | CameraX, `Detector`, `DepthProvider`, `InferenceEngine`, `RiskAssessor` | `:core` |
 | `:perception-arcore` | İsteğe bağlı ARCore `DepthProvider` | `:perception` |
 | `:navigation` | `RouteProvider`, konum, yaya yönlendirmesi | `:core` |
-| `:transit` | `TransitDataSource` (ESHOT), durak takibi | `:core` |
 | `:app` | Compose UI, izinler, `AppContainer` (elle DI), modlar arası koordinasyon | hepsi |
 
 Kesin kurallar:
-- `:perception` ↔ `:navigation`/`:transit` birbirine **bağımlı olamaz**. Birleştirme yalnızca `:app`'te yapılır.
+- `:perception` ↔ `:navigation` birbirine **bağımlı olamaz**. Birleştirme yalnızca `:app`'te yapılır.
 - `:perception` ağ erişimi kullanmaz. Engel uyarısı yolu (perception → app → audio)
   navigasyondan geçmez. **Harita/rota servisi çökse bile uyarılar sürmeli.**
 - Açık kararlar arayüz arkasında durur. Uygulama seçimi yalnızca `AppContainer`'da yapılır:
   `InferenceEngine` (LiteRT/ONNX), `Detector` (YOLO11n/YOLO26n/MobileNet SSD),
   `DepthProvider` (DAv2 Small birincil, ARCore isteğe bağlı), `RouteProvider`
-  (Google Routes/Mapbox), `TransitDataSource`.
+  (Google Routes/Mapbox).
 - ARCore desteklenmeyen cihazda uygulama bozulmamalı: manifest "AR Optional",
   önce `availability()` sorulur, ARCore sınıfları `:perception-arcore` dışına sızmaz.
 - `Frame`, CameraX tiplerine bağlı olmamalı (kayıtlı veriyle benchmark tekrar oynatma için).
@@ -75,12 +73,12 @@ Kesin kurallar:
    SoundPool) önce çalınır, ayrıntıyı TTS sonra söyler. Kritik TTS `QUEUE_FLUSH` ile keser.
 5. **Gecikme hedefi:** Uyarı P95 < 250 ms. Debug kaydı analiz callback'inden ses isteğine kadar olan süreyi ölçer (`FRAME_ANALYSIS_STARTED` → `AUDIO_REQUESTED`).
    Ortalama değil kötü durum ölçülür. Performans iddiası ancak ölçümle yapılır.
-6. **Algılama tamamen cihaz üzerinde.** Harita, rota ve ESHOT verisi internet kullanabilir.
+6. **Algılama tamamen cihaz üzerinde.** Harita ve rota verisi internet kullanabilir.
 7. En kritik metrik **false-safe rate**: engel varken "temiz" demek. Değişiklikler bunu artırmamalı.
 
 ## Kodlama kuralları
 
-- Kotlin, Jetpack Compose, Coroutines + Flow. Kalıcı veri için Room + DataStore. OCR için ML Kit (paketli model).
+- Kotlin, Jetpack Compose, Coroutines + Flow. Kalıcı veri için Room + DataStore.
 - Kaynak klasörü `src/main/kotlin`. Paket kökü `com.gormeasistani.<modül>`.
 - AGP 9 "built-in Kotlin" kullanılıyor: `org.jetbrains.kotlin.android` eklentisi **eklenmez**,
   `kotlinOptions` yerine `kotlin { compilerOptions { } }` yazılır. Compose için `kotlin-compose` eklentisi.
@@ -103,6 +101,6 @@ Kesin kurallar:
 
 ## Ekip
 
-- Android (UI, ses, navigasyon, ESHOT): Ada
+- Android (UI, ses, navigasyon): Ada
 - Model araştırma, export, benchmark (`ml/`): ekip arkadaşı
 - Test cihazları: Samsung Galaxy Tab A9+ (tablet) ve bir Android telefon (model henüz belli değil).

@@ -8,8 +8,8 @@ Danışman geri bildirimiyle ayrı nesne modeli kullanımı durduruldu.
 Yeni uygulama veya eğitim başlatılmayacak. Mevcut Adım Lab (`app/`, `core/`)
 bu aşamanın prototip tabanıdır; ana `android/` uygulaması ve önceki deneyler
 korunur. ADR 0011'deki nesne + semantik entegrasyon önceliğinin yerini bu karar
-alır. V3 bağımsız çalışması silinmez, canlı prototipe bağlanmaz. Ana ürünün
-toplu taşıma kapsamı değişmez; bu çalışma mevcut araştırma prototipidir.
+alır. V3 bağımsız çalışması silinmez, canlı prototipe bağlanmaz. Güncel
+kapsam ADR 0013'tedir; bu çalışma mevcut araştırma prototipidir.
 
 ## Tek canlı model seçimi
 
@@ -82,5 +82,5 @@ ikinci uygulama oluşturmak bu görevin çözümü değildir.
 `PrototypeSafety` kapısı değişmedi. Doğrulama verisi toplamak için geliştirici araçlarına, onayla açılan iki ayrı
 deneme eklendi. Engel uyarısı denemesi yön veya mesafe söylemez. Rota ve tarama denemesi açık görünen tarafı
 yalnız ekranda gören gözlemciye gösterir ve kaydeder; ses, ton ve TalkBack ile vermez. Bu, kapalı kaçınma yönü
-kararından bilinçli ve sınırlı bir sapmadır. Sesli yön için etiketli deneme sonuçları ve danışman onayı gerekir.
+kararından bilinçli ve sınırlı bir sapmadır. Sesli yön için etiketli deneme sonuçları gerekir.
 Ayrıntı: [0.9 notları](../ADIM-09.md).
