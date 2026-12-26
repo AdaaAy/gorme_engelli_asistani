@@ -21,6 +21,7 @@ import dev.adim.lab.feedback.storeProfile
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import dev.adim.core.Model
 import dev.adim.core.NearState
 import dev.adim.lab.data.*
+import dev.adim.lab.model.hasObjectModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,6 +91,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     }
     val completed by completedRuns.collectAsState()
     val active=ui.running || ui.saving || exporting
+    val objects=remember { context.hasObjectModel() }
     val top=page in listOf(Screen.HOME,Screen.HISTORY,Screen.SETTINGS)
     val profile=remember(page,ui.running,ui.saving,completed) { loadProfile(context) }
     var last by remember { mutableStateOf(ui.written) }
@@ -131,7 +134,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             if(active) Text(when {
                 exporting || ui.saving -> "Kaydediliyor"
                 ui.benchmark -> "Hız testi"
-                ui.nearTest -> if(ui.scanTest) "Rota ve tarama" else "Engel denemesi"
+                ui.nearTest && !ui.guiding -> if(ui.scanTest) "Rota ve tarama" else "Engel denemesi"
                 ui.checkDepth -> "Derinlik"
                 ui.replay -> "Karşılaştırma"
                 ui.capture -> "Kayıt"
@@ -191,13 +194,15 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
+                        if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true,pairDepth=true))}),
                         if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
                         live(Model.LIVE,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
                     }
+                    page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
                     page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                     else -> Home(ar,
-                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)})
+                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},if(objects) ({go(Screen.OBJECTS)}) else null)
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -225,18 +230,15 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         }
         ui.nearTest -> {
             Text("${if(ui.scanTest) "Rota ve tarama" else "Engel uyarısı"} denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
-            Text(when(ui.near) {
-                NearState.NEAR -> "Dur. Önünde engel var"
-                NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
-                else -> "Dur. Önümü göremiyorum"
-            },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
-                color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
+            NearHeadline(ui)
             ui.route.takeIf { it.state!=dev.adim.core.RouteState.LOCAL }?.let { r -> Block {
                 Text(r.turn?.takeIf { r.state==dev.adim.core.RouteState.FOLLOW }?.prompt ?: r.state.label,fontWeight=Bold,fontSize=18.sp)
                 Text(listOfNotNull(r.remaining?.let { "Kalan $it m" },r.accuracy?.let { "GPS ±$it m" }).joinToString(" · "),color=colors.onSurfaceVariant)
             } }
             if(ui.scanTest) ScanPanel(ui.scan,mark)
-            Text("Tableti dik tut. Başlangıçta yavaşça sağa sola kaydır.")
+            if(ui.pairDepth) PlacePanel(ui.pairStatus,mark)
+            if(ui.tooLow) Text(dev.adim.core.TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=colors.tertiary)
+            Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}
             DiagnosticsPanel(ui)
@@ -283,6 +285,22 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     ui.quality?.issue?.let { Text(it,color=colors.tertiary) }
 }
 
+/** The same state that beeps and speaks, so the screen cannot disagree with the sound. */
+@Composable internal fun NearHeadline(ui:Ui) {
+    val colors=MaterialTheme.colorScheme
+    Text(when(ui.near) {
+        NearState.NEAR -> if(ui.nearStop) "Dur. Önünde engel var" else "Yaklaşık 1,5 metre içinde bir şey var"
+        NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
+        else -> when {
+            // The main screen says the hint once, then names the missing data after six seconds.
+            !ui.nearReady && !(ui.guiding && ui.elapsed>=6) -> dev.adim.core.NearGuard.PREPARING
+            ui.guiding -> stringResource(R.string.prototype_stop_scan)
+            else -> "Dur. Önümü göremiyorum"
+        }
+    },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
+        color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
+}
+
 @Composable private fun Receipt(ui:Ui,export:()->Unit) {
     val colors=MaterialTheme.colorScheme
     Block {
@@ -291,7 +309,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         Text("${ui.title} · ${ui.written?.takeLast(6)}",color=colors.onSurfaceVariant)
         when {
             ui.replay && ui.results.size<Model.entries.size -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
-            ui.replay && ui.rgbOnly -> Text("Dört model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
+            ui.replay && ui.rgbOnly -> Text("Beş model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
             ui.benchmark -> if(ui.review==null) Text("Hız testi tamamlanmadı.") else Unit
@@ -300,6 +318,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             (ui.accessible || ui.guiding) && !ui.hasDepth -> Text("Derinlik alınamadı. Engel testi doğrulanamadı.",color=colors.tertiary)
             ui.monoStatus!=null -> Text("${ui.elapsed} sn · Tek kamera ölçümü kaydedildi. Yön önerisi kapalıydı.")
             ui.guiding && ui.frames==0 -> Text("Yüzey modeli sonuç üretmedi. Yön başarımı değerlendirilemez.",color=colors.tertiary)
+            ui.guiding && ui.nearTest -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi. Bip ve \"Dur\" uyarıları rapora eklendi.")
             ui.guiding -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi. Yön kararları ve duraklamalar rapora eklendi.")
             ui.accessible && ui.frames==0 -> Text("Model sonucu yok. Testi tekrarlayın.",color=colors.tertiary)
             ui.accessible -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi.")
@@ -319,7 +338,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
 @Composable private fun Times(ui:Ui) {
     if (ui.results.isEmpty()) return
     Text("Kare başına işlem süresi",fontWeight=Bold)
-    for (row in ui.results) Text("${row.model.title} · ${row.model.epoch}. tur · ${row.frames} kare\nOrtanca %.1f ms   ·   P95 %.1f ms".format(row.p50,row.p95))
+    for (row in ui.results) Text("${row.model.title} · ${row.model.trained} · ${row.frames} kare\nOrtanca %.1f ms   ·   P95 %.1f ms".format(row.p50,row.p95))
     Text("Süreler modelin doğruluğunu göstermez.",fontSize=14.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

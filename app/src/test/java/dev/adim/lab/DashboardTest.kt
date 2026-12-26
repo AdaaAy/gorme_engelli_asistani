@@ -69,7 +69,7 @@ class DashboardTest {
         capture("settings")
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("İşlem deneyleri").performScrollTo().performClick()
-        ui.onNodeWithText("Canlı model: YOLO26n-sem · SANPO 7. tur").assertExists()
+        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 9 + dikey 10").assertExists()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
             ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
@@ -104,6 +104,35 @@ class DashboardTest {
         ui.onNodeWithText("Eşzamanlı 1 çift",substring=true).assertExists()
     }
 
+    @Test fun objectDemoShowsBoxesWithoutDistanceOrClearClaim() {
+        val image=Bitmap.createBitmap(480,640,Bitmap.Config.ARGB_8888).apply { eraseColor(0xff556677.toInt()) }
+        val found=listOf(Found(Thing.PERSON,.8f,.1f,.2f,.35f,.9f),Found(Thing.CAR,.6f,.5f,.4f,.98f,.7f))
+        val state=androidx.compose.runtime.mutableStateOf(Look(image,found,9f))
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme(colorScheme=darkColorScheme()) { Surface { Column { ObjectsView(state.value,null) } } } } }
+        ui.onNodeWithText("1 insan · 1 otomobil").assertIsDisplayed()
+        ui.onNodeWithText("Uyarı vermez ve mesafe ölçmez",substring=true).assertIsDisplayed()
+        capture("objects")
+        ui.runOnIdle { state.value=Look(image,emptyList(),9f) }
+        ui.onNodeWithText("Şu an tanınan insan veya araç yok").assertIsDisplayed()
+    }
+    /** The demo gets frames, reports boxes, saves nothing and frees its model. */
+    @Test fun objectDemoRunsOutsideASession() {
+        val runs=dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0
+        var sink:dev.adim.lab.capture.Sink?=null
+        val shown=mutableListOf<Look>(); val freed=CountDownLatch(1); var errors=0
+        val demo=ObjectDemo(ui.activity,ui.activity,{ shown+=it },{ errors++ },
+            { object:dev.adim.lab.model.Finder { override fun find(source:Bitmap)=listOf(Found(Thing.BUS,.7f,0f,0f,1f,1f)); override fun close() { freed.countDown() } } },
+            { sink=it; java.io.Closeable {} })
+        val image=Bitmap.createBitmap(48,64,Bitmap.Config.ARGB_8888)
+        sink!!.frame(dev.adim.lab.capture.Sample(image,1,1,1))
+        check(shown.single().found.single().thing==Thing.BUS)
+        demo.close()
+        check(freed.await(5,TimeUnit.SECONDS))
+        sink!!.frame(dev.adim.lab.capture.Sample(image,2,2,2)); sink!!.fail(IllegalStateException())
+        check(shown.size==1 && errors==0)
+        check((dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0)==runs)
+    }
+
     @Test fun diagnosticStartsWithoutModelRecordingOrGuidance() {
         var checked=false
         simulated(ArStatus.READY) { m,ar,fast,save,o ->
@@ -129,6 +158,20 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle { check(started.map { it.nearTest }==listOf(false,true)) }
     }
+    @Test fun depthComparisonNeedsConsentAndMarksTheMeasuredPlace() {
+        val started=mutableListOf<FieldOptions>()
+        simulated(ArStatus.READY) { m,ar,_,save,o -> check(m==null && ar && !save && !o.guiding); started.add(o) }
+        tools()
+        ui.onNodeWithText("Derinlik karşılaştırması").performScrollTo().performClick()
+        ui.runOnIdle { check(started.isEmpty()) }
+        ui.onNodeWithText("Ölçümü başlat").performClick()
+        ui.runOnIdle { check(started.single().run { pairDepth && nearTest && compareDepth && !scanTest && !monocular }) }
+        val marks=mutableListOf<String>()
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme { Surface { Column { PlacePanel(null) { marks.add(it) } } } } } }
+        ui.onNodeWithContentDescription("Masa 1,5 m").performClick()
+        ui.onNodeWithContentDescription("Duvar 1 m").performClick()
+        ui.runOnIdle { check(marks==listOf("at:TABLE_150","at:WALL_100") && marks.all { it.removePrefix("at:") in measurePlaces }) }
+    }
     @Test fun walkTrialNeedsConsentAndUsesTheSingleSurfaceModel() {
         val started=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,ar,_,save,o -> check(ar && !save && !o.guiding); started.add(m to o) }
@@ -141,7 +184,7 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle {
             val (m,o)=started.single()
-            check(m==Model.YOLO && o.nearTest && o.scanTest && o.compareDepth && o.route==null && !o.feedback.enabled)
+            check(m==Model.PPV && o.nearTest && o.scanTest && o.compareDepth && o.route==null && !o.feedback.enabled)
         }
     }
     @Test fun scanResultIsHiddenFromTalkBackAndTruthIsReported() {
@@ -161,13 +204,13 @@ class DashboardTest {
         val starts=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
-        ui.onNodeWithText("YOLO26n-sem").performClick()
+        ui.onNodeWithText("PP · Vistas").performClick()
         ui.onNodeWithText("SwiftNet-R18").performClick()
         ui.onNodeWithText("SwiftNet · 256 × 256").performScrollTo().assertIsOff().performClick()
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Ana sayfa").performClick()
-        ui.onNodeWithText("Canlı model: YOLO26n-sem · SANPO 7. tur").assertExists()
+        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 9 + dikey 10").assertExists()
         ui.onNodeWithText("Yönlendirmeyi başlat").performClick()
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle { check(starts.map { it.first }==listOf(Model.LIVE,Model.LIVE) && starts.none { it.second.compact }) }
@@ -180,7 +223,8 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").assertExists()
         check(start==null)
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
-        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE) }
+        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE)
+            check(start!!.run { nearTest && compareDepth && !scanTest && !monocular && runtime==dev.adim.lab.model.RuntimeMode.XNN && feedback.speech && feedback.tones }) }
         ui.onNodeWithText("Hedefe git").performClick()
         ui.onNodeWithText("Rotayı başlat").assertIsNotEnabled()
         ui.onNodeWithText("Konuma izin ver").performScrollTo().assertExists()
@@ -203,10 +247,34 @@ class DashboardTest {
         ui.onNodeWithText("Hesaplanan genişlik 94 cm").assertExists()
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("Saha ayarları").performScrollTo().performClick()
-        ui.onNodeWithText("YOLO26n-sem · SANPO · 7. tur · 512 × 288").assertExists()
+        ui.onNodeWithText("PP · Vistas · SANPO · 9. tur + dikey 10 · 512 × 288").assertExists()
         ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
         ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
-        check(Preferences.load(ui.activity)==Preferences(Model.YOLO,66,speech=false))
+        check(Preferences.load(ui.activity)==Preferences(Model.PPV,66,speech=false))
+    }
+
+    @Test fun singleCameraExperimentKeepsWarningsOff() {
+        val o=Preferences().guidance(ui.activity,mono=true)
+        check(o.guiding && o.monocular && !o.nearTest && !o.compareDepth)
+    }
+
+    @Test fun guidanceScreenShowsTheSameStateAsTheBeeps() {
+        val data=androidx.compose.runtime.mutableStateOf(Ui(guiding=true,nearTest=true,depthAt=now(),
+            scene=Scene(now(),Alert(Risk.STALE),0f,0)))
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme { Surface { Column { GuidancePanel(data.value) {} } } } } }
+        ui.onNodeWithText(dev.adim.core.NearGuard.PREPARING).assertExists()
+        ui.onNodeWithText("Yön yok").assertDoesNotExist()
+        ui.runOnIdle { data.value=data.value.copy(elapsed=6) }
+        ui.onNodeWithText("Veri güvenilir değil. Durun ve çevreyi tarayın.").assertExists()
+        ui.runOnIdle { data.value=data.value.copy(nearReady=true,near=dev.adim.core.NearState.BLIND) }
+        ui.onNodeWithText("Veri güvenilir değil. Durun ve çevreyi tarayın.").assertExists()
+        ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.NEAR,nearStop=true) }
+        ui.onNodeWithText("Dur. Önünde engel var").assertExists()
+        ui.onNodeWithText(Risk.STALE.text).assertDoesNotExist()
+        ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.WATCH,ground=Risk.ROAD) }
+        ui.onNodeWithText(Risk.ROAD.text).assertExists()
+        ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.BLIND) }
+        ui.onNodeWithText(Risk.ROAD.text).assertDoesNotExist()
     }
 
     @Test fun observerCanMarkAReferenceAndDirectionIsRemovedWhenStale() {
@@ -302,12 +370,12 @@ class DashboardTest {
             }
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
-        ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
+        ui.onNodeWithText("PP · Vistas").assertExists().performClick()
         ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
         ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists().performClick()
         ui.onNodeWithText("SwiftNet-R18").performClick()
         ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
-        ui.onNodeWithText("Dört modeli karşılaştır").assertIsNotEnabled()
+        ui.onNodeWithText("Beş modeli karşılaştır").assertIsNotEnabled()
     }
 }

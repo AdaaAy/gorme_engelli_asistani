@@ -10,7 +10,7 @@ import onnxruntime as ort
 
 def benchmark():
     models={}
-    for name,threads,width,height in [("swift-sanpo-e10",4,512,288),("yolo-sanpo-e07",4,512,288),
+    for name,threads,width,height in [("swift-sanpo-e10",4,512,288),("yolo-vistas62-sanpo07-mixed10",4,512,288),
                                        ("pp-sanpo-e03",4,512,288),("pidnet-sanpo-e05",4,512,288),("outdoor-238",2,238,238),("dav2-q8",2,210,280)]:
         opts=ort.SessionOptions()
         opts.intra_op_num_threads=threads

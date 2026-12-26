@@ -1,7 +1,8 @@
 # Adım Lab 0.9 geliştirici rehberi
 
 Güncel prototip [ADR 0012](adr/0012-semantik-derinlik-yaya-prototipi.md)
-ile tek canlı YOLO26n-sem modelini kullanır. Mevcut geometrik değerlendirme
+ve [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md)
+ile tek canlı PP Vistas modelini kullanır. Mevcut geometrik değerlendirme
 sonucu `PrototypeSafety` kapısından geçer; kaçınma yönü ve metre anonsu kapalıdır.
 GPS 500 ms zamanlayıcıdan bağımsız ilerler; kritik ses rota konuşmasını keser.
 Aşağıdaki koridor/yön hesapları araştırma mantığıdır, kullanıcıya geçiş izni vermez.
@@ -56,8 +57,11 @@ Android 0.9 varsayılan olarak [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 
 |---|---|---|---|
 | PID | ana_v21/balanced_b8_ilk/epoch_05.pt | .tools/sanpo_mobile/pid05.pt | pidnet-sanpo-e05.onnx |
 | PP | pp_tiny_v1/ana_b8_ilk/epoch_03.pt | .tools/sanpo_mobile/pp03.pt | pp-sanpo-e03.onnx, PP-1.onnx ve PP-2.onnx |
-| YOLO | hizli_v1/YOLO26n-sem/epoch_07.pt | .tools/sanpo_mobile/yolo07.pt | yolo-sanpo-e07.onnx, YOLO-1.onnx ve YOLO-2.onnx |
+| YOLO | `yolo-vistas62-v1` sürümü, yolo-vistas62-sanpo07-mixed10.zip | Dönüştürme gerekmez | YOLO.onnx → yolo-vistas62-sanpo07-mixed10.onnx, YOLO-1.onnx ve YOLO-2.onnx |
 | SWIFT | hizli_v1/SwiftNet-R18/epoch_10.pt | .tools/sanpo_mobile/swift10.pt | swift-sanpo-e10.onnx |
+| PPV | `pp-models-v1` sürümü, pp-vistas50-sanpo09-portrait10.zip | Dönüştürme gerekmez | PP.onnx → pp-vistas50-sanpo09-portrait10.onnx, PP-1.onnx → PPV-1.onnx, PP-2.onnx → PPV-2.onnx |
+
+PPV, 0.9.14 ile canlı uyarı yolunun modelidir, ağırlığı 0.9.20 ile yenilendi; YOLO karşılaştırma ekranlarında kalır. Üç dosya zipten çıkarılıp yeni adlarıyla `app/src/main/assets/models` klasörüne konur. Zipteki PP-1 ve PP-2 eski PP dosyalarının üzerine yazılmamalıdır. Derleme özetleri denetler. Vistas ağırlığının kullanım koşulları henüz netleşmediği için bu APK dağıtılmaz.
 
 [Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle dokuz segmentasyon grafiğinin SHA-256 özetini doğrular.
 
@@ -78,7 +82,7 @@ Mimarileri kurmak için kullanılan başlangıç ağırlıkları ve SwiftNet kay
 
 Yalnızca 2 olumlu kaldırım kanıtıdır. Yaya geçidi ve merdiven tahminleri engel ve zemin denetimine eklenir. Özel sınıfların eksikliği geçiş onayı sağlamaz. [Karar kodu](../core/src/main/kotlin/dev/adim/core/Navigator.kt) ile [eşleme](../core/src/main/kotlin/dev/adim/core/Surfaces.kt) birlikte sınanır.
 
-Kayıtlardaki kimlikler PID, PP, YOLO ve SWIFT. Yeni oturumlarda çalışma motoru SANPO turunu, models.json dosyası ağırlık özetini taşır. Şema 5 tekrarlarında meta.json, beklenen dört modeli ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
+Kayıtlardaki kimlikler PID, PP, YOLO, SWIFT ve PPV (0.9.13). PPV ve YOLO kimlikleri 0.9.20 ile yeni ağırlıkları gösterir; eski kayıtlar models.json özetiyle ayrılır. Yeni oturumlarda çalışma motoru SANPO turunu, models.json dosyası ağırlık özetini taşır. Şema 5 tekrarlarında meta.json, beklenen modelleri ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
 
 [0.9 deneyleri](ADIM-09.md) ayrı bir SwiftNet giriş boyutu ve işlem motoru seçimi ekler. [swift_mobile.py](../tools/swift_mobile.py) aynı E10 ağırlıklarından 256 × 256 grafiğini üretir. Ağın üç ölçeği de korunur. Girdi 128’in katı olduğu için ek satır dolgusu gerekmez. Deney açıldığında maske özgün en boy oranına dönüştürülür ve kullanılan dosyanın özeti kaydedilir. Dört model tekrarında bu deney devre dışıdır.
 

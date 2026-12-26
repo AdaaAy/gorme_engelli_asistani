@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
     Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
 }
 
-@Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
     Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
     ModelPicker(p.model,pick)
     if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
@@ -50,10 +50,19 @@ import kotlin.math.roundToInt
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
         var ask by remember { mutableStateOf(false) }
-        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Yaklaşık 1,5 metreden yakın engelde sesle ve titreşimle uyarır. Deneyseldir.") { ask=true }
+        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Park sensörü gibi yaklaştıkça sıklaşan bip verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
-            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez.")},
+            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")},
             confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
+            dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
+    }
+    if(pair!=null) {
+        var ask by remember { mutableStateOf(false) }
+        MenuLink(Icons.Rounded.Radar,"Derinlik karşılaştırması","ARCore ve tek kamera derinliğini aynı anda ölçer. Uyarıyı yalnız ARCore verir.") { ask=true }
+        if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Derinlik karşılaştırması")},
+            text={Text("Masaya ve duvara 2 metre, 1,5 metre ve 1 metrede dur. Tableti yavaşça sağa sola kaydır ve ekrandaki düğmeyle mesafeyi işaretle. Görüntü kaydedilmez, derinlik noktaları tablette kalır. Gören bir gözlemciyle dene. Uyarı gelmemesi yolun boş olduğunu göstermez.",
+                modifier=Modifier.verticalScroll(rememberScrollState()))},
+            confirmButton={Button(onClick={ask=false; pair()}) { Text("Ölçümü başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
     }
     if(walk!=null) MenuLink(Icons.Rounded.Route,"Rota ve tarama denemesi","Dönüşleri ve yakın engeli sesle bildirir. Açık tarafı yalnız ekranda gözlemciye gösterir.",go=walk)
@@ -70,7 +79,15 @@ import kotlin.math.roundToInt
             Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
             Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
             if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
-            if(!mono) Text("Derinlik desteği başlangıçta kontrol edilir.")
+            if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")
+            if(!mono) {
+                Text("Derinlik desteği başlangıçta kontrol edilir.")
+                val ctx=LocalContext.current
+                val low by produceState(dev.adim.lab.feedback.quiet(ctx)) {
+                    while(true) { kotlinx.coroutines.delay(500); value=dev.adim.lab.feedback.quiet(ctx) }
+                }
+                if(low) Text(stringResource(R.string.low_volume_note),fontWeight=Bold,color=MaterialTheme.colorScheme.error)
+            }
             Text("Gören bir gözlemciyle, trafiğe kapalı alanda sabit durarak dene. Uygulama engelleri kaçırabilir. Yola çıkma.",color=MaterialTheme.colorScheme.tertiary)
         }},
         confirmButton={Button(enabled=ready,onClick=accept) { Text(if(ready) "Gözlemciyle başlat" else "GPS bekleniyor") }},
@@ -80,7 +97,7 @@ import kotlin.math.roundToInt
 @Composable internal fun RoutePage(p:Preferences,experiment:Boolean,ar:ArStatus,live:StartLive) {
     val ctx=LocalContext.current
     val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
-    var runtime by remember { mutableStateOf(dev.adim.lab.model.RuntimeMode.CPU) }
+    var runtime by remember { mutableStateOf(if(experiment) dev.adim.lab.model.RuntimeMode.CPU else dev.adim.lab.model.RuntimeMode.XNN) }
     var mono by remember { mutableStateOf(false) }
     var outdoor by remember { mutableStateOf(hasOutdoor) }
     var gps by remember { mutableStateOf(!experiment) }
@@ -143,18 +160,31 @@ import kotlin.math.roundToInt
     }
 }
 
+/** The measuring tape is the reference, so the observer marks the real distance. */
+@Composable internal fun PlacePanel(status:String?,mark:(String)->Unit) = Block {
+    Text("Metreyle ölç, durunca işaretle",fontWeight=Bold,fontSize=18.sp)
+    for((code,name) in listOf("TABLE" to "Masa","WALL" to "Duvar"))
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            for((cm,label) in listOf(200 to "2 m",150 to "1,5 m",100 to "1 m"))
+                OutlinedButton(onClick={ mark("at:${code}_$cm") },modifier=Modifier.weight(1f).heightIn(min=56.dp)
+                    .semantics { contentDescription="$name $label" },contentPadding=PaddingValues(4.dp)) { Text("$name $label") }
+        }
+    Text(status ?: "İkinci ölçüm hazırlanıyor…",color=MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** For the sighted observer. TalkBack must not turn the silent result into spoken guidance. */
 @Composable internal fun ScanPanel(scan:ScanResult?,mark:(String)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(emptySet<Side>()) }
+    fun at(angle:Int?)=angle?.let { " (${kotlin.math.abs(it)}°)" } ?: ""
     Block {
         Text("Tarama · Yalnız gözlemci için",fontWeight=Bold,fontSize=18.sp)
         Column(Modifier.clearAndSetSemantics { contentDescription="Tarama sonucu sesli bildirilmez" }) {
-            Text(scan?.message ?: "Engel uyarısı gelince tarama başlar.",fontSize=20.sp,fontWeight=Bold,
+            Text(scan?.message ?: "Dur uyarısı gelince tarama başlar. Olduğun yerde önce sola, sonra sağa 90 derece dön.",fontSize=20.sp,fontWeight=Bold,
                 color=if(scan?.open.isNullOrEmpty()) c.onSurface else c.primary)
-            if(scan!=null) Text("Sol: ${scan.left.label} · Orta: ${scan.centre.label} · Sağ: ${scan.right.label}",color=c.onSurfaceVariant)
+            if(scan!=null) Text("Sol: ${scan.left.label}${at(scan.leftAngle)} · Orta: ${scan.centre.label} · Sağ: ${scan.right.label}${at(scan.rightAngle)}",color=c.onSurfaceVariant)
         }
-        Text("Gerçekte açık olan tarafları seç, sonra kaydet.",color=c.onSurfaceVariant,fontSize=14.sp)
+        Text("Başlangıçtaki yöne göre gerçekte açık olan tarafları seç, sonra kaydet.",color=c.onSurfaceVariant,fontSize=14.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             for((side,name) in listOf(Side.LEFT to "Sol",Side.CENTRE to "Orta",Side.RIGHT to "Sağ"))
                 FilterChip(selected=side in open,onClick={ open=if(side in open) open-side else open+side },label={Text(name)})

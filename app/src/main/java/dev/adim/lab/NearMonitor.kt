@@ -5,61 +5,89 @@ import dev.adim.core.*
 import dev.adim.lab.data.SessionLog
 import dev.adim.lab.feedback.Feedback
 import dev.adim.lab.feedback.Signals
+import dev.adim.lab.feedback.quiet
 import dev.adim.lab.model.now
 import dev.adim.lab.route.Gps
 import java.io.Closeable
 
 /**
- * Trial obstacle warning, separate from Navigator and its direction and passage decisions.
+ * Beeps and "Dur" for the main guidance screen and the trials, separate from Navigator and its
+ * direction and passage decisions. On the main screen it is the only source of sound.
  * Optional route sentences never depend on depth. The side scan is only drawn and logged.
  */
-internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldOptions,info:(String)->Unit,
+internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val show:(NearState)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
     private val voice=RouteVoice()
-    private val signals=Signals(ctx,Feedback(speech=true,tones=true,vibration=true),
+    private val tilt=TiltGuide()
+    private var tooLow=false
+    private val ground=GroundVoice()
+    private var asked=false
+    private val surface=if(options.guiding) SurfaceWatch(options.settings.radius) else null
+    @Volatile private var surfaceShown:Risk?=null
+    private val sight=if(options.guiding) SightVoice(now()) else null
+    /** Set by the session: the camera image is too dark, the model failed, time of its newest result. */
+    @Volatile var dark=false
+    @Volatile var modelFailed=false
+    @Volatile var modelAt=0L
+    private var loss:Loss?=null
+    private var low=false
+    @Volatile private var lowSaid=false
+    private var volumeAt=0L
+    private val signals=Signals(ctx,if(options.guiding) options.feedback else Feedback(speech=true,tones=true,vibration=true),
         { log.row("signals",it) },info,gate={ _,_ -> true },sentenceDone=voice::finished)
     private val scan=if(options.scanTest) SideScan(options.settings.radius) else null
     @Volatile private var gps=options.route?.let { Gps(ctx,it,options.reroute).apply { start(ctx) } }
     @Volatile var semantic:Semantics?=null
     @Volatile private var rescan=false
     @Volatile private var shown="PENDING"
+    private val keepClouds=options.nearTest
     private var last:NearState?=null
+    private var stopped=false
+    private var fromBlind=true
     private var scanLog=0L
     var warnings=0
+        private set
+    var stops=0
         private set
 
     init {
         if(routed) log.row("walk",RouteVoice.HEADER)
         if(scan!=null) log.row("scan",SideScan.HEADER)
+        if(surface!=null) log.row("ground",SurfaceWatch.HEADER)
     }
     fun pose(p:Odom) { gps?.pose(p) }
     fun poseLost() { gps?.trackingLost() }
     fun tracking(ok:Boolean) {
         guard.tracking(ok)
         semantic=null
+        surface?.clear()
+        if(surface!=null) shown(null)
         if(scan!=null) { scan.clear(); publish(null) }
     }
     fun sample(processed:Boolean,frame:Long,stamp:Long,v:NearView) {
         val t=now()
         guard.sample(t,processed,v)
-        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0}")
+        log.row("near","$t,${if(processed) "FULL" else "RAW"},$frame,$stamp,${v.valid},${v.near},${v.close},${v.cell},${guard.state},${if(v.floor) 1 else 0},${v.stop},${v.reach ?: ""},${if(guard.stop) 1 else 0},${v.tilt?.toInt() ?: ""}")
+        v.tilt?.let { tilt.sample(t,it) }
     }
     fun scan(cloud:Cloud,processed:Boolean) {
+        if(keepClouds) log.recordScan(cloud,if(processed) "full" else "raw")
+        if(!processed) surface?.let { watch(it,cloud) }
         val s=scan ?: return
         if(rescan) { s.begin(cloud.view); rescan=false }
-        else if(!s.active && guard.state==NearState.NEAR) s.begin(cloud.view)
+        else if(!s.active && guard.stop) s.begin(cloud.view)
         val t=now()
         val r=s.add(cloud,processed,semantic,t)
         publish(r)
-        if(r!=null) log.recordScan(cloud,processed)
+        if(r!=null && !keepClouds) log.recordScan(cloud,if(processed) "full" else "raw")
         if(r==null || t-scanLog<200_000_000L) return
         scanLog=t
         log.row("scan",listOf(t,if(processed) "FULL" else "RAW",cloud.stamp,r.left,r.centre,r.right,r.ground,
-            r.floorCells,semantic!=null,r.code).joinToString(","))
+            r.floorCells,semantic!=null,r.code,r.leftAngle ?: "",r.rightAngle ?: "",r.turnedLeft,r.turnedRight).joinToString(","))
     }
     private fun publish(r:ScanResult?) { shown=r?.code ?: "PENDING"; showScan(r) }
     /** The observer records which sides were really open, then the next scan starts. */
@@ -67,23 +95,91 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         log.row("events","${now()},truth_${open}_shown_$shown")
         rescan=true
     }
+    private fun shown(risk:Risk?) { if(risk!=surfaceShown) { surfaceShown=risk; showGround(risk) } }
+    /** A surface warning from the model. The beeps and "Dur" never wait for it. */
+    private fun watch(s:SurfaceWatch,cloud:Cloud) {
+        val t=now()
+        val look=s.add(cloud,semantic,t)
+        shown(look?.risk)
+        if(look==null) return
+        log.row("ground","$t,${cloud.stamp},${look.cells},${look.roads},${look.seen ?: ""},${look.risk ?: ""},${look.maskAgeMs},${look.low},${look.lowRoads}")
+        val risk=look.risk ?: return
+        val text=ground.next(t,risk,guard.state) ?: return
+        signals.say(text,t,{ guard.state!=NearState.NEAR },"ground") { ground.spoken(now(),risk) }
+    }
+    /** On the main screen the hint is said once. If measuring never starts, the missing data is named. */
+    private fun blind():String {
+        val hint=!guard.started && !(options.guiding && asked)
+        asked=true
+        return when {
+            hint -> NearGuard.PREPARING
+            options.guiding && loss==Loss.DARK -> ctx.getString(R.string.dark_blind)
+            options.guiding -> ctx.getString(R.string.prototype_stop_scan)
+            else -> NearState.BLIND.message
+        }
+    }
+    private fun missing(s:SightVoice,t:Long,state:NearState,cue:Boolean) {
+        s.update(t,dark,modelFailed,modelAt)
+        if(s.loss!=loss) { loss=s.loss; log.row("events","$t,surface_${loss ?: "OK"}") }
+        val what=s.next(t,state) ?: return
+        if(!cue) signals.say(ctx.getString(if(what==Loss.DARK) R.string.dark_surface else R.string.surface_stopped),t,
+            // Two attempts may wait in the queue. Only one may speak.
+            { s.next(now(),guard.state)==what },"sight") { s.spoken(now(),what) }
+    }
+    /** Said once near the start. The note on the screen stays until the volume is raised. */
+    private fun volume(t:Long,state:NearState,cue:Boolean) {
+        if(volumeAt==0L || t-volumeAt>=1_000_000_000L) {
+            val first=volumeAt==0L
+            volumeAt=t
+            val q=quiet(ctx)
+            if(q!=low) { low=q; log.row("events","$t,volume_${if(q) "LOW" else "OK"}"); showQuiet(q) }
+            if(first) { if(q) signals.nudge() else lowSaid=true }
+        }
+        if(low && !lowSaid && !cue && state!=NearState.NEAR && (asked || guard.started))
+            signals.say(ctx.getString(R.string.low_volume),t,{ !lowSaid && guard.state!=NearState.NEAR },"volume") { lowSaid=true }
+    }
     fun tick() {
         val t=now()
         val cue=guard.tick(t)
         val state=guard.state
-        if(state!=last) {
-            if(state==NearState.NEAR) warnings++
+        val stop=guard.stop
+        if(state!=last || stop!=stopped) {
+            if(state!=last) {
+                fromBlind=last==null || last==NearState.BLIND
+                if(state==NearState.NEAR) warnings++
+                log.row("events","$t,near_$state")
+            }
+            if(stop!=stopped) {
+                if(stop) stops++
+                log.row("events","$t,halt_${if(stop) "ON" else "OFF"}")
+            }
             last=state
-            log.row("events","$t,near_$state")
-            show(state)
+            stopped=stop
+            show(state,stop)
+            if(guard.started) ready()
         }
+        if(guard.pulse(t)) { voice.warned(t); signals.tick(t) }
+        if(tilt.low!=tooLow) {
+            tooLow=tilt.low
+            log.row("events","$t,tilt_${if(tooLow) "LOW" else "OK"}")
+            showTilt(tooLow)
+        }
+        sight?.let { missing(it,t,state,cue) }
+        if(options.guiding) volume(t,state,cue)
+        // Lowest priority: it waits for silence, and any warning cuts it.
+        if(!cue && tilt.due(t,state)) signals.say(TiltGuide.MESSAGE,t,{ guard.state!=NearState.NEAR },"tilt") { tilt.spoken(now()) }
         if(cue) {
-            voice.warned(t)
-            signals.offer(Alert(when(state) {
+            if(state!=NearState.WATCH) voice.warned(t)
+            // The start of measuring is a short tone. After an obstacle the beeps just end.
+            if(state!=NearState.WATCH || fromBlind) signals.offer(Alert(when(state) {
                 NearState.NEAR -> Risk.URGENT
                 NearState.BLIND -> Risk.STALE
                 NearState.WATCH -> Risk.UNCERTAIN
-            },note=state.message),t)
+            },note=when(state) {
+                NearState.NEAR -> NearGuard.STOP
+                NearState.WATCH -> ""
+                NearState.BLIND -> blind()
+            }),t)
         }
     }
     /** A route failure must never stop the warning loop. */
@@ -96,7 +192,7 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
             log.row("walk",listOf(t,guard.state,h.state,h.turn?.distance?.toInt(),h.turn?.delta,h.remaining,h.deviation,
                 h.accuracy,h.refresh).joinToString(",") { it?.toString() ?: "" })
             val text=voice.next(t,h,guard.state) ?: return
-            signals.say(text,t,{ voice.permits(now(),guard.state) },voice::started)
+            signals.say(text,t,{ voice.permits(now(),guard.state) },started=voice::started)
         } catch(e:Exception) {
             gps=null
             runCatching { source.close() }
@@ -105,5 +201,6 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
             signals.say("Rota durdu",now(),{ guard.state!=NearState.NEAR }) {}
         }
     }
-    override fun close() { gps?.close(); signals.close() }
+    override fun close()=close(false)
+    fun close(unexpected:Boolean) { gps?.close(); signals.close(unexpected) }
 }

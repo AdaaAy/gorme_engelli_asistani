@@ -23,7 +23,7 @@ import dev.adim.core.Model
 internal enum class Screen(val title:String) {
     HOME("Ana sayfa"), HISTORY("Sonuçlar"), SETTINGS("Ayarlar"),
     ROUTE("Hedefe git"), AUDIO("Yön sesi"), STUDY("Kişisel ses deneyi"),
-    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç")
+    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma")
 }
 
 @Composable internal fun BottomTabs(page:Screen,select:(Screen)->Unit) {
@@ -56,7 +56,7 @@ internal enum class Screen(val title:String) {
     }
 }
 
-/** Research tools only. Live screens always use Model.LIVE (ADR 0012). */
+/** Research tools only. Live screens always use Model.LIVE (ADR 0014). */
 @Composable internal fun ModelPicker(model:Model,onPick:(Model)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
@@ -77,7 +77,7 @@ internal enum class Screen(val title:String) {
             Model.entries.forEach { m ->
                 DropdownMenuItem(text={Column {
                     Text(m.title,fontWeight=Bold)
-                    Text("SANPO · ${m.epoch}. tur",fontSize=13.sp,color=c.onSurfaceVariant)
+                    Text("SANPO · ${m.trained}",fontSize=13.sp,color=c.onSurfaceVariant)
                 }},onClick={open=false; onPick(m)},modifier=Modifier.heightIn(min=64.dp).semantics { selected=m==model },
                     trailingIcon={if(m==model) Icon(Icons.Rounded.Check,null,tint=c.primary)})
             }
@@ -86,7 +86,7 @@ internal enum class Screen(val title:String) {
 }
 
 @Composable internal fun Home(ar:ArStatus,
-                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit) {
+                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit,objects:(()->Unit)?=null) {
     val c=MaterialTheme.colorScheme
     val simple=ar==ArStatus.CAMERA
     val ink=Color(0xff062c2c)
@@ -98,7 +98,7 @@ internal enum class Screen(val title:String) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(if(simple) "Canlı kamerayı aç" else "Yönlendirmeyi başlat",
                 color=ink,fontWeight=Bold,fontSize=22.sp,lineHeight=27.sp)
-            Text(if(simple) "Yol ve kaldırım tahminini izle" else "Engel uyarısı · Kaçınma yönü kapalı",
+            Text(if(simple) "Yol ve kaldırım tahminini izle" else "Bip ve \"Dur\" uyarısı · Kaçınma yönü kapalı",
                 color=ink,fontSize=15.sp,lineHeight=20.sp)
         }
         Spacer(Modifier.width(6.dp))
@@ -111,7 +111,8 @@ internal enum class Screen(val title:String) {
         }
     }
     if(!simple) MenuLink(Icons.Rounded.LocationOn,"Hedefe git","GPS ile adres veya rota seç",Color(0xffa7bcff),route)
-    MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır","Tek kayıtta dört model · 30 sn",Color(0xff8ed9ff),compare)
+    MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır","Tek kayıtta beş model · 30 sn",Color(0xff8ed9ff),compare)
+    if(objects!=null) MenuLink(Icons.Rounded.CenterFocusWeak,"İnsan ve araç tanıma","Kamerada kutu içinde gösterir · Uyarı vermez",Color(0xffffc476),objects)
     if(simple) {
         MenuLink(Icons.Rounded.Explore,"Yönlendirme ve hedef","Bu cihazda ARCore desteği bulunamadı.",c.onSurfaceVariant,guide)
     } else {
@@ -129,9 +130,9 @@ internal enum class Screen(val title:String) {
 @Composable internal fun CaptureDialog(ar:ArStatus,cancel:()->Unit,start:(Boolean)->Unit) {
     // Freeze the choice while consent is on screen, even if AR availability changes.
     var depth by remember { mutableStateOf(ar==ArStatus.READY) }
-    AlertDialog(onDismissRequest=cancel,title={Text("Dört modeli karşılaştır")},
+    AlertDialog(onDismissRequest=cancel,title={Text("Beş modeli karşılaştır")},
         text={ Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("30 saniye kaydet. Dört model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
+            Text("30 saniye kaydet. Beş model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
             if(ar==ArStatus.CAMERA) Text("Yalnız kamera kullanılacak. Derinlik ölçülmez.",color=MaterialTheme.colorScheme.primary)
             else Toggle("Derinliği de kaydet","ARCore ile kamera pozu ve 3B noktalar eklenir. Derinlik desteği açılışta kontrol edilir.",depth) { depth=it }
             Text("En fazla 90 fotoğraf ve seçilen ölçümler sen silene kadar telefonda kalır. Yüz ve plaka içermeyen izinli bir alan seç. Kayıt sırasında engel uyarısı yoktur.",fontSize=14.sp)

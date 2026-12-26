@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="prototype_stop_scan">Veri güvenilir değil. Durun ve çevreyi tarayın.</string>
-    <string name="prototype_live_description">YOLO26n-sem · SANPO 7. tur. Segmentasyon ve derinlik ölçümü. Kaçınma yönleri kapalıdır.</string>
-    <string name="prototype_model">Canlı model: YOLO26n-sem · SANPO 7. tur</string>
+    <string name="prototype_live_description">PP Vistas · SANPO 9 + dikey 10. Segmentasyon ve derinlik ölçümü. Kaçınma yönleri kapalıdır.</string>
+    <string name="prototype_model">Canlı model: PP Vistas · SANPO 9 + dikey 10</string>
     <string name="prototype_safety">Kaçınma yönü ve mesafe anonsu doğrulama tamamlanana kadar kapalıdır. Kaldırım maskesi geçiş izni değildir.</string>
     <string name="prototype_direction_sound">Yön önerisi doğrulanana kadar çift ton çalmaz. Ses testini şimdiden yapabilirsin.</string>
     <string name="prototype_gps_waiting">GPS bekleniyor</string>
+    <string name="warnings_stopped">Uyarılar durdu.</string>
+    <string name="objects_notice">Yalnız gösterim. Uyarı vermez ve mesafe ölçmez. Kutu görünmemesi yolun boş olduğunu göstermez.</string>
+    <string name="dark_surface">Çok karanlık. Yolu ve kaldırımı ayırt edemiyorum.</string>
+    <string name="dark_blind">Çok karanlık. Durun ve çevreyi tarayın.</string>
+    <string name="surface_stopped">Zemin tanıma durdu. Yol uyarısı veremiyorum.</string>
+    <string name="low_volume">Ses düzeyi düşük. Sesi açın.</string>
+    <string name="low_volume_note">Ses düzeyi düşük. Uyarıları duymayabilirsin, sesi aç.</string>
+    <string name="no_voice">Türkçe çevrimdışı ses bulunamadı. Yükselen üç ses: ölçüm başladı. Kalın iki ses: göremiyorum.</string>
 </resources>

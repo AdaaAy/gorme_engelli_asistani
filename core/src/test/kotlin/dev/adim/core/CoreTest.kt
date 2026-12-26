@@ -5,7 +5,7 @@ import java.nio.ByteOrder
 import kotlin.test.*
 
 class CoreTest {
-    @Test fun fourModelsShareSanpoClasses() {
+    @Test fun allModelsShareSanpoClasses() {
         for (m in Model.entries) {
             assertEquals(512,m.input)
             assertEquals(288,m.inputHeight)
@@ -13,8 +13,9 @@ class CoreTest {
             assertFailsWith<IllegalArgumentException> { m.surface(8) }
             assertFailsWith<IllegalArgumentException> { m.surface(-1) }
         }
-        assertEquals(mapOf("YOLO" to 7, "SWIFT" to 10, "PP" to 3, "PID" to 5),
+        assertEquals(mapOf("YOLO" to 7, "SWIFT" to 10, "PP" to 3, "PID" to 5, "PPV" to 9),
             Model.entries.associate { it.name to it.epoch })
+        assertEquals(listOf(Model.YOLO,Model.PPV),Model.entries.filter { it.portrait==10 && it.trained.endsWith("+ dikey 10") })
     }
     @Test fun sanpoPortraitAndLandscapeUndoHorizontalAndVerticalPadding() {
         for ((w,h) in listOf(384 to 512, 1080 to 1920, 1920 to 1080, 2048 to 768)) {

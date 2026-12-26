@@ -4,8 +4,8 @@
 
 Bu aşama mevcut Adım Lab (`app/`, `core/`)
 segmentasyon/derinlik/GPS/ses bileşenleri üzerinde yürür (ADR 0012).
-Ayrı nesne modeli ve V3 entegrasyonu durduruldu. Tek canlı semantik aday
-YOLO26n-sem 7. turdur; yeni uygulama/eğitim başlatılmaz. Ana `android/`
+Ayrı nesne modeli ve V3 entegrasyonu durduruldu. Tek canlı semantik model
+PP Vistas 7. turdur (ADR 0014); yeni uygulama/eğitim başlatılmaz. Ana `android/`
 uygulaması ve önceki çalışmalar korunur. Aşağıdaki AGP 9 ve modül kuralları
 ana uygulamaya aittir; Adım Lab'ın mevcut AGP 8/JDK 21 yapısı yeniden yazılmaz.
 Adım Lab testleri için `android/` içinden `../gradlew.bat -p ..` kullanılabilir.

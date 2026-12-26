@@ -18,11 +18,12 @@ import numpy as np
 from PIL import Image
 
 LEGACY = ('PID','YOLO','PP')
-MODELS = (*LEGACY,'SWIFT')
-NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18')
+FOUR = (*LEGACY,'SWIFT')
+MODELS = (*FOUR,'PPV')
+NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18',PPV='PP Vistas')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
 SESSION = re.compile(r'\d{13}-[0-9a-f]{6}')
-ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
+ALLOWED = re.compile(r'(?:meta\.json|models\.json|done|(?:events|frames|health|clip|depth|depth_diagnostics|scene|signals|quality|replayed|guidance|mono|tuning|surfaces|diagnostics|rejected|distance|near|pair|walk|scan|bench)\.csv|(?:PID|YOLO|PP|SWIFT|PPV)/\d{4}\.pgm|rgb/\d{4}\.jpg)')
 
 
 def import_archive(path, folder):
@@ -127,8 +128,16 @@ def comparison_models(run):
     # A failed SWIFT must never turn a four-way run into a successful legacy run.
     meta=run/'meta.json'
     info=json.loads(meta.read_text(encoding='utf-8')) if meta.is_file() else {}
-    if info.get('schema',0)>=5 or (run/'SWIFT').is_dir():
+    # Kayıt hangi modelleri beklediğini kendisi yazar; başarısız model listeden düşmez.
+    if info.get('comparisonModels'):
+        named=info['comparisonModels']
+        if set(named)-set(MODELS):
+            raise ValueError('Bilinmeyen karşılaştırma modeli')
+        return tuple(m for m in MODELS if m in named)
+    if (run/'PPV').is_dir():
         return MODELS
+    if info.get('schema',0)>=5 or (run/'SWIFT').is_dir():
+        return FOUR
     return LEGACY
 
 
@@ -157,7 +166,7 @@ def audit(run, parent, lines):
             raise ValueError('Maske biçimi hatalı')
         h,w = masks[0].shape
         region = np.s_[h//2:,w//4:3*w//4]
-        if models==MODELS:
+        if models!=LEGACY:
             full_disagreements.append(float(np.any(np.stack(masks)!=masks[0],axis=0)[region].mean()))
         # Reference PNGs and older recordings only distinguish road, sidewalk and other.
         coarse = [np.where(x<=2,x,0) for x in masks]
@@ -183,7 +192,7 @@ def audit(run, parent, lines):
                 source = im.convert("RGB")
                 source.thumbnail((480,480))
                 panels = [np.asarray(source)]
-            for mask in masks if models==MODELS else coarse:
+            for mask in masks if models!=LEGACY else coarse:
                 ids = np.asarray(Image.fromarray(mask).resize(source.size,Image.Resampling.NEAREST))
                 palette = np.array([[0,0,0],[255,88,84],[12,225,175],[0,0,0],[0,0,0],
                                     [236,93,242],[0,0,0],[156,180,76],[0,0,0],
@@ -197,7 +206,7 @@ def audit(run, parent, lines):
             Image.fromarray(np.hstack(panels)).save(out/(stem+'.jpg'),quality=91)
             gallery.append((value,stem,gt is not None))
     if full_disagreements:
-        lines.append(f"Dört model · Sekiz sınıfta alt orta bölgenin ortalama uyuşmazlığı %{100*np.mean(full_disagreements):.2f}.")
+        lines.append(f"{len(models)} model · Sekiz sınıfta alt orta bölgenin ortalama uyuşmazlığı %{100*np.mean(full_disagreements):.2f}.")
     lines.append("Alt orta bölgede en çok uyuşmazlık görülen kareler " +
                  ', '.join(f'{s} (%{100*v:.1f})' for v,s in sorted(disagreements,reverse=True)[:5])+'.')
     lines.append("Ortak karşılaştırma yol, kaldırım ve diğer üzerinden yapılır. Ek yüzeyler diğer sayılır.")
@@ -216,7 +225,7 @@ def audit(run, parent, lines):
         content = ['<!doctype html><html lang="tr"><meta charset="utf-8"><title>Adım · Kayıt</title>',
                    '<style>body{background:#09161d;color:#def;font:16px system-ui;margin:4vw}header{background:#11262e;padding:1rem 0;display:flex}b{flex:1;text-align:center;color:#57e4bd}img{width:100%}a{color:#57e4bd}</style>',
                    '<h1>Adım · Karşılaştırma</h1><p>Yeşil kaldırım, kırmızı taşıt yolu. Referansta mavi gri diğer sınıflardır. Alt orta bölgedeki uyuşmazlığa göre sıralandı.</p>']
-        if models==MODELS:
+        if models!=LEGACY:
             content.append('<p>Mor bordür, zeytin yeşili arazi, turuncu merdiven, mavi kaplamalı patika, sarı yaya geçidi. Sıralama yol, kaldırım ve diğer sınıflarına göre yapılır.</p>')
         for v,stem,truth in sorted(gallery, reverse=True):
             content.append(f'<p>Kare {html.escape(stem)} · %{v*100:.1f} uyuşmazlık · <a href="compare/{stem}.jpg">Büyüt</a></p>')
@@ -616,8 +625,40 @@ def near_report(run,lines):
             before=[m for at,m in centre if 0<=t-at<=300_000_000]
             lines.append(f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkezde ölçülen {before[-1]/1000:.2f} m." if before
                          else f"- {(t-start)/1e9:.1f}. sn uyarı başladı, merkez ölçümü yok.")
+    halts=[int(r['time_ns']) for r in rows(run,'events') if r['event']=='halt_ON']
+    if halts:
+        lines.append('- "Dur" denen anlar: '+', '.join(f"{(t-start)/1e9:.1f}. sn" for t in halts)+'.')
     lines.append('')
     lines.append("Sessiz ölçüm yolun boş olduğunu göstermez. Kaçırılan engeller yalnız gözlemci notuyla bulunur.")
+
+
+def pair_report(run,lines):
+    """Depth of each method in the five seconds after an observer mark, against the taped distance."""
+    marks=[(int(r['time_ns']),r['event'][3:]) for r in rows(run,'events') if r['event'].startswith('at_')]
+    pairs=rows(run,'pair')
+    if not marks and not pairs:
+        return
+    lines+=['','### Derinlik karşılaştırması','',
+            '| Yer | Yöntem | Kare | Ölçülen | Merkez ortanca (m) | Koridorda en yakın (m) |','|---|---|---:|---:|---:|---:|']
+    table={}
+    for r in rows(run,'distance'):
+        if r['source'] in ('RAW','FULL'):
+            table.setdefault('ARCore '+('ham' if r['source']=='RAW' else 'işlenmiş'),[]).append((int(r['time_ns']),r['median_mm'],None))
+    for r in rows(run,'near'):
+        table.setdefault('ARCore '+('ham' if r['source']=='RAW' else 'işlenmiş'),[]).append((int(r['time_ns']),None,r.get('reach') if r.get('floor')=='1' else ''))
+    for r in pairs:
+        table.setdefault(f"{r['model']} / {r['anchor']}",[]).append((int(r['time_ns']),r['centre_mm'],r['reach_m'] if r['floor']=='1' else ''))
+    for t,place in marks:
+        for name,group in table.items():
+            inside=[x for x in group if 0<=x[0]-t<=5_000_000_000]
+            centre=[x[1] for x in inside if x[1] is not None]
+            seen=[int(x)/1000 for x in centre if x]
+            reach=[float(x[2]) for x in inside if x[2]]
+            lines.append(f"| {place} | {name} | {len(centre)} | {len(seen)} | "
+                         f"{f'{pct(seen,.5):.2f}' if seen else '—'} | {f'{pct(reach,.5):.1f}' if reach else '—'} |")
+    lines.append('')
+    lines.append('Yer adı metreyle ölçülen santimetreyi içerir. Merkez kamera ekseni boyunca, koridor yatay ölçülür. '
+                 'NONE, modelin ARCore ölçeği olmadan verdiği metredir. Bu ölçümler uyarıya girmez.')
 
 
 def scan_report(run,lines):
@@ -693,6 +734,7 @@ def summary(folder):
         rejected_report(run,lines)
         distance_report(run,lines)
         near_report(run,lines)
+        pair_report(run,lines)
         walk_report(run,lines)
         scan_report(run,lines)
         experiments(run,lines)
@@ -741,7 +783,7 @@ def summary(folder):
             if meta.get('rgbOnly'):
                 lines.append('Yalnız kamera kaydı. Derinlik ve yön değerlendirilmedi.')
             if meta.get('schema',0)>=5:
-                missing=set(MODELS)-{r['model'] for r in data}
+                missing=set(comparison_models(run))-{r['model'] for r in data}
                 if missing:
                     lines.append('Eksik model ölçümü · '+', '.join(sorted(missing)))
             clip = meta['clip']

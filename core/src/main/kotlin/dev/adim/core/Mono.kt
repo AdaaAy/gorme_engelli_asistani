@@ -51,8 +51,8 @@ object Monocular {
         return Scale(a,b,n,support[n/20],support[n-1-n/20],metric,residual)
     }
 
-    fun project(stamp:Long,lens:Lens,features:List<Point>,raw:FloatArray,w:Int,h:Int,metric:Boolean=false):Reconstruction {
-        require(w>=3 && h>=3 && raw.size==w*h)
+    /** One pair for each output pixel that a measured point falls on. Points are in camera axes. */
+    fun pairs(lens:Lens,features:List<Point>,raw:FloatArray,w:Int,h:Int):List<DepthPair> {
         val k=lens.k
         val pairs=mutableListOf<DepthPair>()
         val used=HashSet<Int>()
@@ -66,6 +66,29 @@ object Monocular {
             val id=(x*w).toInt().coerceAtMost(w-1)+w*(y*h).toInt().coerceAtMost(h-1)
             if(raw[id].isFinite() && used.add(id)) pairs+=DepthPair(raw[id],p.z)
         }
+        return pairs
+    }
+    class Grid(val w:Int,val h:Int,val plane:Plane,val k:Calibration)
+    /** The upright model output as a 16-bit depth image in sensor orientation. For measurement only: values beyond the fitted range stay in. */
+    fun grid(raw:FloatArray,w:Int,h:Int,lens:Lens,scale:Scale):Grid {
+        val side=lens.rotation==90 || lens.rotation==270
+        val gw=if(side) h else w
+        val gh=if(side) w else h
+        val data=java.nio.ByteBuffer.allocate(gw*gh*2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        for(b in 0 until gh) for(a in 0 until gw) {
+            val (i,j)=when(lens.rotation) { 90->w-1-b to a; 180->w-1-a to h-1-b; 270->b to h-1-a; else->a to b }
+            val z=scale.z(raw[j*w+i])
+            data.putShort(2*(b*gw+a),(if(z.isFinite() && z in .1f..20f) (z*1000).toInt() else 0).toShort())
+        }
+        val sx=gw.toFloat()/lens.width
+        val sy=gh.toFloat()/lens.height
+        return Grid(gw,gh,Plane(data,gw*2,2),Calibration(lens.k.fx*sx,lens.k.fy*sy,lens.k.cx*sx,lens.k.cy*sy))
+    }
+
+    fun project(stamp:Long,lens:Lens,features:List<Point>,raw:FloatArray,w:Int,h:Int,metric:Boolean=false):Reconstruction {
+        require(w>=3 && h>=3 && raw.size==w*h)
+        val k=lens.k
+        val pairs=pairs(lens,features,raw,w,h)
         val scale=fit(pairs,metric) ?: return Reconstruction(pairs.size,null,null)
         val points=ArrayList<Point>()
         val step=ceil(sqrt(w*h/18000.0)).toInt()

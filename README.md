@@ -10,7 +10,7 @@ Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş 
 
 ## Bu aşamada ne geliştiriliyor?
 
-- Canlı semantik aday **YOLO26n-sem, SANPO 7. tur**. Diğer modeller karşılaştırma araçlarında korunuyor.
+- Canlı semantik model **PP Vistas, SANPO 9 + dikey 10** ([ADR 0019](docs/adr/0019-yeni-zemin-modelleri.md)). Diğer modeller karşılaştırma araçlarında korunuyor.
 - Kamera ve model işlemleri cihaz üzerinde yürütülüyor. ARCore derinliği, geometrik tehlike değerlendirmesi, GPS rota takibi ve Türkçe ses hattı mevcut.
 - Eksik semantik kanıt belirsizlik olarak ele alınıyor. Doğrulanmamış derinlikten **kaçınma yönü, geçiş önerisi, mesafe ve çarpışmaya kalan süre** üretilmesi uygulama çıkışında kapalı; nitel kritik uyarılar korunuyor.
 - GPS, derinlik karesi beklemeden güncelleniyor. Kodda kritik uyarı konuşması rota konuşmasına öncelikli.

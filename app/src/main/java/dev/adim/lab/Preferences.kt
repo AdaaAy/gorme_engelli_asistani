@@ -87,4 +87,7 @@ internal fun Preferences.guidance(ctx:Context,route:FootRoute?=null,reroute:Bool
                                   mono:Boolean=false,outdoor:Boolean=false) =
     FieldOptions(feedback=feedback,settings=corridor,guiding=true,route=route,
         profile=loadProfile(ctx),reroute=reroute && route?.onlineTarget!=null,
-        monocular=mono,outdoor=mono && outdoor)
+        monocular=mono,outdoor=mono && outdoor,
+        // Beeps and "Dur" need ARCore depth. The single camera experiment only measures.
+        nearTest=!mono,compareDepth=!mono,
+        runtime=if(mono) dev.adim.lab.model.RuntimeMode.CPU else dev.adim.lab.model.RuntimeMode.XNN)

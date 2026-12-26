@@ -26,7 +26,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class Sample(val rgb: Bitmap, val sensorTime: Long, val arrival: Long, val captured: Long?,
-                  val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList())
+                  val lens: Lens?=null, val frameTime:Long=sensorTime,val features:List<Point> = emptyList(),
+                  val raw:Cloud?=null,val ground:Ground?=null)
 
 data class DepthDiagnostic(val time:Long,val frame:Long=0,val depth:Long?=null,
     val status:String,val tracking:String="",val rawSupported:Boolean?=null,
@@ -36,10 +37,13 @@ interface Sink {
     val meter:DepthMeter? get()=null
     val compareDepth:Boolean get()=false
     val depthTest:Boolean get()=false
+    /** Measure single-camera depth next to ARCore. Never used by a warning. */
+    val pairDepth:Boolean get()=false
     fun rejected(frame:RejectedDepth) {}
     fun centre(row:String) {}
     fun testCloud(data:Cloud) {}
     val nearTest:Boolean get()=false
+    val nearRadius:Float get()=.42f
     fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) {}
     val scanTest:Boolean get()=false
     fun scan(cloud:Cloud,processed:Boolean) {}
@@ -137,6 +141,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     private var lastFullStamp=0L
     private var lastScan=0L
     private val floor=FloorGuard()
+    private var lastRaw:Cloud?=null
     private val thread = Thread(::read, "adim-raw-depth").apply { start() }
 
     private fun read() {
@@ -243,7 +248,9 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     val dims=intr.imageDimensions
                     val lens=view?.let { Lens(it,Calibration(focal[0],focal[1],center[0],center[1]),dims[0],dims[1],degrees) }
                     val ts=f.timestamp
-                    val samples=if(sink.monocular && view!=null) sparse(f,cameraPose.inverse()) else emptyList()
+                    val samples=if((sink.monocular || sink.pairDepth) && view!=null) sparse(f,cameraPose.inverse()) else emptyList()
+                    val measured=lastRaw.takeIf { sink.pairDepth }
+                    val ground=if(sink.pairDepth && view!=null) floor.at(view,ts) else null
                     val img=f.acquireCameraImage()
                     lastRgb=start
                     converting.set(true)
@@ -251,7 +258,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         try {
                             img.use {
                                 if (alive.get()) sink.frame(Sample(img.rgb().oriented(degrees),img.timestamp,
-                                    start,capture(img.timestamp,start,realtime),lens,ts,samples))
+                                    start,capture(img.timestamp,start,realtime),lens,ts,samples,measured,ground))
                             }
                         } catch (e:Exception) {
                             if (alive.get()) sink.fail(e)
@@ -305,11 +312,12 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 }
                 lastFullStamp=z.timestamp
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
+                val ground=floor.at(view,z.timestamp)
                 if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
                     DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
-                        floor.at(view.session,z.timestamp)))
+                        ground,sink.nearRadius,ground?.let { g -> { p -> floor.solid(g,view.origin,p,z.timestamp) } }))
                 // Processed depth may only block a side, so five frames a second are enough.
-                if(sink.scanTest && start-lastScan>=200_000_000L) {
+                if(sink.nearTest && start-lastScan>=200_000_000L) {
                     lastScan=start
                     sink.scan(DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view),true)
                 }
@@ -354,7 +362,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     if(sink.nearTest) {
                         floor.update(data)
                         sink.near(false,frame.timestamp,z.timestamp,DepthProjector.near(z.width,z.height,z.planes[0].plane(),
-                            conf.planes[0].plane(),k,view,floor.at(view.session,z.timestamp)))
+                            conf.planes[0].plane(),k,view,floor.at(view,z.timestamp),sink.nearRadius))
                     }
                     if(sink.depthTest) {
                         val d=z.planes[0].plane()
@@ -364,7 +372,8 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                         note("RAW",DepthProjector.centre(z.width,z.height,d,c),DepthProjector.orphans(z.width,z.height,d,c))
                         note("RAW_ANY",DepthProjector.centre(z.width,z.height,d))
                     }
-                    if(sink.scanTest) sink.scan(data,false)
+                    if(sink.pairDepth) lastRaw=data
+                    if(sink.nearTest) sink.scan(data,false)
                     // A frame-matched pair is measured but never enters the alert chain.
                     if(pairing==DepthPairing.EXACT) sink.cloud(data,start,cameraTime?.minus(offset))
                     else sink.testCloud(data)
@@ -383,6 +392,10 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     override fun close() { alive.set(false) }
 }
 
+private fun Image.Plane.bytes():Bytes {
+    val source=buffer.duplicate()
+    return Bytes(ByteArray(source.remaining()).also { source.get(it) },rowStride,pixelStride)
+}
 private fun Image.Plane.plane() = Plane(buffer,rowStride,pixelStride)
 
 fun Bitmap.quality():Quality {
@@ -401,18 +414,7 @@ fun Bitmap.quality():Quality {
 }
 
 private fun Image.rgb(): Bitmap {
-    val y = planes[0].plane()
-    val u = planes[1].plane()
-    val v = planes[2].plane()
     val pixels = IntArray(width*height)
-    for (j in 0 until height) for (i in 0 until width) {
-        val yy = 298 * ((y.buf[y.index(i,j)].toInt() and 255) - 16).coerceAtLeast(0)
-        val uu = (u.buf[u.index(i/2,j/2)].toInt() and 255) - 128
-        val vv = (v.buf[v.index(i/2,j/2)].toInt() and 255) - 128
-        val r = ((yy + 409*vv + 128) shr 8).coerceIn(0,255)
-        val g = ((yy - 100*uu - 208*vv + 128) shr 8).coerceIn(0,255)
-        val b = ((yy + 516*uu + 128) shr 8).coerceIn(0,255)
-        pixels[j*width+i] = (255 shl 24) or (r shl 16) or (g shl 8) or b
-    }
+    argb(width,height,planes[0].bytes(),planes[1].bytes(),planes[2].bytes(),pixels)
     return Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888)
 }

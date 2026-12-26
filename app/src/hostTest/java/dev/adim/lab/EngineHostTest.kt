@@ -18,10 +18,12 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk=[35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EngineHostTest {
-    @Test fun benchmarkKeepsFallbackSeparateAndUsesNoCamera() {
+    @Test fun benchmarkKeepsFallbackSeparateAndUsesNoCamera() = benchmark(Model.PP)
+    @Test fun trialModelRunsInTheRealEngine() = benchmark(Model.PPV)
+    private fun benchmark(model:Model) {
         val ctx=RuntimeEnvironment.getApplication()
         val results=mutableListOf<List<String>>()
-        val summary=dev.adim.lab.model.Benchmark.run(ctx,Model.PP,{true},{}) { results+=it.split(",") }
+        val summary=dev.adim.lab.model.Benchmark.run(ctx,model,{true},{}) { results+=it.split(",") }
         assertEquals(4,results.size)
         assertEquals("CPU",results.first()[2])
         assertEquals("OK",results.first().last())

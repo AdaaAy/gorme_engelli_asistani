@@ -57,7 +57,7 @@ class PedestrianDeviceTest {
     }
 
     @Test fun fixedSceneRgbCandidates() {
-        measure(Model.YOLO,false)
+        measure(Model.LIVE,false)
         measure(Model.PP,false)
     }
 

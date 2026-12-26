@@ -203,8 +203,8 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 }
                 if (!ui.running && compare) {
                     Block {
-                        Text("Aynı kareler, dört model",fontSize=17.sp,fontWeight=Bold,color=white)
-                        Text("PIDNet 5, YOLO 7, PP 3 ve SwiftNet 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
+                        Text("Aynı kareler, beş model",fontSize=17.sp,fontWeight=Bold,color=white)
+                        Text("PIDNet 5, YOLO 7 + dikey 10, PP 3, SwiftNet 10 ve canlı model PP Vistas 9 + dikey 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
                         if (clips.isEmpty()) Text("Canlı testte karşılaştırma kaydını açın. Birkaç saniye sonra testi durdurun.",color=amber)
                         else Choice(current?.label() ?: "Kayıt seçin",clips.map { it.label() }) { chosen=it }
                         Text("Süre sonuçları doğruluğu göstermez. Maskeler bilgisayarda aynı kare üzerinden incelenebilir.",color=muted,fontSize=13.sp)
@@ -227,7 +227,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)
-                Text(if(ui.running) "Durdur" else if(compare) "Dört modeli karşılaştır" else if(field) "Saha deneyini başlat" else "Testi başlat",fontSize=16.sp,fontWeight=Bold)
+                Text(if(ui.running) "Durdur" else if(compare) "Beş modeli karşılaştır" else if(field) "Saha deneyini başlat" else "Testi başlat",fontSize=16.sp,fontWeight=Bold)
             }
             Text("Deneysel prototip · Yürüyüş yönlendirmesi için kullanmayın",fontSize=11.sp,color=muted,
                 modifier=Modifier.align(Alignment.CenterHorizontally).padding(vertical=9.dp))

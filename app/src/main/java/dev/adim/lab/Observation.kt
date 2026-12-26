@@ -19,7 +19,7 @@ data class FieldOptions(val feedback:Feedback=Feedback(), val settings:Settings=
                         val compareDepth:Boolean=false,val compact:Boolean=false,
                         val runtime:dev.adim.lab.model.RuntimeMode=dev.adim.lab.model.RuntimeMode.CPU,
                         val previewAR:Boolean=false,val speedTest:Boolean=false,
-                        val nearTest:Boolean=false,val scanTest:Boolean=false)
+                        val nearTest:Boolean=false,val scanTest:Boolean=false,val pairDepth:Boolean=false)
 
 /** Owns all decisions. Only one writer at a time, independent of neural inference. */
 internal class Observation(
@@ -121,10 +121,11 @@ internal class Observation(
             scene.stepPattern,scene.conflict,scene.floorHeld).joinToString(",") { it?.toString() ?: "" })
         publish(scene,t,c.view)
     }
-    @Synchronized override fun close() {
+    override fun close()=close(false)
+    @Synchronized fun close(unexpected:Boolean) {
         closed=true
         gps?.close()
-        signals.close()
+        signals.close(unexpected)
         semantic=null
         nav.reset()
     }
