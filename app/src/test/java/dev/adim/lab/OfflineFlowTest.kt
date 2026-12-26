@@ -169,6 +169,56 @@ class OfflineFlowTest {
         }
     }
 
+    @Test fun mainGuidanceBeepsStopsAndNamesMissingDepthWithoutAScan() {
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity=controller.get()
+        var sink:dev.adim.lab.capture.Sink?=null
+        val lab=Lab(activity,depthSource={ sink=it; Closeable {} },predictor={m,_->object:Predictor {
+            override val backend="test"
+            override val model=m
+            override fun run(source:Bitmap)=Prediction(Mask(2,2,ByteArray(4)),1.0,2.0,1.0)
+            override fun close() {}
+        }})
+        try {
+            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            await(lab) { sink!=null }
+            val s=sink!!
+            assertTrue(s.nearTest && s.compareDepth && s.depthTest && !s.scanTest && !s.monocular)
+            s.tracking(true,"test")
+            fun feed(near:Float,stop:Float,n:Int=12) = repeat(n) { i ->
+                s.near(false,i+1L,i+1L,dev.adim.core.NearView(.3f,near,near,4,true,stop,1.2f))
+                s.near(true,i+1L,i+1L,dev.adim.core.NearView(1f,near,near,4,true,stop,1.2f))
+                ShadowSystemClock.advanceBy(Duration.ofMillis(33))
+            }
+            feed(.6f,0f)
+            await(lab) { lab.ui.value.near==dev.adim.core.NearState.NEAR }
+            assertFalse(lab.ui.value.nearStop)
+            feed(.6f,.6f)
+            await(lab) { lab.ui.value.nearStop }
+            // The surface model runs next to the beeps.
+            await(lab) { lab.ui.value.engine=="test" }
+            // Depth stops: never silent, never "clear".
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+            await(lab) { lab.ui.value.near==dev.adim.core.NearState.BLIND }
+            assertNull(lab.ui.value.scan)
+            lab.stop()
+            await(lab) { lab.ui.value.written!=null }
+            assertNull(lab.ui.value.error)
+            val dir=File(dev.adim.lab.data.root(activity),lab.ui.value.written!!)
+            val events=File(dir,"events.csv").readLines()
+            for(e in listOf("near_NEAR","halt_ON","near_BLIND")) assertTrue(e,events.any { it.endsWith(",$e") })
+            assertTrue(File(dir,"signals.csv").readLines().any { "tick_" in it })
+            assertFalse(File(dir,"scan.csv").exists())
+            val meta=org.json.JSONObject(File(dir,"meta.json").readText())
+            assertTrue(meta.getBoolean("guiding") && meta.getBoolean("nearTest"))
+            assertFalse(meta.getBoolean("scanTest") || meta.getBoolean("avoidanceDirections"))
+            assertEquals("Yönlendirme",sessionHistory(activity).single().title)
+        } finally {
+            lab.destroy()
+            controller.pause().stop().destroy()
+        }
+    }
+
     @Test fun depthComparisonKeepsWarningAndRecordsPlacesFromTheStart() {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity=controller.get()

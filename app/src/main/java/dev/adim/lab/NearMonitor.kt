@@ -10,10 +10,11 @@ import dev.adim.lab.route.Gps
 import java.io.Closeable
 
 /**
- * Trial obstacle warning, separate from Navigator and its direction and passage decisions.
+ * Beeps and "Dur" for the main guidance screen and the trials, separate from Navigator and its
+ * direction and passage decisions. On the main screen it is the only source of sound.
  * Optional route sentences never depend on depth. The side scan is only drawn and logged.
  */
-internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldOptions,info:(String)->Unit,
+internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
                            private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
@@ -22,7 +23,9 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
     private val voice=RouteVoice()
     private val tilt=TiltGuide()
     private var tooLow=false
-    private val signals=Signals(ctx,Feedback(speech=true,tones=true,vibration=true),
+    private val ground=GroundVoice()
+    private var asked=false
+    private val signals=Signals(ctx,if(options.guiding) options.feedback else Feedback(speech=true,tones=true,vibration=true),
         { log.row("signals",it) },info,gate={ _,_ -> true },sentenceDone=voice::finished)
     private val scan=if(options.scanTest) SideScan(options.settings.radius) else null
     @Volatile private var gps=options.route?.let { Gps(ctx,it,options.reroute).apply { start(ctx) } }
@@ -76,6 +79,22 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
         log.row("events","${now()},truth_${open}_shown_$shown")
         rescan=true
     }
+    /** A surface warning from the model. The beeps and "Dur" never wait for it. */
+    fun ground(risk:Risk) {
+        val t=now()
+        val text=ground.next(t,risk,guard.state) ?: return
+        signals.say(text,t,{ guard.state!=NearState.NEAR },"ground") { ground.spoken(now(),risk) }
+    }
+    /** On the main screen the hint is said once. If measuring never starts, the missing data is named. */
+    private fun blind():String {
+        val hint=!guard.started && !(options.guiding && asked)
+        asked=true
+        return when {
+            hint -> NearGuard.PREPARING
+            options.guiding -> ctx.getString(R.string.prototype_stop_scan)
+            else -> NearState.BLIND.message
+        }
+    }
     fun tick() {
         val t=now()
         val cue=guard.tick(t)
@@ -111,11 +130,10 @@ internal class NearMonitor(ctx:Context,private val log:SessionLog,options:FieldO
                 NearState.NEAR -> Risk.URGENT
                 NearState.BLIND -> Risk.STALE
                 NearState.WATCH -> Risk.UNCERTAIN
-            },note=when {
-                state==NearState.NEAR -> NearGuard.STOP
-                state==NearState.WATCH -> ""
-                guard.started -> state.message
-                else -> NearGuard.PREPARING
+            },note=when(state) {
+                NearState.NEAR -> NearGuard.STOP
+                NearState.WATCH -> ""
+                NearState.BLIND -> blind()
             }),t)
         }
     }

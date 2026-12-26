@@ -22,6 +22,7 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0012 | [Semantik + derinlik yaya prototipi](0012-semantik-derinlik-yaya-prototipi.md) | Güncel prototip; nesne entegrasyonu durduruldu, cihaz doğrulaması bekliyor. Canlı model seçimi 0014 |
 | 0013 | [ESHOT kapsam dışı](0013-eshot-kapsam-disi.md) | Kabul edildi |
 | 0014 | [Canlı zemin modeli PP Vistas](0014-canli-zemin-modeli-pp-vistas.md) | Kabul edildi; kuru hava ve başka semt denemesi bekliyor |
+| 0015 | [Ana düğmede bip ve "Dur"](0015-ana-dugmede-bip-ve-dur.md) | Kabul edildi; gündüz saha denemesi bekliyor |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
 modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita

@@ -31,23 +31,31 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
     val angle=scene?.guide?.angle
     val danger=(alert?.risk?.priority ?: 0)>=3
     Block {
-        Text(alert?.message ?: "Ölçüm bekleniyor",fontSize=21.sp,fontWeight=Bold,
-            color=if(danger) palette.error else palette.onSurface)
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
-            Canvas(Modifier.size(92.dp)) {
-                drawCircle(palette.background)
-                if(angle!=null) rotate(angle.toFloat()) {
-                    val top=Offset(center.x,size.height*.17f)
-                    val stroke=6.dp.toPx()
-                    drawLine(palette.primary,Offset(center.x,size.height*.81f),top,stroke,StrokeCap.Round)
-                    for(s in listOf(-1,1)) drawLine(palette.primary,top,top+Offset(size.width*.2f*s,size.height*.22f),stroke,StrokeCap.Round)
-                } else drawLine(palette.tertiary,center-Offset(size.width*.22f,0f),center+Offset(size.width*.22f,0f),6.dp.toPx(),StrokeCap.Round)
-            }
-            Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Text(if(angle==null) "Yön yok" else "Deneysel yön",color=palette.onSurfaceVariant)
-                Text(scene?.guide?.label ?: "Veri bekleniyor",fontSize=19.sp,fontWeight=Bold,
-                    color=if(angle!=null) palette.primary else palette.tertiary,
-                    modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
+        if(ui.nearTest) {
+            NearHeadline(ui)
+            // Surface warnings stay on screen. The depth pairing states of the old path do not, they would contradict the beeps.
+            alert?.takeIf { it.risk.priority==2 }?.let { Text(it.message,fontSize=19.sp,fontWeight=Bold) }
+            if(ui.tooLow) Text(TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=palette.tertiary)
+            Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
+        } else {
+            Text(alert?.message ?: "Ölçüm bekleniyor",fontSize=21.sp,fontWeight=Bold,
+                color=if(danger) palette.error else palette.onSurface)
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                Canvas(Modifier.size(92.dp)) {
+                    drawCircle(palette.background)
+                    if(angle!=null) rotate(angle.toFloat()) {
+                        val top=Offset(center.x,size.height*.17f)
+                        val stroke=6.dp.toPx()
+                        drawLine(palette.primary,Offset(center.x,size.height*.81f),top,stroke,StrokeCap.Round)
+                        for(s in listOf(-1,1)) drawLine(palette.primary,top,top+Offset(size.width*.2f*s,size.height*.22f),stroke,StrokeCap.Round)
+                    } else drawLine(palette.tertiary,center-Offset(size.width*.22f,0f),center+Offset(size.width*.22f,0f),6.dp.toPx(),StrokeCap.Round)
+                }
+                Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text(if(angle==null) "Yön yok" else "Deneysel yön",color=palette.onSurfaceVariant)
+                    Text(scene?.guide?.label ?: "Veri bekleniyor",fontSize=19.sp,fontWeight=Bold,
+                        color=if(angle!=null) palette.primary else palette.tertiary,
+                        modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
+                }
             }
         }
         if(ui.routed) {
@@ -77,7 +85,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
         ui.monoStatus?.let { Text("Tek kamera · $it",fontWeight=Bold) }
         Text(stringResource(R.string.prototype_safety),
             fontSize=14.sp,color=palette.onSurfaceVariant)
-        Text("Yalnız gözetimli deney · Ok geçiş izni vermez.",fontSize=14.sp,color=palette.tertiary)
+        Text(if(ui.nearTest) "Yalnız gözetimli deney · Bip olmaması yolun boş olduğunu göstermez." else "Yalnız gözetimli deney · Ok geçiş izni vermez.",fontSize=14.sp,color=palette.tertiary)
     }
     ui.feedback?.let { Text(it,fontSize=14.sp,color=palette.onSurfaceVariant) }
     Text("${ui.engine} · ${ui.frames} kare · ${ui.total?.toInt() ?: "—"} ms",color=palette.onSurfaceVariant,fontSize=13.sp)

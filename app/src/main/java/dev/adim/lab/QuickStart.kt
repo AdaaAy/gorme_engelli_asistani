@@ -21,6 +21,7 @@ import dev.adim.lab.feedback.storeProfile
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
@@ -131,7 +132,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             if(active) Text(when {
                 exporting || ui.saving -> "Kaydediliyor"
                 ui.benchmark -> "Hız testi"
-                ui.nearTest -> if(ui.scanTest) "Rota ve tarama" else "Engel denemesi"
+                ui.nearTest && !ui.guiding -> if(ui.scanTest) "Rota ve tarama" else "Engel denemesi"
                 ui.checkDepth -> "Derinlik"
                 ui.replay -> "Karşılaştırma"
                 ui.capture -> "Kayıt"
@@ -226,12 +227,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         }
         ui.nearTest -> {
             Text("${if(ui.scanTest) "Rota ve tarama" else "Engel uyarısı"} denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
-            Text(when(ui.near) {
-                NearState.NEAR -> if(ui.nearStop) "Dur. Önünde engel var" else "Yaklaşık 1,5 metre içinde bir şey var"
-                NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
-                else -> if(ui.nearReady) "Dur. Önümü göremiyorum" else dev.adim.core.NearGuard.PREPARING
-            },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
-                color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
+            NearHeadline(ui)
             ui.route.takeIf { it.state!=dev.adim.core.RouteState.LOCAL }?.let { r -> Block {
                 Text(r.turn?.takeIf { r.state==dev.adim.core.RouteState.FOLLOW }?.prompt ?: r.state.label,fontWeight=Bold,fontSize=18.sp)
                 Text(listOfNotNull(r.remaining?.let { "Kalan $it m" },r.accuracy?.let { "GPS ±$it m" }).joinToString(" · "),color=colors.onSurfaceVariant)
@@ -286,6 +282,21 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     ui.quality?.issue?.let { Text(it,color=colors.tertiary) }
 }
 
+/** The same state that beeps and speaks, so the screen cannot disagree with the sound. */
+@Composable internal fun NearHeadline(ui:Ui) {
+    val colors=MaterialTheme.colorScheme
+    Text(when(ui.near) {
+        NearState.NEAR -> if(ui.nearStop) "Dur. Önünde engel var" else "Yaklaşık 1,5 metre içinde bir şey var"
+        NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
+        else -> when {
+            !ui.nearReady -> dev.adim.core.NearGuard.PREPARING
+            ui.guiding -> stringResource(R.string.prototype_stop_scan)
+            else -> "Dur. Önümü göremiyorum"
+        }
+    },fontSize=26.sp,lineHeight=32.sp,fontWeight=Bold,
+        color=when(ui.near) { NearState.NEAR -> colors.error; NearState.WATCH -> colors.onSurface; else -> colors.tertiary })
+}
+
 @Composable private fun Receipt(ui:Ui,export:()->Unit) {
     val colors=MaterialTheme.colorScheme
     Block {
@@ -303,6 +314,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             (ui.accessible || ui.guiding) && !ui.hasDepth -> Text("Derinlik alınamadı. Engel testi doğrulanamadı.",color=colors.tertiary)
             ui.monoStatus!=null -> Text("${ui.elapsed} sn · Tek kamera ölçümü kaydedildi. Yön önerisi kapalıydı.")
             ui.guiding && ui.frames==0 -> Text("Yüzey modeli sonuç üretmedi. Yön başarımı değerlendirilemez.",color=colors.tertiary)
+            ui.guiding && ui.nearTest -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi. Bip ve \"Dur\" uyarıları rapora eklendi.")
             ui.guiding -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi. Yön kararları ve duraklamalar rapora eklendi.")
             ui.accessible && ui.frames==0 -> Text("Model sonucu yok. Testi tekrarlayın.",color=colors.tertiary)
             ui.accessible -> Text("${ui.elapsed} sn · ${ui.frames} kare işlendi.")

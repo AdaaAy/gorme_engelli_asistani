@@ -100,9 +100,9 @@ class Lab(private val activity: ComponentActivity,
     fun start(model: Model?, ar: Boolean, gpu: Boolean, save: Boolean, clip: Clip? = null, options:FieldOptions=FieldOptions()) {
         if (active != null || ui.value.saving || !foreground) return
         require(!options.compact || (model==Model.SWIFT && clip==null))
-        require(!options.compareDepth || (ar && !options.monocular && !options.guiding && !options.accessible))
-        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || options.scanTest && model==Model.LIVE)))
-        require(!options.scanTest || options.nearTest)
+        require(!options.compareDepth || (ar && !options.monocular && (!options.guiding || options.nearTest) && !options.accessible))
+        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || (options.scanTest || options.guiding) && model==Model.LIVE)))
+        require(!options.scanTest || options.nearTest && !options.guiding)
         require(!options.pairDepth || options.nearTest && !options.scanTest && model==null)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
         val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
@@ -364,8 +364,9 @@ class Lab(private val activity: ComponentActivity,
             if(models.isNotEmpty())
                 log.row("surfaces","time_ns,index,other,road,sidewalk,plain,striped,curb,cut,terrain,cover,stairs,paved_path,crossing,model")
             if (ar) {
-                observer=Observation(activity,if(nearTest) options.copy(route=null) else options,log,{ scene,t ->
+                observer=Observation(activity,if(nearTest) options.copy(route=null,feedback=dev.adim.lab.feedback.Feedback()) else options,log,{ scene,t ->
                     val a=scene.alert
+                    if(options.guiding && scene.stamp>0) monitor?.ground(a.risk)
                     if(scene.stamp>0 && scene.alert.risk!=Risk.STALE) {
                         measured.incrementAndGet()
                         if(scene.fused) fused.incrementAndGet()

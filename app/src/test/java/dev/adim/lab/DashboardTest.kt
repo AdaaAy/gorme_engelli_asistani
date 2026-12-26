@@ -194,7 +194,8 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").assertExists()
         check(start==null)
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
-        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE) }
+        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE)
+            check(start!!.run { nearTest && compareDepth && !scanTest && !monocular && feedback.speech && feedback.tones }) }
         ui.onNodeWithText("Hedefe git").performClick()
         ui.onNodeWithText("Rotayı başlat").assertIsNotEnabled()
         ui.onNodeWithText("Konuma izin ver").performScrollTo().assertExists()
@@ -221,6 +222,24 @@ class DashboardTest {
         ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
         ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
         check(Preferences.load(ui.activity)==Preferences(Model.PPV,66,speech=false))
+    }
+
+    @Test fun singleCameraExperimentKeepsWarningsOff() {
+        val o=Preferences().guidance(ui.activity,mono=true)
+        check(o.guiding && o.monocular && !o.nearTest && !o.compareDepth)
+    }
+
+    @Test fun guidanceScreenShowsTheSameStateAsTheBeeps() {
+        val data=androidx.compose.runtime.mutableStateOf(Ui(guiding=true,nearTest=true,depthAt=now(),
+            scene=Scene(now(),Alert(Risk.STALE),0f,0)))
+        ui.runOnIdle { ui.activity.setContent { MaterialTheme { Surface { Column { GuidancePanel(data.value) {} } } } } }
+        ui.onNodeWithText(dev.adim.core.NearGuard.PREPARING).assertExists()
+        ui.onNodeWithText("Yön yok").assertDoesNotExist()
+        ui.runOnIdle { data.value=data.value.copy(nearReady=true,near=dev.adim.core.NearState.BLIND) }
+        ui.onNodeWithText("Veri güvenilir değil. Durun ve çevreyi tarayın.").assertExists()
+        ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.NEAR,nearStop=true) }
+        ui.onNodeWithText("Dur. Önünde engel var").assertExists()
+        ui.onNodeWithText(Risk.STALE.text).assertDoesNotExist()
     }
 
     @Test fun observerCanMarkAReferenceAndDirectionIsRemovedWhenStale() {

@@ -92,6 +92,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.14.** Ekibin kendi sokak görüntülerinde YOLO 7 yola 58 noktanın 28'inde, PP Vistas 1'inde kaldırım dedi. Canlı model PP Vistas oldu; YOLO 7 karşılaştırmada kalır. Zayıf yan: asfalt kaldırımların yarısı tanınmıyor. Uyarı kuralları ve güvenlik kapısı değişmedi. Ayrıntı: [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md).
 
+**0.9.15.** "Yönlendirmeyi başlat" ve "Hedefe git" artık deneme ekranındaki bip ve "Dur" sistemini kullanır. Önceki iki iç mekân kaydında ana ekran, derinlik ve güven damgaları eşleşmediği için yalnız "Veri güvenilir değil" demişti. Eşikler ve güvenlik kapısı değişmedi; tarama sonucu yalnız deneme ekranındadır. Ayrıntı: [ADR 0015](adr/0015-ana-dugmede-bip-ve-dur.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

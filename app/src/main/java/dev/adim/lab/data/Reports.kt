@@ -23,6 +23,7 @@ private fun readRun(ctx:Context, id:String):SavedRun {
         meta.getString("source") == "BENCH" -> "İşlem hızı testi"
         meta.getString("source") == "AUDIO" -> "Kişisel ses deneyi"
         meta.getString("source") == "AR_DAV2" -> "Tek kamera deneyi"
+        meta.optBoolean("guiding") && meta.optBoolean("nearTest") -> "Yönlendirme"
         meta.optBoolean("scanTest") -> "Rota ve tarama denemesi"
         meta.optBoolean("pairDepth") -> "Derinlik karşılaştırması"
         meta.optBoolean("nearTest") -> "Engel uyarısı denemesi"

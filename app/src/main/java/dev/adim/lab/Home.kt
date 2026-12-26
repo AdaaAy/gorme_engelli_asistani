@@ -98,7 +98,7 @@ internal enum class Screen(val title:String) {
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Text(if(simple) "Canlı kamerayı aç" else "Yönlendirmeyi başlat",
                 color=ink,fontWeight=Bold,fontSize=22.sp,lineHeight=27.sp)
-            Text(if(simple) "Yol ve kaldırım tahminini izle" else "Engel uyarısı · Kaçınma yönü kapalı",
+            Text(if(simple) "Yol ve kaldırım tahminini izle" else "Bip ve \"Dur\" uyarısı · Kaçınma yönü kapalı",
                 color=ink,fontSize=15.sp,lineHeight=20.sp)
         }
         Spacer(Modifier.width(6.dp))
