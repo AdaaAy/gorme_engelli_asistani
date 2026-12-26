@@ -20,7 +20,11 @@ internal data class Preferences(
     val width: Int = 56,
     val speech: Boolean = true,
     val vibration: Boolean = true,
-    val smallSwift:Boolean=false
+    val smallSwift:Boolean=false,
+    /** The introduction with the limits was accepted. */
+    val welcomed:Boolean=false,
+    /** Show marks and measurements of the observer instead of the walking screen. */
+    val observer:Boolean=false
 ) {
     val compact get()=model==Model.SWIFT && smallSwift
     val corridor get()=Settings(bodyWidth=width/100f)
@@ -32,6 +36,8 @@ internal data class Preferences(
             putBoolean("speech",speech)
             putBoolean("vibration",vibration)
             putBoolean("smallSwift",smallSwift)
+            putBoolean("welcomed",welcomed)
+            putBoolean("observer",observer)
         }
     }
     companion object {
@@ -39,7 +45,8 @@ internal data class Preferences(
             val p=ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE)
             return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.LIVE,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
-                p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false))
+                p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false),
+                p.getBoolean("welcomed",false),p.getBoolean("observer",false))
         }
     }
 }

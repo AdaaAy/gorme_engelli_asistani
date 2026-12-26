@@ -43,7 +43,7 @@ data class Ui(
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
-    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val quiet:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
+    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val quiet:Boolean=false,val nearPace:Long?=null,val loss:Loss?=null,val cut:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint()
 )
 
@@ -125,7 +125,7 @@ class Lab(private val activity: ComponentActivity,
         active = null
         val summary=run?.review()
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        ui.update { it.copy(running=false,saving=run!=null,title=label, status="Görüntü donduruldu", error=error ?: it.error,
+        ui.update { it.copy(running=false,cut=error!=null || interrupted,saving=run!=null,title=label, status="Görüntü donduruldu", error=error ?: it.error,
             depth=null,scene=null,feedback=null,quality=null,preview=null,liveFrame=null,review=summary) }
         val snapshot=ui.value
         val outcome=when {
@@ -352,7 +352,7 @@ class Lab(private val activity: ComponentActivity,
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
                     { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } },
                     { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } },
-                    { q -> show { it.copy(quiet=q) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
+                    { q -> show { it.copy(quiet=q) } },{ pace -> show { it.copy(nearPace=pace) } },{ loss -> show { it.copy(loss=loss) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({

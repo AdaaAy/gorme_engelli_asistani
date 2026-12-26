@@ -108,6 +108,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.22.** İnsan ve araç tanıma ekranı cihaz yan tutulduğunda da görüntüyü modele dik verir. Yan görüntüde insan bulunmuyordu.
 
+**0.10.0.** Kullanıcı ekranları yeniden yapıldı: ana ekranda yalnız "Yürü", "Hedefe git" ve "Ayarlar" var. Araştırma ekranları **Ayarlar → Geliştirici araçları** altındadır. Bu belgede "ana sayfada" denen araştırma adımlarını orada arayın. Gözlemci işaretleri için **Gözlemci ekranı** seçeneğini açın. Uyarı kuralları değişmedi. Ayrıntı: [ADR 0021](adr/0021-kilavuz-tasi-arayuzu.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

@@ -17,7 +17,7 @@ import java.io.Closeable
  */
 internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val showPace:(Long)->Unit,private val showLoss:(Loss?)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
@@ -34,6 +34,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     @Volatile var modelFailed=false
     @Volatile var modelAt=0L
     private var loss:Loss?=null
+    private var pace=0L
     private var low=false
     @Volatile private var lowSaid=false
     private var volumeAt=0L
@@ -120,7 +121,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     }
     private fun missing(s:SightVoice,t:Long,state:NearState,cue:Boolean) {
         s.update(t,dark,modelFailed,modelAt)
-        if(s.loss!=loss) { loss=s.loss; log.row("events","$t,surface_${loss ?: "OK"}") }
+        if(s.loss!=loss) { loss=s.loss; showLoss(loss); log.row("events","$t,surface_${loss ?: "OK"}") }
         val what=s.next(t,state) ?: return
         if(!cue) signals.say(ctx.getString(if(what==Loss.DARK) R.string.dark_surface else R.string.surface_stopped),t,
             // Two attempts may wait in the queue. Only one may speak.
@@ -158,7 +159,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
             show(state,stop)
             if(guard.started) ready()
         }
-        if(guard.pulse(t)) { voice.warned(t); signals.tick(t) }
+        if(guard.pulse(t)) { voice.warned(t); signals.tick(t); if(guard.gap!=pace) { pace=guard.gap; showPace(pace) } }
         if(tilt.low!=tooLow) {
             tooLow=tilt.low
             log.row("events","$t,tilt_${if(tooLow) "LOW" else "OK"}")
