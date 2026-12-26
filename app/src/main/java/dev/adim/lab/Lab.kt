@@ -101,7 +101,7 @@ class Lab(private val activity: ComponentActivity,
         if (active != null || ui.value.saving || !foreground) return
         require(!options.compact || (model==Model.SWIFT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && (!options.guiding || options.nearTest) && !options.accessible))
-        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || (options.scanTest || options.guiding) && model==Model.LIVE)))
+        require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (if(options.scanTest || options.guiding) model!=null else model==null)))
         require(!options.scanTest || options.nearTest && !options.guiding)
         require(!options.pairDepth || options.nearTest && !options.scanTest && model==null)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
@@ -224,7 +224,7 @@ class Lab(private val activity: ComponentActivity,
         @Volatile var firstFrame=0L
         @Volatile var disabled=false
         override val monocular=options.monocular
-        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,depthTest,options.nearTest,options.scanTest,options.pairDepth)
+        val log = SessionLog(activity, when { options.speedTest -> "BENCH"; clip!=null -> "REPLAY"; monocular -> "AR_DAV2"; ar -> "ARCORE"; else -> "RGB" },clip,save,::fail,options.guiding,depthTest,options.nearTest,options.scanTest,options.pairDepth,model)
         override val pairDepth=options.pairDepth
         private val trial=if(options.pairDepth) DepthTrial(activity,{ log.row("pair",it) },{ log.row("events","${now()},$it") },
             log::recordScan) { text -> show { it.copy(pairStatus=text) } } else null

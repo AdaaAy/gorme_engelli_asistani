@@ -43,10 +43,9 @@ import kotlin.math.roundToInt
 }
 
 @Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
-    Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
     ModelPicker(p.model,pick)
     if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
-    MenuLink(Icons.Rounded.Speed,"Telefon hız testi","Araştırma modelini CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
+    MenuLink(Icons.Rounded.Speed,"Telefon hız testi",stringResource(R.string.benchmark_hint),go=speed)
     if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
         var ask by remember { mutableStateOf(false) }
@@ -72,11 +71,11 @@ import kotlin.math.roundToInt
     MenuLink(Icons.Rounded.Memory,"İşlem deneyleri","Hızlandırmayı veya tek kameradan derinlik tahminini dene.",go=experiment)
 }
 
-@Composable internal fun StartConfirmation(ar:ArStatus,mono:Boolean=false,
+@Composable internal fun StartConfirmation(ar:ArStatus,model:Model,mono:Boolean=false,
                                          ready:Boolean=true,cancel:()->Unit,accept:()->Unit) {
     AlertDialog(onDismissRequest=cancel,title={Text(if(mono) "Derinlik ölçümü" else "Gözetimli yönlendirme")},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
+            Text(stringResource(R.string.confirm_model,model.title,model.trained),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
             Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
             if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
             if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")
@@ -87,7 +86,7 @@ import kotlin.math.roundToInt
         dismissButton={TextButton(onClick=cancel){Text("Vazgeç")}})
 }
 
-@Composable internal fun RoutePage(p:Preferences,experiment:Boolean,ar:ArStatus,live:StartLive) {
+@Composable internal fun RoutePage(p:Preferences,experiment:Boolean,ar:ArStatus,live:StartLive,pick:(Model)->Unit) {
     val ctx=LocalContext.current
     val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
     var runtime by remember { mutableStateOf(if(experiment) dev.adim.lab.model.RuntimeMode.CPU else dev.adim.lab.model.RuntimeMode.XNN) }
@@ -98,15 +97,15 @@ import kotlin.math.roundToInt
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var confirm by remember { mutableStateOf(false) }
     val ready=!gps || route!=null
-    if(confirm) StartConfirmation(ar,mono,ready,{confirm=false}) {
+    if(confirm) StartConfirmation(ar,p.model,mono,ready,{confirm=false}) {
         confirm=false
-        if(ready) live(Model.LIVE,true,false,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor).copy(runtime=runtime))
+        if(ready) live(p.model,true,false,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor).copy(runtime=runtime))
     }
-    Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
+    ModelPicker(p.model) { runtime=if(experiment) dev.adim.lab.model.RuntimeMode.CPU else dev.adim.lab.model.RuntimeMode.XNN; pick(it) }
     Text(stringResource(R.string.prototype_safety),color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(experiment) Block {
         Text("Yalnızca bu oturum için",fontWeight=Bold)
-        RuntimePicker(runtime,Model.LIVE) { runtime=it }
+        RuntimePicker(runtime,p.model) { runtime=it }
         Toggle("Tek kameradan derinlik","AR noktalarını kullanır. Ok, yön sesi ve dönüş anonsu kapalıdır.",mono) { mono=it }
         if(mono && hasOutdoor) {
             val variants=listOf("Dış mekân · 238 × 238","Göreli derinlik · 8 bit")
@@ -129,7 +128,8 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable internal fun WalkPage(p:Preferences,live:StartLive) {
+@Composable internal fun WalkPage(p:Preferences,live:StartLive,pick:(Model)->Unit) {
+    ModelPicker(p.model,pick)
     var gps by remember { mutableStateOf(true) }
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var ask by remember { mutableStateOf(false) }
@@ -139,7 +139,7 @@ import kotlin.math.roundToInt
             modifier=Modifier.verticalScroll(rememberScrollState()))},
         confirmButton={Button(enabled=ready,onClick={
             ask=false
-            live(Model.LIVE,true,false,false,FieldOptions(settings=p.corridor,route=route.takeIf { gps },
+            live(p.model,true,false,false,FieldOptions(settings=p.corridor,route=route.takeIf { gps },
                 compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
         }) { Text("Gözlemciyle başlat") }},
         dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})

@@ -23,7 +23,7 @@ import dev.adim.core.Model
 internal enum class Screen(val title:String) {
     HOME("Ana sayfa"), HISTORY("Sonuçlar"), SETTINGS("Ayarlar"),
     ROUTE("Hedefe git"), AUDIO("Yön sesi"), STUDY("Kişisel ses deneyi"),
-    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma")
+    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç")
 }
 
 @Composable internal fun BottomTabs(page:Screen,select:(Screen)->Unit) {
@@ -56,19 +56,20 @@ internal enum class Screen(val title:String) {
     }
 }
 
-/** Research tools only. Live screens always use Model.LIVE (ADR 0014). */
+/** Shared preference. Changes apply when starting the next session. */
 @Composable internal fun ModelPicker(model:Model,onPick:(Model)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
+    val label=stringResource(R.string.choose_model)
     Box {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .border(1.dp,Color(0xff34515a),RoundedCornerShape(16.dp))
-            .clickable(role=Role.Button,onClickLabel="Model değiştir") { open=true }
+            .clickable(role=Role.Button,onClickLabel=label) { open=true }
             .padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Rounded.Layers,null,tint=c.primary)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text("Araştırma modeli",fontSize=13.sp,color=c.onSurfaceVariant)
+                Text(stringResource(R.string.active_model),fontSize=13.sp,color=c.onSurfaceVariant)
                 Text(model.title,fontWeight=Bold,fontSize=18.sp,modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
             }
             Icon(Icons.Rounded.ExpandMore,null,tint=c.primary)
@@ -77,7 +78,7 @@ internal enum class Screen(val title:String) {
             Model.entries.forEach { m ->
                 DropdownMenuItem(text={Column {
                     Text(m.title,fontWeight=Bold)
-                    Text("SANPO · ${m.trained}",fontSize=13.sp,color=c.onSurfaceVariant)
+                    Text(m.description,fontSize=13.sp,color=c.onSurfaceVariant)
                 }},onClick={open=false; onPick(m)},modifier=Modifier.heightIn(min=64.dp).semantics { selected=m==model },
                     trailingIcon={if(m==model) Icon(Icons.Rounded.Check,null,tint=c.primary)})
             }
@@ -86,11 +87,11 @@ internal enum class Screen(val title:String) {
 }
 
 @Composable internal fun Home(ar:ArStatus,
-                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit,objects:(()->Unit)?=null) {
+                             guide:()->Unit,camera:()->Unit,route:()->Unit,compare:()->Unit,sound:()->Unit,selected:Model,pick:(Model)->Unit) {
     val c=MaterialTheme.colorScheme
     val simple=ar==ArStatus.CAMERA
     val ink=Color(0xff062c2c)
-    Text(stringResource(R.string.prototype_model),color=c.primary)
+    ModelPicker(selected,pick)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
         .background(Brush.linearGradient(listOf(Color(0xff84f2cf),Color(0xff46daca))))
         .clickable(role=Role.Button,onClick=if(simple) camera else guide)
@@ -111,8 +112,8 @@ internal enum class Screen(val title:String) {
         }
     }
     if(!simple) MenuLink(Icons.Rounded.LocationOn,"Hedefe git","GPS ile adres veya rota seç",Color(0xffa7bcff),route)
-    MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır","Tek kayıtta beş model · 30 sn",Color(0xff8ed9ff),compare)
-    if(objects!=null) MenuLink(Icons.Rounded.CenterFocusWeak,"İnsan ve araç tanıma","Kamerada kutu içinde gösterir · Uyarı vermez",Color(0xffffc476),objects)
+    MenuLink(Icons.Rounded.Compare,"Modelleri karşılaştır",stringResource(R.string.compare_hint),Color(0xff8ed9ff),compare)
+
     if(simple) {
         MenuLink(Icons.Rounded.Explore,"Yönlendirme ve hedef","Bu cihazda ARCore desteği bulunamadı.",c.onSurfaceVariant,guide)
     } else {
@@ -130,9 +131,9 @@ internal enum class Screen(val title:String) {
 @Composable internal fun CaptureDialog(ar:ArStatus,cancel:()->Unit,start:(Boolean)->Unit) {
     // Freeze the choice while consent is on screen, even if AR availability changes.
     var depth by remember { mutableStateOf(ar==ArStatus.READY) }
-    AlertDialog(onDismissRequest=cancel,title={Text("Beş modeli karşılaştır")},
+    AlertDialog(onDismissRequest=cancel,title={Text(stringResource(R.string.compare_models))},
         text={ Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("30 saniye kaydet. Beş model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
+            Text(stringResource(R.string.compare_intro))
             if(ar==ArStatus.CAMERA) Text("Yalnız kamera kullanılacak. Derinlik ölçülmez.",color=MaterialTheme.colorScheme.primary)
             else Toggle("Derinliği de kaydet","ARCore ile kamera pozu ve 3B noktalar eklenir. Derinlik desteği açılışta kontrol edilir.",depth) { depth=it }
             Text("En fazla 90 fotoğraf ve seçilen ölçümler sen silene kadar telefonda kalır. Yüz ve plaka içermeyen izinli bir alan seç. Kayıt sırasında engel uyarısı yoktur.",fontSize=14.sp)

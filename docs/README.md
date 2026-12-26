@@ -7,6 +7,8 @@ numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 
 ## Güncel durum
 
+[Adım Lab 4 · Dört modelin canlı kullanımı ve cihaz kontrol listesi](adr/0020-dort-model-deneyi.md) — 0.9.20 tabanlı inceleme dalı.
+
 [Ana sayfadaki durum ve eksik listesi](../README.md)
 güncel özeti verir. Adım Lab tabanı, tablet kayıtları ve tek model prototipi
 #33 → #34 → #36 sırasıyla `main` dalına alındı. Önceki kapsam dışı PR

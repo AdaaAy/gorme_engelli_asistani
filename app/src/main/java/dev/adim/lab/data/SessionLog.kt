@@ -61,7 +61,7 @@ fun health(ctx: Context) = Health(
 
 /** Redacted numeric telemetry by default. Photos only for an explicit clip. */
 class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, val error: (Exception)->Unit,
-                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false,scanTest:Boolean=false,pairDepth:Boolean=false) : Closeable {
+                 guiding:Boolean=false, depthCheck:Boolean=false,nearTest:Boolean=false,scanTest:Boolean=false,pairDepth:Boolean=false,liveModel:Model?=null) : Closeable {
     private val id = System.currentTimeMillis().toString()+"-"+UUID.randomUUID().toString().take(6)
     val dir = File(root(ctx),id).apply { check(mkdirs()) }
     private val worker = Executors.newSingleThreadExecutor()
@@ -79,7 +79,7 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
             .put("maker",Build.MANUFACTURER).put("api",Build.VERSION.SDK_INT)
             .put("source",source).put("clip",clip?.dir?.name).put("saveRgb",save)
             .put("startedNs",now()).put("app",dev.adim.lab.BuildConfig.VERSION_NAME).put("guiding",guiding).put("depthCheck",depthCheck).put("nearTest",nearTest).put("scanTest",scanTest).put("pairDepth",pairDepth)
-            .put("perceptionPolicy","SEMANTIC_DEPTH_ONLY").put("liveModel",Model.LIVE.name)
+            .put("perceptionPolicy","SEMANTIC_DEPTH_ONLY").put("liveModel",liveModel?.name ?: org.json.JSONObject.NULL)
             .put("depthValidated",dev.adim.core.PrototypeSafety.depthValidated)
             .put("avoidanceDirections",false)
         if (clip!=null) meta.put("rgbOnly",clip.rgbOnly)

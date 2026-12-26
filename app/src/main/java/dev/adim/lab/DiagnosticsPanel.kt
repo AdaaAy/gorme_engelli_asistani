@@ -35,7 +35,7 @@ import dev.adim.lab.model.RuntimeMode
 }
 
 @Composable internal fun SwiftOption(enabled:Boolean,update:(Boolean)->Unit) {
-    Toggle("SwiftNet · 256 × 256","Aynı ağırlıklarla daha az işlem. Tahmin değişebilir. Beş model karşılaştırması tam boyutta kalır.",enabled,update)
+    Toggle("SwiftNet · 256 × 256",androidx.compose.ui.res.stringResource(R.string.swift_hint),enabled,update)
 }
 
 @Composable internal fun DiagnosticsPanel(ui:Ui) {

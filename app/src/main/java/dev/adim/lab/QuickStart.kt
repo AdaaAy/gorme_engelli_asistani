@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import dev.adim.core.Model
 import dev.adim.core.NearState
 import dev.adim.lab.data.*
-import dev.adim.lab.model.hasObjectModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,7 +60,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             else -> Screen.HOME
         })
     }
-    fun camera()=live(Model.LIVE,false,false,false,FieldOptions())
+    fun camera()=live(prefs.model,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -91,7 +90,6 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     }
     val completed by completedRuns.collectAsState()
     val active=ui.running || ui.saving || exporting
-    val objects=remember { context.hasObjectModel() }
     val top=page in listOf(Screen.HOME,Screen.HISTORY,Screen.SETTINGS)
     val profile=remember(page,ui.running,ui.saving,completed) { loadProfile(context) }
     var last by remember { mutableStateOf(ui.written) }
@@ -117,9 +115,9 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         text={Text("Yönlendirme ve hedef takibi için ARCore ve derinlik desteği gerekir. Canlı kamerada modelin yol ve kaldırım tahminlerini görebilirsin.")},
         confirmButton={TextButton(onClick={confirm=false; camera()}) { Text("Kamerayı aç") }},
         dismissButton={TextButton(onClick={confirm=false}) { Text("Kapat") }})
-    else if(confirm) StartConfirmation(ar,cancel={confirm=false}) {
+    else if(confirm) StartConfirmation(ar,prefs.model,cancel={confirm=false}) {
         confirm=false
-        live(Model.LIVE,true,false,false,prefs.guidance(context))
+        live(prefs.model,true,false,false,prefs.guidance(context))
     }
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp).heightIn(min=48.dp),
@@ -196,13 +194,12 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true,pairDepth=true))}),
                         if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
-                        live(Model.LIVE,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
+                        live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
                     }
-                    page==Screen.OBJECTS -> ObjectsPage()
-                    page==Screen.WALK -> WalkPage(prefs,live)
-                    page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
+                    page==Screen.WALK -> WalkPage(prefs,live) { save(prefs.copy(model=it)) }
+                    page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live) { save(prefs.copy(model=it)) }
                     else -> Home(ar,
-                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},if(objects) ({go(Screen.OBJECTS)}) else null)
+                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},prefs.model,{save(prefs.copy(model=it))})
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -309,7 +306,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         Text("${ui.title} · ${ui.written?.takeLast(6)}",color=colors.onSurfaceVariant)
         when {
             ui.replay && ui.results.size<Model.entries.size -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
-            ui.replay && ui.rgbOnly -> Text("Beş model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
+            ui.replay && ui.rgbOnly -> Text(stringResource(R.string.compare_done))
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
             ui.benchmark -> if(ui.review==null) Text("Hız testi tamamlanmadı.") else Unit

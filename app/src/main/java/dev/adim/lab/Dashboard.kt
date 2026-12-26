@@ -1,6 +1,7 @@
 package dev.adim.lab
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -172,12 +173,17 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 if (!field && (ui.running || ui.frames>0 && ui.replay==compare)) Metrics(ui)
                 if (!ui.running && !compare) {
                     Block {
-                        Text(if(field) "Canlı model" else "Araştırma modeli",fontSize=16.sp,fontWeight=Bold,color=white)
-                        if(field) Text(Model.LIVE.title+" · "+Model.LIVE.description,color=muted,fontSize=13.sp)
-                        else Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
+                        if(field) ModelPicker(prefs.model) { selected ->
+                            model=selected
+                            update(prefs.copy(model=selected))
+                            runtime=dev.adim.lab.model.RuntimeMode.CPU
+                        } else {
+                            Text(stringResource(R.string.active_model),fontSize=16.sp,fontWeight=Bold,color=white)
+                            Choice(model?.title ?: "Yalnız sensör", Model.entries.map { it.title } + "Yalnız sensör") {
                             model=Model.entries.getOrNull(it)
                             model?.let { picked -> update(prefs.copy(model=picked)) }
                             runtime=dev.adim.lab.model.RuntimeMode.CPU
+                        }
                         }
                         if(!field) model?.let {
                             Text(if(prefs.compact) "SANPO · 10. tur · 256 × 256" else it.description,color=muted,fontSize=13.sp)
@@ -185,7 +191,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                         }
                         if (!field) Toggle("ARCore Raw Depth","Açıksa kamera görüntüsüne mesafe ölçümü ekler.",depth) { depth=it }
                         if(depth && !field) Toggle("İşlenmiş derinliği de ölç","Ham ve işlenmiş kapsama aynı oturumda ölçülür. İşlenmiş veri yön kararına girmez.",compareDepth) { compareDepth=it }
-                        (if(field) Model.LIVE else model)?.let { RuntimePicker(runtime,it) { mode -> runtime=mode } }
+                        (if(field) prefs.model else model)?.let { RuntimePicker(runtime,it) { mode -> runtime=mode } }
                         if (!field) Toggle("Karşılaştırma kaydı","En çok 90 kare · cihazda saklanır",save) { save=it }
                         if (save && !field) Text("Yüz ve plaka içermeyen izinli sahneler seçin. AR açıksa kamera pozu ve 3B noktalar da kaydedilir. Kayıt siz silene kadar cihazda kalır.",fontSize=12.sp,color=amber)
                     }
@@ -203,8 +209,8 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                 }
                 if (!ui.running && compare) {
                     Block {
-                        Text("Aynı kareler, beş model",fontSize=17.sp,fontWeight=Bold,color=white)
-                        Text("PIDNet 5, YOLO 7 + dikey 10, PP 3, SwiftNet 10 ve canlı model PP Vistas 9 + dikey 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.",color=muted,fontSize=14.sp)
+                        Text(stringResource(R.string.compare_header),fontSize=17.sp,fontWeight=Bold,color=white)
+                        Text(stringResource(R.string.compare_order,Model.entries.joinToString { it.title }),color=muted,fontSize=14.sp)
                         if (clips.isEmpty()) Text("Canlı testte karşılaştırma kaydını açın. Birkaç saniye sonra testi durdurun.",color=amber)
                         else Choice(current?.label() ?: "Kayıt seçin",clips.map { it.label() }) { chosen=it }
                         Text("Süre sonuçları doğruluğu göstermez. Maskeler bilgisayarda aynı kare üzerinden incelenebilir.",color=muted,fontSize=13.sp)
@@ -219,7 +225,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
             Button(onClick={
                 if (ui.running) lab.stop()
                 else if (compare && current!=null) lab.start(null,false,false,false,current)
-                else live(if(field) Model.LIVE else model,field || depth,false,save && !field,
+                else live(if(field) prefs.model else model,field || depth,false,save && !field,
                     FieldOptions(if(field || (depth && cues)) Feedback(speech,sound,vibration) else Feedback(),
                         Settings(bodyWidth=widths[body]),field,
                         compareDepth=!field && depth && compareDepth,
@@ -227,7 +233,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)
-                Text(if(ui.running) "Durdur" else if(compare) "Beş modeli karşılaştır" else if(field) "Saha deneyini başlat" else "Testi başlat",fontSize=16.sp,fontWeight=Bold)
+                Text(if(ui.running) "Durdur" else if(compare) stringResource(R.string.compare_models) else if(field) "Saha deneyini başlat" else "Testi başlat",fontSize=16.sp,fontWeight=Bold)
             }
             Text("Deneysel prototip · Yürüyüş yönlendirmesi için kullanmayın",fontSize=11.sp,color=muted,
                 modifier=Modifier.align(Alignment.CenterHorizontally).padding(vertical=9.dp))

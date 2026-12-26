@@ -69,7 +69,7 @@ class DashboardTest {
         capture("settings")
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("İşlem deneyleri").performScrollTo().performClick()
-        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 9 + dikey 10").assertExists()
+        ui.onNodeWithText("PP · Vistas").assertExists()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
             ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
@@ -102,35 +102,6 @@ class DashboardTest {
         ui.onNodeWithText("Ölçüm ayrıntıları").performClick()
         ui.onNodeWithText("Düşük güven 12",substring=true).assertExists()
         ui.onNodeWithText("Eşzamanlı 1 çift",substring=true).assertExists()
-    }
-
-    @Test fun objectDemoShowsBoxesWithoutDistanceOrClearClaim() {
-        val image=Bitmap.createBitmap(480,640,Bitmap.Config.ARGB_8888).apply { eraseColor(0xff556677.toInt()) }
-        val found=listOf(Found(Thing.PERSON,.8f,.1f,.2f,.35f,.9f),Found(Thing.CAR,.6f,.5f,.4f,.98f,.7f))
-        val state=androidx.compose.runtime.mutableStateOf(Look(image,found,9f))
-        ui.runOnIdle { ui.activity.setContent { MaterialTheme(colorScheme=darkColorScheme()) { Surface { Column { ObjectsView(state.value,null) } } } } }
-        ui.onNodeWithText("1 insan · 1 otomobil").assertIsDisplayed()
-        ui.onNodeWithText("Uyarı vermez ve mesafe ölçmez",substring=true).assertIsDisplayed()
-        capture("objects")
-        ui.runOnIdle { state.value=Look(image,emptyList(),9f) }
-        ui.onNodeWithText("Şu an tanınan insan veya araç yok").assertIsDisplayed()
-    }
-    /** The demo gets frames, reports boxes, saves nothing and frees its model. */
-    @Test fun objectDemoRunsOutsideASession() {
-        val runs=dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0
-        var sink:dev.adim.lab.capture.Sink?=null
-        val shown=mutableListOf<Look>(); val freed=CountDownLatch(1); var errors=0
-        val demo=ObjectDemo(ui.activity,ui.activity,{ shown+=it },{ errors++ },
-            { object:dev.adim.lab.model.Finder { override fun find(source:Bitmap)=listOf(Found(Thing.BUS,.7f,0f,0f,1f,1f)); override fun close() { freed.countDown() } } },
-            { sink=it; java.io.Closeable {} })
-        val image=Bitmap.createBitmap(48,64,Bitmap.Config.ARGB_8888)
-        sink!!.frame(dev.adim.lab.capture.Sample(image,1,1,1))
-        check(shown.single().found.single().thing==Thing.BUS)
-        demo.close()
-        check(freed.await(5,TimeUnit.SECONDS))
-        sink!!.frame(dev.adim.lab.capture.Sample(image,2,2,2)); sink!!.fail(IllegalStateException())
-        check(shown.size==1 && errors==0)
-        check((dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0)==runs)
     }
 
     @Test fun diagnosticStartsWithoutModelRecordingOrGuidance() {
@@ -200,7 +171,7 @@ class DashboardTest {
         ui.onNodeWithText("Hepsi kapalı · Kaydet ve yeniden tara").performClick()
         ui.runOnIdle { check(marks==listOf("truth:LEFT+RIGHT","truth:NONE")) }
     }
-    @Test fun researchModelNeverReachesLiveScreens() {
+    @Test fun selectedModelReachesFieldAndGuidance() {
         val starts=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
@@ -210,11 +181,40 @@ class DashboardTest {
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Ana sayfa").performClick()
-        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 9 + dikey 10").assertExists()
+        ui.onNodeWithText("SwiftNet-R18").assertExists()
         ui.onNodeWithText("Yönlendirmeyi başlat").performClick()
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
-        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.LIVE,Model.LIVE) && starts.none { it.second.compact }) }
+        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.SWIFT,Model.SWIFT) && starts.none { it.second.compact }) }
     }
+    @Test fun allFourModelsCanStartSupervisedGuidance() {
+        val models = mutableListOf<Model?>()
+        simulated(ArStatus.READY) { m,ar,_,record,o ->
+            check(ar && !record && o.guiding && o.compareDepth && o.nearTest)
+            models.add(m)
+        }
+        var selected = Model.INITIAL
+        check(Model.entries.size==4)
+        for (model in Model.entries) {
+            ui.onNodeWithText(selected.title).performClick()
+            ui.onNodeWithText(model.title).performClick()
+            selected=model
+            ui.onNodeWithText("Yönlendirmeyi başlat").performScrollTo().performClick()
+            ui.onNodeWithText("Gözlemciyle başlat").performClick()
+            ui.waitForIdle()
+        }
+        ui.runOnIdle { check(models==Model.entries.toList()) }
+    }
+
+    @Test fun gpsSelectionCarriesBackToHome() {
+        simulated(ArStatus.READY)
+        ui.onNodeWithText("Hedefe git").performScrollTo().performClick()
+        ui.onNodeWithText(Model.INITIAL.title).performClick()
+        ui.onNodeWithText(Model.YOLO.title).performClick()
+        ui.onNodeWithText("Rotayı başlat").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Geri").performClick()
+        ui.onNodeWithText(Model.YOLO.title).assertExists()
+    }
+
     @Test fun navigationRequiresConsentAndGpsIsOptional() {
         var start:FieldOptions?=null
         var selected:Model?=null
@@ -223,7 +223,7 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").assertExists()
         check(start==null)
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
-        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE)
+        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.INITIAL)
             check(start!!.run { nearTest && compareDepth && !scanTest && !monocular && runtime==dev.adim.lab.model.RuntimeMode.XNN && feedback.speech && feedback.tones }) }
         ui.onNodeWithText("Hedefe git").performClick()
         ui.onNodeWithText("Rotayı başlat").assertIsNotEnabled()
@@ -247,10 +247,11 @@ class DashboardTest {
         ui.onNodeWithText("Hesaplanan genişlik 94 cm").assertExists()
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("Saha ayarları").performScrollTo().performClick()
-        ui.onNodeWithText("PP · Vistas · SANPO · 9. tur + dikey 10 · 512 × 288").assertExists()
+        ui.onNodeWithText("PP · Vistas").performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
         ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
         ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
-        check(Preferences.load(ui.activity)==Preferences(Model.PPV,66,speech=false))
+        check(Preferences.load(ui.activity)==Preferences(Model.PID,66,speech=false))
     }
 
     @Test fun singleCameraExperimentKeepsWarningsOff() {
@@ -311,7 +312,7 @@ class DashboardTest {
         ui.onNodeWithText("Modelleri karşılaştır").performClick()
         ui.onNodeWithText("Derinliği de kaydet").assertDoesNotExist()
         ui.onNodeWithText("Kaydı başlat").performClick()
-        ui.runOnIdle { check(starts==listOf(Model.LIVE to false,null to true)) }
+        ui.runOnIdle { check(starts==listOf(Model.INITIAL to false,null to true)) }
     }
 
     @Test fun simpleStartShowsBothPathsAndRequiresConsent() {
@@ -371,11 +372,11 @@ class DashboardTest {
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
         ui.onNodeWithText("PP · Vistas").assertExists().performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists().performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("PIDNet-S").assertExists().performClick()
         ui.onNodeWithText("SwiftNet-R18").performClick()
         ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
-        ui.onNodeWithText("Beş modeli karşılaştır").assertIsNotEnabled()
+        ui.onNodeWithText("Dört modeli karşılaştır").assertIsNotEnabled()
     }
 }

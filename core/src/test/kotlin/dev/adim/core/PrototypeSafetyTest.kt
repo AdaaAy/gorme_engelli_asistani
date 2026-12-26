@@ -61,7 +61,7 @@ class PrototypeSafetyTest {
         assertEquals(4,valid.cloud.points.size)
     }
     @Test fun liveModelAndSchedulingAreExplicit() {
-        assertEquals(Model.PPV,Model.LIVE)
+        assertEquals(Model.PPV,Model.INITIAL)
         assertEquals(80_000_000,intervalNs(0,70.0))
         assertTrue(intervalNs(3,70.0)>intervalNs(0,70.0))
     }

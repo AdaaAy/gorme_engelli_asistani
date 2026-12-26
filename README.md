@@ -4,13 +4,13 @@ Görme engelli kullanıcılar için geliştirilen Android toplu taşıma asistan
 Güncel iş, yürürken engel uyarısı ve GPS rota tarifidir. Bu akış henüz uçtan uca doğrulanmadı.
 ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi [kapsam dışıdır](docs/adr/0013-eshot-kapsam-disi.md).
 
-**Güncel durum — 25 Aralık 2026:** Çalışma, mevcut **Adım Lab**
-üzerinde tek semantik segmentasyon modeli + derinlik + GPS + ses prototipine odaklanıyor.
-Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş için doğrulanmış değildir.**
+**İnceleme sürümü · Adım Lab 4 (0.9.20-local4)**
+
+Bu dal, 0.9.20 üzerinde dört zemin modelini aynı yürüyüş ve GPS akışında denemek için hazırlandı. [Değişiklikler, kurulum ve kontrol listesi](docs/adr/0020-dort-model-deneyi.md). **Prototip bağımsız yürüyüş için doğrulanmadı.**
 
 ## Bu aşamada ne geliştiriliyor?
 
-- Canlı semantik model **PP Vistas, SANPO 9 + dikey 10** ([ADR 0019](docs/adr/0019-yeni-zemin-modelleri.md)). Diğer modeller karşılaştırma araçlarında korunuyor.
+- Ana ekrandan PP Vistas, YOLO26n-sem, PIDNet-S veya SwiftNet-R18 seçilir. Her canlı oturum tek model kullanır. Karşılaştırma aynı kaydı dört modelle sırayla işler.
 - Kamera ve model işlemleri cihaz üzerinde yürütülüyor. ARCore derinliği, geometrik tehlike değerlendirmesi, GPS rota takibi ve Türkçe ses hattı mevcut.
 - Eksik semantik kanıt belirsizlik olarak ele alınıyor. Doğrulanmamış derinlikten **kaçınma yönü, geçiş önerisi, mesafe ve çarpışmaya kalan süre** üretilmesi uygulama çıkışında kapalı; nitel kritik uyarılar korunuyor.
 - GPS, derinlik karesi beklemeden güncelleniyor. Kodda kritik uyarı konuşması rota konuşmasına öncelikli.

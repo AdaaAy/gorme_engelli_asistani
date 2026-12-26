@@ -18,7 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk=[35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class EngineHostTest {
-    @Test fun benchmarkKeepsFallbackSeparateAndUsesNoCamera() = benchmark(Model.PP)
+    @Test fun benchmarkKeepsFallbackSeparateAndUsesNoCamera() = benchmark(Model.YOLO)
     @Test fun trialModelRunsInTheRealEngine() = benchmark(Model.PPV)
     private fun benchmark(model:Model) {
         val ctx=RuntimeEnvironment.getApplication()

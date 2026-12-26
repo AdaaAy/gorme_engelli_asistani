@@ -129,7 +129,7 @@ class OfflineFlowTest {
         }})
         try {
             val route=dev.adim.core.FootRoute(listOf(dev.adim.core.Geo(38.0,27.0),dev.adim.core.Geo(38.001,27.0)))
-            lab.start(Model.LIVE,true,false,false,options=FieldOptions(route=route,compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
+            lab.start(Model.INITIAL,true,false,false,options=FieldOptions(route=route,compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
             await(lab) { sink!=null }
             val s=sink!!
             assertTrue(s.depthTest && s.nearTest && s.scanTest)
@@ -180,7 +180,7 @@ class OfflineFlowTest {
             override fun close() {}
         }})
         try {
-            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            lab.start(Model.YOLO,true,false,false,options=Preferences(Model.YOLO).guidance(activity))
             await(lab) { sink!=null }
             val s=sink!!
             assertTrue(s.nearTest && s.compareDepth && s.depthTest && !s.scanTest && !s.monocular)
@@ -205,6 +205,7 @@ class OfflineFlowTest {
             await(lab) { lab.ui.value.written!=null }
             assertNull(lab.ui.value.error)
             val dir=File(dev.adim.lab.data.root(activity),lab.ui.value.written!!)
+            assertEquals("YOLO",org.json.JSONObject(File(dir,"meta.json").readText()).getString("liveModel"))
             val events=File(dir,"events.csv").readLines()
             for(e in listOf("near_NEAR","halt_ON","near_BLIND")) assertTrue(e,events.any { it.endsWith(",$e") })
             assertTrue(File(dir,"signals.csv").readLines().any { "tick_" in it })
@@ -233,7 +234,7 @@ class OfflineFlowTest {
             override fun close() {}
         }})
         try {
-            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            lab.start(Model.INITIAL,true,false,false,options=Preferences().guidance(activity))
             await(lab) { sink!=null }
             sink!!.tracking(true,"test")
             val dir=dev.adim.lab.data.root(activity).listFiles()!!.single()
