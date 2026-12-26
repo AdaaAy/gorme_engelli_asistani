@@ -389,8 +389,8 @@ birlikte çalışmalıdır. Hat okuma ve durak takibi kapsam dışıdır (ADR 00
   test et. Ağ veya rota hizmeti kesintisinde engel uyarısının sürmesini doğrula.
 
 **Çıktı ve tamamlanma ölçütü.** Durağa yürüme için senaryo sonuçları
-hazırlanmalı. Perception, navigation
-ve transit modüllerinin bağımsızlığı korunmalı.
+hazırlanmalı. Perception ve navigation
+modüllerinin bağımsızlığı korunmalı.
 
 ## Önerilen iş bölümü
 

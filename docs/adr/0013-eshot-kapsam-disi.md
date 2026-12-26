@@ -15,7 +15,7 @@
 
 ## Sonuçlar
 
-- Mevcut kod (`android/transit/`, fotoğraf OCR ekranı) bu kararla silinmedi;
-  kaldırılması ayrı bir karardır.
+- 619 durak takibi (`android/transit/`), fotoğraftan hat okuma ekranı, OCR kodu ve
+  yalnız bunlar için duran `tubitak` sürümü silindi. Kod Git geçmişinde durur.
 - Eski ADR'ler ve tarihli ölçüm raporları kayıt olarak kalır.
 - TÜBİTAK 2209-A metni ayrı bir başvuru belgesidir; kapsamı bu kararla değişmez.

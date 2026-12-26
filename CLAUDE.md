@@ -32,8 +32,7 @@ navigasyon **kapsam dışı**.
 
 ```bash
 ./gradlew assembleDebug          # debug APK
-./gradlew installBitirmeDebug    # bağlı cihaza kur (sunum sürümü, toplu taşıma kapalı)
-./gradlew installTubitakDebug    # toplu taşıma açık sürüm (applicationId sonu .tubitak)
+./gradlew installBitirmeDebug    # bağlı cihaza kur (sunum sürümü)
 ./gradlew test                   # tüm JVM unit testleri
 ./gradlew :core:test             # yalnızca core (en hızlı geri bildirim)
 ./gradlew connectedAndroidTest   # cihaz/emülatör testleri
@@ -46,20 +45,19 @@ navigasyon **kapsam dışı**.
 |---|---|---|
 | `:core` | Saf Kotlin/JVM: modeller, `Guidance`, saat, gecikme istatistiği | (hiçbiri) |
 | `:audio` | TTS, konuşma tanıma, önceden kayıtlı uyarı sesleri | `:core` |
-| `:perception` | CameraX, `Detector`, `DepthProvider`, `InferenceEngine`, `RiskAssessor`, OCR | `:core` |
+| `:perception` | CameraX, `Detector`, `DepthProvider`, `InferenceEngine`, `RiskAssessor` | `:core` |
 | `:perception-arcore` | İsteğe bağlı ARCore `DepthProvider` | `:perception` |
 | `:navigation` | `RouteProvider`, konum, yaya yönlendirmesi | `:core` |
-| `:transit` | `TransitDataSource`, durak takibi denemesi (kapsam dışı, ADR 0013) | `:core` |
 | `:app` | Compose UI, izinler, `AppContainer` (elle DI), modlar arası koordinasyon | hepsi |
 
 Kesin kurallar:
-- `:perception` ↔ `:navigation`/`:transit` birbirine **bağımlı olamaz**. Birleştirme yalnızca `:app`'te yapılır.
+- `:perception` ↔ `:navigation` birbirine **bağımlı olamaz**. Birleştirme yalnızca `:app`'te yapılır.
 - `:perception` ağ erişimi kullanmaz. Engel uyarısı yolu (perception → app → audio)
   navigasyondan geçmez. **Harita/rota servisi çökse bile uyarılar sürmeli.**
 - Açık kararlar arayüz arkasında durur. Uygulama seçimi yalnızca `AppContainer`'da yapılır:
   `InferenceEngine` (LiteRT/ONNX), `Detector` (YOLO11n/YOLO26n/MobileNet SSD),
   `DepthProvider` (DAv2 Small birincil, ARCore isteğe bağlı), `RouteProvider`
-  (Google Routes/Mapbox), `TransitDataSource`.
+  (Google Routes/Mapbox).
 - ARCore desteklenmeyen cihazda uygulama bozulmamalı: manifest "AR Optional",
   önce `availability()` sorulur, ARCore sınıfları `:perception-arcore` dışına sızmaz.
 - `Frame`, CameraX tiplerine bağlı olmamalı (kayıtlı veriyle benchmark tekrar oynatma için).
@@ -80,7 +78,7 @@ Kesin kurallar:
 
 ## Kodlama kuralları
 
-- Kotlin, Jetpack Compose, Coroutines + Flow. Kalıcı veri için Room + DataStore. OCR için ML Kit (paketli model).
+- Kotlin, Jetpack Compose, Coroutines + Flow. Kalıcı veri için Room + DataStore.
 - Kaynak klasörü `src/main/kotlin`. Paket kökü `com.gormeasistani.<modül>`.
 - AGP 9 "built-in Kotlin" kullanılıyor: `org.jetbrains.kotlin.android` eklentisi **eklenmez**,
   `kotlinOptions` yerine `kotlin { compilerOptions { } }` yazılır. Compose için `kotlin-compose` eklentisi.

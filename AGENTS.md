@@ -11,12 +11,12 @@ Bu depo, görme engelli kullanıcılar için Android yürüyüş ve yolculuk asi
 
 - `android/` ana Gradle projesidir. `android/settings.gradle.kts` modülleri, `android/gradle/libs.versions.toml` bağımlılık sürümlerini tanımlar.
 - `android/core/` ortak modelleri, `Guidance` ve gecikme metriklerini içerir. `android/perception/` kamera, algılama hattı ve risk kararlarını, `android/perception-arcore/` isteğe bağlı ARCore ölçümünü içerir.
-- `android/audio/` TTS ve uyarı seslerini, `android/navigation/` rota sözleşmesini, `android/transit/` kapsam dışı kalan durak takibi denemesini içerir. `android/app/` arayüzü ve modüller arası bağlantıları kurar. Sağlayıcı seçimi `android/app/src/main/kotlin/com/gormeasistani/AppContainer.kt` içindedir.
+- `android/audio/` TTS ve uyarı seslerini, `android/navigation/` rota sözleşmesini içerir. `android/app/` arayüzü ve modüller arası bağlantıları kurar. Sağlayıcı seçimi `android/app/src/main/kotlin/com/gormeasistani/AppContainer.kt` içindedir.
 - `ml/` model araştırması ve değerlendirmesi, `benchmark/` ortak metrikler ve sonuç şablonları, `docs/adr/` mimari kararlar içindir. `ml/vision-prototype/` bağımsız araştırma prototipidir. Ana Android uygulamasıyla entegrasyonu varsayma.
 
 ## Mimari ve güvenlik
 
-- `:perception`, `:navigation` ve `:transit` birbirine bağımlı olmasın. Engel uyarısı `perception → app → audio` yoluyla, rota ve ağ servislerinden bağımsız ilerlesin. Algılama cihaz üzerinde çalışsın.
+- `:perception` ve `:navigation` birbirine bağımlı olmasın. Engel uyarısı `perception → app → audio` yoluyla, rota ve ağ servislerinden bağımsız ilerlesin. Algılama cihaz üzerinde çalışsın.
 - KameraX tiplerini ortak `Frame` modeline taşımadan algılama sözleşmelerine sızdırma. ARCore'u isteğe bağlı tut ve kullanmadan önce desteğini sorgula.
 - Belirsiz algı, güvenilmez mesafe, kamera kaybı veya gecikmede yön önermek yerine `Guidance.StopAndScan` üret. Tek kareye dayanarak yön kararı verme ve güvenilir olmayan mesafeyi sayıya çevirme. `false-safe rate` ve P95 uyarı gecikmesini ölçmeden başarı iddiasında bulunma.
 

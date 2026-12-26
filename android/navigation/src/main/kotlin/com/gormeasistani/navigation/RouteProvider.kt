@@ -3,7 +3,7 @@ package com.gormeasistani.navigation
 import com.gormeasistani.core.model.GeoPoint
 import com.gormeasistani.core.model.Meters
 
-/** Açık karar: Google Routes mı Mapbox mı? ESHOT veri erişimi netleşince seçilecek. */
+/** Açık karar: Google Routes mı Mapbox mı? Karar ayrıca verilecek. */
 interface RouteProvider {
     suspend fun walkingRoute(from: GeoPoint, to: Destination): RouteResult
 }

@@ -76,7 +76,7 @@ kişiselleştirmesi ilk gereksinim değil.
 
 **4. Haritalamayı ancak katkı görülürse ele al.** Poz/derinlik zaman eşleşmesi,
 metrik doğruluk, bilinmeyen alan, takip kaybı ve dinamik nesne eskimesini
-tanımlayan ADR hazırlanmalı. `:perception` ile `:navigation`/`:transit`
+tanımlayan ADR hazırlanmalı. `:perception` ile `:navigation`
 arasında bağımlılık kurulmamalı; `perception → app → audio` cihaz içinde ve
 rota servisinden bağımsız kalmalı. ARCore desteklenmeyen cihazda mevcut
 CameraX yolu korunmalı.

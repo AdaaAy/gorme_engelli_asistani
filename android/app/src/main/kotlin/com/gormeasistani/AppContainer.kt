@@ -51,29 +51,10 @@ import com.gormeasistani.perception.depth.DepthProvider
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
-    /**
-     * Toplu taşıma (ESHOT) modu bu sürümde açık mı? Flavor ile belirlenir (`bitirme` kapalı,
-     * `tubitak` açık). Kapalıyken transit nesneleri hiç oluşturulmamalı ve UI girişi
-     * gösterilmemeli. Engel uyarısı yolu bu bayraktan etkilenmez.
-     */
-    val transitEnabled: Boolean = BuildConfig.TRANSIT_ENABLED
-
-    // Android Location.elapsedRealtimeNanos ile aynı saat tabanı kullanılmalıdır.
-    val transitClock = MonotonicClock { android.os.SystemClock.elapsedRealtimeNanos() }
-    val transitRoute by lazy {
-        check(transitEnabled)
-        com.gormeasistani.transit.Bundled619Route(appContext).load()
-    }
-    val transitLocation by lazy {
-        check(transitEnabled)
-        com.gormeasistani.transit.PhoneTransitLocation(appContext)
-    }
-
     /** Gecikme ölçümü ve kare zaman damgaları için tek ortak saat. */
     val clock: MonotonicClock = SystemMonotonicClock
 
     val speech: SpeechOutput by lazy { AndroidTtsSpeaker(appContext) }
-    val photoTextReader by lazy { com.gormeasistani.perception.ocr.PhotoTextReader(appContext) }
 
     /** Yalnızca destekleyen cihazda kullanılır; önce `availability()` sorulmalı. */
     val arCoreDepth: DepthProvider by lazy { ArCoreDepthProvider(appContext) }

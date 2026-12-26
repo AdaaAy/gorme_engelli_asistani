@@ -96,13 +96,6 @@ fun MainScreen(container: AppContainer) {
 private fun ObstacleWarningScreen(container: AppContainer, onStop: () -> Unit) {
     BackHandler(onBack = onStop)
     val context = LocalContext.current
-    var showPhotoOcr by rememberSaveable { mutableStateOf(false) }
-    if (BuildConfig.DEBUG && showPhotoOcr) {
-        BackHandler { showPhotoOcr = false }
-        PhotoOcrScreen(container, onBack = { showPhotoOcr = false })
-        return
-    }
-
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -218,12 +211,6 @@ private fun ObstacleWarningScreen(container: AppContainer, onStop: () -> Unit) {
                         )
 
                         val hello = stringResource(R.string.tts_hello)
-                        if (BuildConfig.DEBUG) {
-                            Button(
-                                onClick = { showPhotoOcr = true },
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            ) { Text(stringResource(R.string.ocr_open)) }
-                        }
                         if (BuildConfig.DEBUG && hasCameraPermission) {
                             Button(
                                 onClick = { depthComputationEnabled = !depthComputationEnabled },
