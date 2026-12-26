@@ -19,6 +19,7 @@ SOURCE = Path("reports/vistas/ade20k_50/epoch_50.pt")
 SANPO = Path("reports/vistas_sanpo/pp50_s12")
 PORTRAIT = Path("reports/pp_portrait/v50_s09_to10")
 PORTRAIT_SHA = "825b57244dbf8602dd52066c4de73ee930d9d5d701feb138804abb1f8adc757a"
+SANPO09_SHA = "13d3d7adb9fbaaa9453b297a203caa9abc4fc12562718d87a6b29fe58af43fb6"
 VISTAS = ["background", "terrain", "road", "curb", "curb_cut", "sidewalk", "plain", "zebra", "covering"]
 TO_SANPO = [0, 6, 1, 3, 0, 2, 4, 4, 0]
 BASE_SHA = "4634230fa43ab54a0ca4b863a84ea91a36feea8ead3424eae7bc1be84d2495de"
@@ -80,6 +81,10 @@ def package(epoch, *, portrait=False, out=OUT):
     else:
         name = "vistas50" if pure else f"vistas50-sanpo{epoch:02}"
         path = SOURCE if pure else SANPO / f"epoch_{epoch:02}.pt"
+        if epoch == 9:
+            name = "pp-vistas50-sanpo09"
+            if app.digest(path) != SANPO09_SHA:
+                raise ValueError(path)
     folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
     ck = torch.load(path, map_location="cpu", weights_only=True)
@@ -137,11 +142,14 @@ def package(epoch, *, portrait=False, out=OUT):
     info = dict(name=name, source=path.name, config=cfg, metrics=ck["metrics"], tests=tests,
                 app=dict(input_shape=[1,3,288,512],mean=app.MEAN,std=app.STD,classes=app.CLASSES,
                          to_common=app.COMMON.tolist(),native_to_sanpo=TO_SANPO if pure else list(range(8))))
-    if portrait:
-        val = json.loads((PORTRAIT/"val_10.json").read_bytes())
-        if (val["portrait"]["sha256"] != PORTRAIT_SHA or cfg["initial_epoch"] != 9
-                or ck["metrics"]["extra"] != 10 or cfg["version"] != "pp_portrait_v1"):
+    if portrait or epoch == 9:
+        val = json.loads((PORTRAIT/("val_10.json" if portrait else "val_00.json")).read_bytes())
+        if val["portrait"]["sha256"] != app.digest(path):
+            raise ValueError("Validation checkpoint mismatch")
+        if portrait and (cfg["initial_epoch"] != 9 or cfg["initial_sha"] != SANPO09_SHA
+                         or ck["metrics"]["extra"] != 10 or cfg["version"] != "pp_portrait_v1"):
             raise ValueError("Unexpected portrait experiment")
+        info["display_name"] = "PP Vistas 50 + SANPO 9" + (" + Dikey" if portrait else "")
         keys = ("road_to_sidewalk", "sidewalk_recall", "sidewalk_precision", "mIoU")
         info["validation"] = {k:{m:val[k][m] for m in keys} for k in ("portrait","landscape")}
         info["status"] = "Experimental. Portrait recall below 85%. No on-device validation."
@@ -160,11 +168,18 @@ def package(epoch, *, portrait=False, out=OUT):
 
 if __name__=="__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--portrait", action="store_true", help="Package only Vistas 50 + SANPO 9 + 10 mixed-view epochs")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--portrait", action="store_true", help="Package only Vistas 50 + SANPO 9 + 10 mixed-view epochs")
+    mode.add_argument("--sanpo09", action="store_true", help="Package only Vistas 50 + SANPO 9 before mixed-view training")
     args = parser.parse_args()
     torch.set_num_threads(4)
-    output = Path("reports/pp-portrait-v1") if args.portrait else OUT
+    if args.sanpo09:
+        output, epochs = Path("reports/pp-models-v1"), [9]
+    elif args.portrait:
+        output, epochs = Path("reports/pp-portrait-v1"), [19]
+    else:
+        output, epochs = OUT, [0,4,7,10,12]
     if output.exists() and any(output.iterdir()):
         raise SystemExit(f"Use an empty output directory: {output}")
-    archives = [package(19, portrait=True, out=output)] if args.portrait else [package(epoch) for epoch in (0,4,7,10,12)]
+    archives = [package(epoch, portrait=args.portrait, out=output) for epoch in epochs]
     (output/"SHA256SUMS").write_bytes("".join(f"{app.digest(p)}  {p.name}\n" for p in archives).encode())

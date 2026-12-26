@@ -1,6 +1,6 @@
 # PP-MobileSeg-Tiny · Dikey ve yatay görüntülerle 10 ek tur
 
-**[PP Dikey +10 · Telefon denemesi için ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-portrait-v1/pp-vistas50-sanpo09-portrait10.zip)** · [Android kurulumu](README.md#android)
+**[PP Vistas 50 + SANPO 9 + Dikey · ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-portrait-v1/pp-vistas50-sanpo09-portrait10.zip)** · [Android kurulumu](README.md#android)
 
 **İki hedefi birlikte karşılayan tur çıkmadı.** Dikey görüntüde yolun en fazla %8’ini kaldırım sanan turlar arasında en çok kaldırımı **+10** buldu. Yol hatası %7,47, kaldırım yakalama %82,69 oldu. Yakalama hedefi %85’ti. +10 cihazda denenebilmesi için ayrıca ONNX’e çevrildi. Uygulamadaki model değişmedi.
 
@@ -8,7 +8,7 @@ Tam ONNX grafiği 1.870 dikey doğrulama karesinde %7,47 yol hatası, %82,69 yak
 
 ZIP SHA-256 `b806db67e7fbf195e222d05a9e9fb4df868b9357d7a285446d76a7e21d318c2e`
 
-Başlangıç ağırlığı Vistas 50 + SANPO 9. **+10** bu kaydın üzerine yapılan 10 ek turu ifade ediyor. [Önceki SANPO serisindeki 10. tur](dikey-vistas.csv) ayrı bir kayıt.
+Başlangıç ağırlığı **PP Vistas 50 + SANPO 9**. **+10** satırı bu kayıttan 10 ek tur eğitilen **PP Vistas 50 + SANPO 9 + Dikey** modelini gösterir. [Üç modelin indirme sayfası](README.md).
 
 ## Dikeyde kazanç, yatayda sonuç
 
@@ -30,7 +30,7 @@ Başlangıçtan +10’a dikey mIoU **7,23 puan arttı**, yatay mIoU **0,52 puan 
 
 **Yol hatası** gerçek yol piksellerinin kaldırım sanılan payı. **Yakalama** gerçek kaldırım piksellerinin bulunan payı. **mIoU** sekiz sınıfın ortalama IoU değeri. Karar, yuvarlamadan önceki dikey oranlarla verildi.
 
-[10 ek turun CSV verisi](dikey-yatay.csv) ayrıca kaldırım kesinliğini ve 192 × 256 Android ızgarası sonuçlarını içeriyor. Oranlar 0–1 aralığında. Yukarıdaki dikey sütunlar 216 × 288 kadrajı gösteriyor. [Önceki rapor](README.md) Android ızgarasını kullandığı için başlangıç değerleri küçük farklar gösterebilir.
+[10 ek turun CSV verisi](dikey-yatay.csv) ayrıca kaldırım kesinliğini ve 192 × 256 Android ızgarası sonuçlarını içeriyor. Oranlar 0–1 aralığında. Yukarıdaki dikey sütunlar 216 × 288 kadrajı gösteriyor. [Üç modelin karşılaştırması](README.md) Android ızgarasını kullandığı için oranlar küçük farklar gösterebilir.
 
 ## Deney nasıl yapıldı?
 
