@@ -11,8 +11,7 @@ tamamlar; makalede anlatılan her bileşenin bu depoda yayımlandığı varsayı
 Mobilio, **durağa yürüyüş aşamasına yöntem kaynağı olarak yararlı**. Öncelikli
 aday, 32 sınıflı nesne tespitini tamamlayan kaldırım/yol segmentasyonu;
 ardından kişiye uygun yön sesleri ve pozla birleştirilmiş engel hafızasıdır.
-ESHOT hat numarası OCR'si, otobüs içi nesneler, sıralı durak takibi ve iniş
-bildirimine bu depoda bir çözüm bulunmuyor. Hazır Android yedeği sayılmamalı.
+Otobüs içi nesnelere bu depoda bir çözüm bulunmuyor. Hazır Android yedeği sayılmamalı.
 
 ## Depoda gerçekten neler var?
 
@@ -67,7 +66,7 @@ karışması, bordür/rampa, gölge, kalabalık, durak çevresi ve ışık deği
 örnekleri olsun. Sınıf bazlı IoU yanında mevcut uyarı P95'i, sonuç yaşı,
 false-safe rate, ısınma ve pil maliyetini kaydet. Eğitim ağırlığı, sınıf
 eşlemesi, lisans ve model dışa aktarımı ayrıca gerekir. Segmentasyon 32
-nesne sınıfının veya ESHOT OCR'nin yerini tutmaz.
+nesne sınıfının yerini tutmaz.
 
 **3. Ses tercihlerini küçük kapsamda dene.** Önce tempo/perde tercihleri,
 öğrenilebilirlik, çevre seslerini duyabilme ve TalkBack çakışmasını gözetimli

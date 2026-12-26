@@ -109,7 +109,6 @@ eğitimi ve değerlendirmeyi zorlaştırır.
   korunacakları seç. Hedef yeni sınıflar arasından durak tabelası, durak kabini,
   kaldırım kenarı, merdiven, direk, çukur ve scooter önceliklerini belirle.
 - Kaldırım alanı, kaldırım kenarı ve yükseklik değişimi için ayrı tanımlar yaz.
-  Algılanan durak nesnesinin doğru ESHOT durağıyla nasıl ilişkilendirileceğini belirt.
 - Kapalı veya açık rögar, kısmen görünen nesne, çok küçük nesne ve yansıma
   örnekleri için etiket kuralları oluştur.
 - Model sınıf kimliği, uygulamadaki ortak sınıf, Türkçe ad ve kullanıcıya
@@ -220,7 +219,7 @@ nesnelerin görüntü ve etiket örnekleri gerekir.
 
 - Hazır veri setlerini sınıf tanımı, etiket türü, lisans, çekim açısı ve kaliteye
   göre değerlendir. Uygun veriyi ortak sınıf şemasına dönüştür.
-- ESHOT durakları ve durağa yürüyüş sahnelerini her iki cihazla topla.
+- Durakları ve durağa yürüyüş sahnelerini her iki cihazla topla.
   Yakın ve uzak nesne, gölge, ters ışık, kısmi örtülme ve farklı arka planlar ekle.
 - Önce sınırlı bir pilot veri grubuyla etiket kurallarını dene. Veri miktarını
   sınıf başına kaçırmalar ve çeşitlilik eksiklerine göre genişlet.
@@ -238,7 +237,7 @@ ayırma yaklaşımı veri sızıntısını azaltmaya yardımcı olur.
 [Veri ayırma rehberi](https://academy.ultralytics.com/courses/build-with-ultralytics-platform/curate-and-review)
 
 Kaldırım alanı için Cityscapes gibi segmentasyon verileri aday olabilir.
-Bu verinin yol ve kaldırım alanı etiketleri, kaldırım kenarı veya ESHOT durak
+Bu verinin yol ve kaldırım alanı etiketleri, kaldırım kenarı veya durak
 tabelası hedefleriyle tek tek karşılaştırılmalıdır. Alan sınırı önemliyse
 segmentasyon araştırması ayrı deney olarak planlanabilir.
 [Cityscapes veri tanımı](https://www.cityscapes-dataset.com/dataset-overview/)
@@ -381,21 +380,16 @@ kontroller teslim notunda belirtilmeli.
 
 ### G14 Yolculuk özellikleriyle bağlantıyı tamamla
 
-**Eksik ve gerekçe.** Durak nesnesini görmek, doğru ESHOT hattına binme ve
-doğru durakta inme akışının yalnızca bir bölümüdür. Engel uyarısı geliştirmesi
-projenin toplu taşıma kapsamına bağlanmalıdır.
+**Eksik ve gerekçe.** Engel uyarısı, durağa yürüyüşteki rota tarifiyle
+birlikte çalışmalıdır. Hat okuma ve durak takibi kapsam dışıdır (ADR 0013).
 
 **Yapılacak işler**
 
 - Durağa yürüyüşte rota bilgisinin ve engel uyarısının eşzamanlı kullanımını
   test et. Ağ veya rota hizmeti kesintisinde engel uyarısının sürmesini doğrula.
-- Durak tabelası ve otobüs hattı OCR için ayrı örnek seti ve tam eşleşme ölçümü
-  planla. Nesne tespit sınıfını ve OCR çıktısını uygulama katmanında birleştir.
-- Durak takibi ve sesli iniş bildirimi için konum kaydıyla uçtan uca senaryo
-  oluştur. Bu özellikleri iki cihazın ses ve yaşam döngüsü testlerine dahil et.
 
-**Çıktı ve tamamlanma ölçütü.** Durağa yürüme, doğru hattı bulma ve iniş
-bildirimi için ayrı senaryo sonuçları hazırlanmalı. Perception, navigation
+**Çıktı ve tamamlanma ölçütü.** Durağa yürüme için senaryo sonuçları
+hazırlanmalı. Perception, navigation
 ve transit modüllerinin bağımsızlığı korunmalı.
 
 ## Önerilen iş bölümü

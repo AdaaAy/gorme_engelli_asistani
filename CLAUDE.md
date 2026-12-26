@@ -2,7 +2,7 @@
 
 ## Güncel prototip kararı — 24 Aralık 2026
 
-Danışman geri bildirimiyle bu aşama mevcut Adım Lab (`app/`, `core/`)
+Bu aşama mevcut Adım Lab (`app/`, `core/`)
 segmentasyon/derinlik/GPS/ses bileşenleri üzerinde yürür (ADR 0012).
 Ayrı nesne modeli ve V3 entegrasyonu durduruldu. Tek canlı semantik aday
 YOLO26n-sem 7. turdur; yeni uygulama/eğitim başlatılmaz. Ana `android/`
@@ -12,9 +12,9 @@ Adım Lab testleri için `android/` içinden `../gradlew.bat -p ..` kullanılabi
 Doğrulanmamış derinlikten kaçınma yönü/mesafe üretilmez.
 
 Görme engelli kullanıcılar için Android **toplu taşıma asistanı** (bitirme projesi + TÜBİTAK
-2209-A, 2 kişi). Kapsam yalnızca toplu taşıma yolculuğudur (ADR 0004): durağa yürüme (durağa
-yaya yönlendirmesi + yürürken engel uyarısı), doğru hattı bulma (ESHOT hat numarası OCR),
-doğru durakta inme (durak takibi, sesli iniş teyidi). Otobüs içi yönlendirme (kapı/giriş, boş
+2209-A, 2 kişi). Güncel iş durağa yürümedir: yaya yönlendirmesi + yürürken
+engel uyarısı. ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi
+**kapsam dışı** (ADR 0013). Otobüs içi yönlendirme (kapı/giriş, boş
 koltuk, kart okutucu ve dur butonu, inme kapısı; ADR 0003) bitirme projesinde kapsamda,
 2209-A başvurusunda ileri çalışmadır. Genel amaçlı yaya navigasyonu ve GPS'siz bina içi
 navigasyon **kapsam dışı**.
@@ -49,7 +49,7 @@ navigasyon **kapsam dışı**.
 | `:perception` | CameraX, `Detector`, `DepthProvider`, `InferenceEngine`, `RiskAssessor`, OCR | `:core` |
 | `:perception-arcore` | İsteğe bağlı ARCore `DepthProvider` | `:perception` |
 | `:navigation` | `RouteProvider`, konum, yaya yönlendirmesi | `:core` |
-| `:transit` | `TransitDataSource` (ESHOT), durak takibi | `:core` |
+| `:transit` | `TransitDataSource`, durak takibi denemesi (kapsam dışı, ADR 0013) | `:core` |
 | `:app` | Compose UI, izinler, `AppContainer` (elle DI), modlar arası koordinasyon | hepsi |
 
 Kesin kurallar:
@@ -75,7 +75,7 @@ Kesin kurallar:
    SoundPool) önce çalınır, ayrıntıyı TTS sonra söyler. Kritik TTS `QUEUE_FLUSH` ile keser.
 5. **Gecikme hedefi:** Uyarı P95 < 250 ms. Debug kaydı analiz callback'inden ses isteğine kadar olan süreyi ölçer (`FRAME_ANALYSIS_STARTED` → `AUDIO_REQUESTED`).
    Ortalama değil kötü durum ölçülür. Performans iddiası ancak ölçümle yapılır.
-6. **Algılama tamamen cihaz üzerinde.** Harita, rota ve ESHOT verisi internet kullanabilir.
+6. **Algılama tamamen cihaz üzerinde.** Harita ve rota verisi internet kullanabilir.
 7. En kritik metrik **false-safe rate**: engel varken "temiz" demek. Değişiklikler bunu artırmamalı.
 
 ## Kodlama kuralları
@@ -103,6 +103,6 @@ Kesin kurallar:
 
 ## Ekip
 
-- Android (UI, ses, navigasyon, ESHOT): Ada
+- Android (UI, ses, navigasyon): Ada
 - Model araştırma, export, benchmark (`ml/`): ekip arkadaşı
 - Test cihazları: Samsung Galaxy Tab A9+ (tablet) ve bir Android telefon (model henüz belli değil).

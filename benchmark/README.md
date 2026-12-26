@@ -13,8 +13,6 @@ Her sahne bir klasördür: video veya kare dizisi, etiketler ve meta bilgi.
 | Yaya trafiği | karşıdan gelen insanlar | recall, zamansal tutarlılık |
 | Zor koşullar | gece, yağmur, ters ışık, cam yüzey | false-safe rate |
 | Mesafe referansı | şerit metreyle 0.5/1/2/3/5 m işaretli engeller | mesafe MAE |
-| ESHOT hat tabelası | otobüs önü/yan tabela, farklı mesafe/açı | OCR doğruluğu |
-| Durak takibi | gerçek hat yolculuğu GPS kaydı | durak hatası |
 
 `meta.yaml` örneği: cihaz, çözünürlük, ışık koşulu, kamera yüksekliği (cm), konum (ilçe), tarih.
 

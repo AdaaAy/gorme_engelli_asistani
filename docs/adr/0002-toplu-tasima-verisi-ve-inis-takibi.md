@@ -1,6 +1,6 @@
 # ADR 0002: Toplu taşıma verisi ve iniş takibi, canlı veri tamamlayıcı olarak
 
-- **Durum:** Önerildi (çoklu hat/saat ölçümü ve telefon GPS doğruluğu ölçümü sonrası "Kabul edildi"ye çevrilecek)
+- **Durum:** Kapsam dışı, yerine geçti: [0013](0013-eshot-kapsam-disi.md). Önceki durum: Önerildi (çoklu hat/saat ölçümü ve telefon GPS doğruluğu ölçümü sonrası "Kabul edildi"ye çevrilecek)
 - **Tarih:** 2026-10-31
 - **Karar verenler:** Proje ekibi (2 kişi)
 

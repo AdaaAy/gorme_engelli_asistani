@@ -51,4 +51,4 @@ Bu sürümün amacı, üç hazır modelin aynı karar sistemi üzerinde hangi ko
 - Çukur, kaldırım bitişi, cam, ince direk, baş hizası ve hareketli insanlarda kaçırma ve yanlış alarm oranları. Semantik model için etiketli dış mekân örnekleri ve gerekirse eğitim.
 - Karmaşık kavşak, yaya geçidi, sinyal, trafik ve uzun süreli rota kaybında yeniden planlama. Bu prototip karşıya geçme komutu vermez.
 - Gerçek katılımcı değerlendirmesi, erişilebilirlik ve TalkBack ile ses etkileşimi. Kullanıcıya göre otomatik parametre öğrenimi ölçülmedi.
-- Genel bitirme projesindeki çevre betimleme, OCR, ESHOT hat ve yön doğrulaması, durak takibi ve iniş bildirimi bu yürüyüş APK'sında entegre değildir.
+- Genel bitirme projesindeki çevre betimleme, OCR bu yürüyüş APK'sında entegre değildir.

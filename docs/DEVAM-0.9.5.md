@@ -112,7 +112,6 @@ Aynı testleri kendi telefonunda yap: 1, 2, 3 m ve düz duvar. Önce telefonun [
 
 - Basit sesli komutlar: başlat, durdur, tekrar et.
 - Eşleştirme düzeltmesini saha testi ve yönlendirme modlarına taşımak.
-- ESHOT hat numarası okumayı gerçek fotoğraflarla değerlendirmek.
 
 ## Tabletteki sıradaki testler
 
@@ -125,7 +124,7 @@ Aynı testleri kendi telefonunda yap: 1, 2, 3 m ve düz duvar. Önce telefonun [
 
 - Testler gören bir gözlemciyle, trafiğe kapalı ve boş alanda yapılır.
 - Uygulama "yol temiz" veya "güvenli" demez. Sessizlik de bu anlama gelmez.
-- Sesli yön, tarama denemeleri ve danışman onayı olmadan açılmaz.
+- Sesli yön, tarama denemeleri tamamlanmadan açılmaz.
 - Model ağırlığı, veri seti, fotoğraf, konum, anahtar ve imza dosyası commit'lenmez. **Depo herkese açık.**
 - `main`'e doğrudan push yapılmaz. Kendi dalını `main`'den aç:
 

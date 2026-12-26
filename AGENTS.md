@@ -1,17 +1,17 @@
 # Proje çalışma kuralları
 
-Güncel prototip aşaması: danışman kararıyla Adım Lab (`app/`, `core/`)
+Güncel prototip aşaması: Adım Lab (`app/`, `core/`)
 üzerinde tek semantik segmentasyon + derinlik + GPS + ses geliştirilir
 (ADR 0012). Ayrı nesne modeli/V3 entegrasyonu durduruldu. Ana `android/`
 uygulaması ve önceki deneyler korunur; yeni uygulama veya eğitim başlatılmaz.
 
-Bu depo, görme engelli kullanıcılar için Android toplu taşıma asistanıdır. Yolculuk akışı durağa yürüme ve engel uyarısı, ESHOT hat numarası okuma, durak takibi ve sesli iniş bildirimidir. Kapsam kararları `docs/adr/` içindedir. Ayrıntılı mimari ve güvenlik kuralları için `CLAUDE.md` geçerlidir.
+Bu depo, görme engelli kullanıcılar için Android yürüyüş ve yolculuk asistanıdır. Güncel iş, yürürken engel uyarısı ve GPS rota tarifidir. ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır (ADR 0013). Kapsam kararları `docs/adr/` içindedir. Ayrıntılı mimari ve güvenlik kuralları için `CLAUDE.md` geçerlidir.
 
 ## Yapı ve önemli dosyalar
 
 - `android/` ana Gradle projesidir. `android/settings.gradle.kts` modülleri, `android/gradle/libs.versions.toml` bağımlılık sürümlerini tanımlar.
 - `android/core/` ortak modelleri, `Guidance` ve gecikme metriklerini içerir. `android/perception/` kamera, algılama hattı ve risk kararlarını, `android/perception-arcore/` isteğe bağlı ARCore ölçümünü içerir.
-- `android/audio/` TTS ve uyarı seslerini, `android/navigation/` rota sözleşmesini, `android/transit/` ESHOT veri sözleşmesini içerir. `android/app/` arayüzü ve modüller arası bağlantıları kurar. Sağlayıcı seçimi `android/app/src/main/kotlin/com/gormeasistani/AppContainer.kt` içindedir.
+- `android/audio/` TTS ve uyarı seslerini, `android/navigation/` rota sözleşmesini, `android/transit/` kapsam dışı kalan durak takibi denemesini içerir. `android/app/` arayüzü ve modüller arası bağlantıları kurar. Sağlayıcı seçimi `android/app/src/main/kotlin/com/gormeasistani/AppContainer.kt` içindedir.
 - `ml/` model araştırması ve değerlendirmesi, `benchmark/` ortak metrikler ve sonuç şablonları, `docs/adr/` mimari kararlar içindir. `ml/vision-prototype/` bağımsız araştırma prototipidir. Ana Android uygulamasıyla entegrasyonu varsayma.
 
 ## Mimari ve güvenlik
