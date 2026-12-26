@@ -8,7 +8,7 @@ enum class Model(val title:String, val asset:String, val epoch:Int, val split:Bo
     YOLO("YOLO26n-sem", "yolo-sanpo-e07.onnx", 7, split=true),
     PP("PP-MobileSeg-Tiny", "pp-sanpo-e03.onnx", 3, split=true),
     SWIFT("SwiftNet-R18", "swift-sanpo-e10.onnx", 10),
-    /** Deneme: Vistas ön eğitimli PP. Yalnız araştırma ekranlarında; canlı uyarı yolunda kullanılmaz. */
+    /** Vistas ön eğitimli PP. 0.9.14 ile canlı model (ADR 0014). */
     PPV("PP · Vistas", "pp-vistas-sanpo-e07.onnx", 7, split=true);
 
     val input = 512
@@ -17,7 +17,7 @@ enum class Model(val title:String, val asset:String, val epoch:Int, val split:Bo
     fun surface(id:Int):Byte = Surface.fromSanpo(id)
     companion object {
         /** Tek canlı prototip modeli; diğer modeller karşılaştırma deneyinde korunur. */
-        val LIVE = YOLO
+        val LIVE = PPV
     }
 }
 

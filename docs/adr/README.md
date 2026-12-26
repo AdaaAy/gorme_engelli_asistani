@@ -19,8 +19,9 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0008 | [Deneysel durak takibi](0008-deneysel-durak-takibi.md) | Uygulandı, cihaz ve yolculuk doğrulaması bekliyor |
 | 0009 | [Robotics Live debug deneyi](0009-robotics-live-debug-deneyi.md) | Araştırma; cihaz ve servis doğrulaması bekliyor |
 | 0011 | [Tek ürün ve güvenli algılama](0011-tek-urun-ve-guvenli-algilama.md) | Arşiv; güncel prototip kararı 0012 |
-| 0012 | [Semantik + derinlik yaya prototipi](0012-semantik-derinlik-yaya-prototipi.md) | Güncel prototip; nesne entegrasyonu durduruldu, cihaz doğrulaması bekliyor |
+| 0012 | [Semantik + derinlik yaya prototipi](0012-semantik-derinlik-yaya-prototipi.md) | Güncel prototip; nesne entegrasyonu durduruldu, cihaz doğrulaması bekliyor. Canlı model seçimi 0014 |
+| 0014 | [Canlı zemin modeli PP Vistas](0014-canli-zemin-modeli-pp-vistas.md) | Kabul edildi; kuru hava ve başka semt denemesi bekliyor |
 
-Güncel prototip ONNX Runtime ve YOLO26n-sem kullanır. Ayrı nesne tespit
+Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
 modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita
 sağlayıcısı seçimi ayrı doğrulama işidir.

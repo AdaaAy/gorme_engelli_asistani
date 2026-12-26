@@ -1,7 +1,8 @@
 # Adım Lab 0.9 geliştirici rehberi
 
 Güncel prototip [ADR 0012](adr/0012-semantik-derinlik-yaya-prototipi.md)
-ile tek canlı YOLO26n-sem modelini kullanır. Mevcut geometrik değerlendirme
+ve [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md)
+ile tek canlı PP Vistas modelini kullanır. Mevcut geometrik değerlendirme
 sonucu `PrototypeSafety` kapısından geçer; kaçınma yönü ve metre anonsu kapalıdır.
 GPS 500 ms zamanlayıcıdan bağımsız ilerler; kritik ses rota konuşmasını keser.
 Aşağıdaki koridor/yön hesapları araştırma mantığıdır, kullanıcıya geçiş izni vermez.
@@ -60,7 +61,7 @@ Android 0.9 varsayılan olarak [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 
 | SWIFT | hizli_v1/SwiftNet-R18/epoch_10.pt | .tools/sanpo_mobile/swift10.pt | swift-sanpo-e10.onnx |
 | PPV | `pp-vistas-v1` sürümü, vistas50-sanpo07.zip | Dönüştürme gerekmez | PP.onnx → pp-vistas-sanpo-e07.onnx, PP-1.onnx → PPV-1.onnx, PP-2.onnx → PPV-2.onnx |
 
-PPV yalnız araştırma ekranlarındaki deneme modelidir; canlı uyarı yolu YOLO kullanır. Üç dosya zipten çıkarılıp yeni adlarıyla `app/src/main/assets/models` klasörüne konur. Zipteki PP-1 ve PP-2 eski PP dosyalarının üzerine yazılmamalıdır. Derleme özetleri denetler. Vistas ağırlığının kullanım koşulları henüz netleşmediği için bu APK dağıtılmaz.
+PPV, 0.9.14 ile canlı uyarı yolunun modelidir; YOLO karşılaştırma ekranlarında kalır. Üç dosya zipten çıkarılıp yeni adlarıyla `app/src/main/assets/models` klasörüne konur. Zipteki PP-1 ve PP-2 eski PP dosyalarının üzerine yazılmamalıdır. Derleme özetleri denetler. Vistas ağırlığının kullanım koşulları henüz netleşmediği için bu APK dağıtılmaz.
 
 [Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle dokuz segmentasyon grafiğinin SHA-256 özetini doğrular.
 

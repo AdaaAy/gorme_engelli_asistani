@@ -90,6 +90,8 @@ Kareler baş kamerasından ve bilerek seçilmiş sahnelerdendir; oranlar sahadak
 
 PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden örneklemesi %95: -2,9 ile +1,8), kaldırım yakalama farkı -9,1 puandır (-16,5 ile -1,3). Tablet göğüs hizasında tutulduğu için bu ölçüm daha uygundur; canlı model YOLO 7 kalır. Kareler yalnız sınav içindir, eğitimde veya eşik seçiminde kullanılmamalıdır.
 
+**0.9.14.** Ekibin kendi sokak görüntülerinde YOLO 7 yola 58 noktanın 28'inde, PP Vistas 1'inde kaldırım dedi. Canlı model PP Vistas oldu; YOLO 7 karşılaştırmada kalır. Zayıf yan: asfalt kaldırımların yarısı tanınmıyor. Uyarı kuralları ve güvenlik kapısı değişmedi. Ayrıntı: [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

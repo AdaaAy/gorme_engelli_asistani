@@ -69,7 +69,7 @@ class DashboardTest {
         capture("settings")
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("İşlem deneyleri").performScrollTo().performClick()
-        ui.onNodeWithText("Canlı model: YOLO26n-sem · SANPO 7. tur").assertExists()
+        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 7. tur").assertExists()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
             ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
@@ -155,7 +155,7 @@ class DashboardTest {
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle {
             val (m,o)=started.single()
-            check(m==Model.YOLO && o.nearTest && o.scanTest && o.compareDepth && o.route==null && !o.feedback.enabled)
+            check(m==Model.PPV && o.nearTest && o.scanTest && o.compareDepth && o.route==null && !o.feedback.enabled)
         }
     }
     @Test fun scanResultIsHiddenFromTalkBackAndTruthIsReported() {
@@ -175,13 +175,13 @@ class DashboardTest {
         val starts=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
-        ui.onNodeWithText("YOLO26n-sem").performClick()
+        ui.onNodeWithText("PP · Vistas").performClick()
         ui.onNodeWithText("SwiftNet-R18").performClick()
         ui.onNodeWithText("SwiftNet · 256 × 256").performScrollTo().assertIsOff().performClick()
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Ana sayfa").performClick()
-        ui.onNodeWithText("Canlı model: YOLO26n-sem · SANPO 7. tur").assertExists()
+        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 7. tur").assertExists()
         ui.onNodeWithText("Yönlendirmeyi başlat").performClick()
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle { check(starts.map { it.first }==listOf(Model.LIVE,Model.LIVE) && starts.none { it.second.compact }) }
@@ -217,10 +217,10 @@ class DashboardTest {
         ui.onNodeWithText("Hesaplanan genişlik 94 cm").assertExists()
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("Saha ayarları").performScrollTo().performClick()
-        ui.onNodeWithText("YOLO26n-sem · SANPO · 7. tur · 512 × 288").assertExists()
+        ui.onNodeWithText("PP · Vistas · SANPO · 7. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
         ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
-        check(Preferences.load(ui.activity)==Preferences(Model.YOLO,66,speech=false))
+        check(Preferences.load(ui.activity)==Preferences(Model.PPV,66,speech=false))
     }
 
     @Test fun observerCanMarkAReferenceAndDirectionIsRemovedWhenStale() {
@@ -316,7 +316,7 @@ class DashboardTest {
             }
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
-        ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
+        ui.onNodeWithText("PP · Vistas").assertExists().performClick()
         ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
         ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists().performClick()
         ui.onNodeWithText("SwiftNet-R18").performClick()

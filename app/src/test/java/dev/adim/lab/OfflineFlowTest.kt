@@ -129,7 +129,7 @@ class OfflineFlowTest {
         }})
         try {
             val route=dev.adim.core.FootRoute(listOf(dev.adim.core.Geo(38.0,27.0),dev.adim.core.Geo(38.001,27.0)))
-            lab.start(Model.YOLO,true,false,false,options=FieldOptions(route=route,compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
+            lab.start(Model.LIVE,true,false,false,options=FieldOptions(route=route,compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
             await(lab) { sink!=null }
             val s=sink!!
             assertTrue(s.depthTest && s.nearTest && s.scanTest)

@@ -15,8 +15,8 @@ bir cihaz veya saha doğrulaması değildir.
 Danışman geri bildirimiyle güncel öncelik **mevcut Adım Lab üzerinde tek
 semantik model + derinlik + GPS + ses prototipi** olarak değişti. Ayrı nesne
 modeli/V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
-Tek canlı aday YOLO26n-sem SANPO 7. turdur; seçim gerekçesi ve stres kümesi
-sınırları [ADR 0012](adr/0012-semantik-derinlik-yaya-prototipi.md) içindedir.
+Tek canlı model 0.9.14 ile PP Vistas SANPO 7. turdur; seçim gerekçesi ve
+sınırları [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md) içindedir.
 Kaçınma yönleri ve mesafe anonsu fiziksel doğrulama tamamlanana kadar kapalıdır.
 GPS güncellemesi derinlikten ayrıldı; ARCore filtre tanıları eklendi.
 [Testler ve cihaz sınırları](../benchmark/results/semantik-yaya-prototipi-2026-12-24.md).

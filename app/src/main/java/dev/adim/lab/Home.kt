@@ -56,7 +56,7 @@ internal enum class Screen(val title:String) {
     }
 }
 
-/** Research tools only. Live screens always use Model.LIVE (ADR 0012). */
+/** Research tools only. Live screens always use Model.LIVE (ADR 0014). */
 @Composable internal fun ModelPicker(model:Model,onPick:(Model)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
