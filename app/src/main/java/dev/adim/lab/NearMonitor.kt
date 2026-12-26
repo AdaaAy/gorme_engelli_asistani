@@ -16,7 +16,7 @@ import java.io.Closeable
  */
 internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
@@ -25,6 +25,8 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     private var tooLow=false
     private val ground=GroundVoice()
     private var asked=false
+    private val surface=if(options.guiding) SurfaceWatch(options.settings.radius) else null
+    @Volatile private var surfaceShown:Risk?=null
     private val signals=Signals(ctx,if(options.guiding) options.feedback else Feedback(speech=true,tones=true,vibration=true),
         { log.row("signals",it) },info,gate={ _,_ -> true },sentenceDone=voice::finished)
     private val scan=if(options.scanTest) SideScan(options.settings.radius) else null
@@ -45,12 +47,15 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     init {
         if(routed) log.row("walk",RouteVoice.HEADER)
         if(scan!=null) log.row("scan",SideScan.HEADER)
+        if(surface!=null) log.row("ground",SurfaceWatch.HEADER)
     }
     fun pose(p:Odom) { gps?.pose(p) }
     fun poseLost() { gps?.trackingLost() }
     fun tracking(ok:Boolean) {
         guard.tracking(ok)
         semantic=null
+        surface?.clear()
+        if(surface!=null) shown(null)
         if(scan!=null) { scan.clear(); publish(null) }
     }
     fun sample(processed:Boolean,frame:Long,stamp:Long,v:NearView) {
@@ -61,6 +66,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     }
     fun scan(cloud:Cloud,processed:Boolean) {
         if(keepClouds) log.recordScan(cloud,if(processed) "full" else "raw")
+        if(!processed) surface?.let { watch(it,cloud) }
         val s=scan ?: return
         if(rescan) { s.begin(cloud.view); rescan=false }
         else if(!s.active && guard.stop) s.begin(cloud.view)
@@ -79,9 +85,15 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
         log.row("events","${now()},truth_${open}_shown_$shown")
         rescan=true
     }
+    private fun shown(risk:Risk?) { if(risk!=surfaceShown) { surfaceShown=risk; showGround(risk) } }
     /** A surface warning from the model. The beeps and "Dur" never wait for it. */
-    fun ground(risk:Risk) {
+    private fun watch(s:SurfaceWatch,cloud:Cloud) {
         val t=now()
+        val look=s.add(cloud,semantic,t)
+        shown(look?.risk)
+        if(look==null) return
+        log.row("ground","$t,${cloud.stamp},${look.cells},${look.roads},${look.seen ?: ""},${look.risk ?: ""},${look.maskAgeMs}")
+        val risk=look.risk ?: return
         val text=ground.next(t,risk,guard.state) ?: return
         signals.say(text,t,{ guard.state!=NearState.NEAR },"ground") { ground.spoken(now(),risk) }
     }

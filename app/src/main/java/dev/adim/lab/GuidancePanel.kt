@@ -34,7 +34,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
         if(ui.nearTest) {
             NearHeadline(ui)
             // Surface warnings stay on screen. The depth pairing states of the old path do not, they would contradict the beeps.
-            alert?.takeIf { it.risk.priority==2 }?.let { Text(it.message,fontSize=19.sp,fontWeight=Bold) }
+            ui.ground?.takeIf { ui.near!=NearState.BLIND }?.let { Text(it.text,fontSize=19.sp,fontWeight=Bold) }
             if(ui.tooLow) Text(TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=palette.tertiary)
             Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
         } else {

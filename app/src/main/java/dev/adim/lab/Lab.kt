@@ -43,7 +43,7 @@ data class Ui(
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
-    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val nearReady:Boolean=false,val pairDepth:Boolean=false,val pairStatus:String?=null,
+    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint()
 )
 
@@ -60,7 +60,7 @@ private val openSides=listOf("NONE","LEFT","CENTRE","RIGHT","LEFT+CENTRE","LEFT+
 class Lab(private val activity: ComponentActivity,
           private val rgbSource:(Sink)->Closeable={ RgbSource(activity,activity,it) },
           private val depthSource:(Sink)->Closeable={ DepthSource(activity,it) },
-          private val predictor:(Model,Boolean)->Predictor={ model,gpu -> Engine(activity,model,gpu) },
+          private val predictor:(Model,RuntimeMode)->Predictor={ model,mode -> Engine(activity,model,false,mode) },
           private val modelAsset:(String)->InputStream={ activity.assets.open("models/$it") }) {
     private val main = Handler(Looper.getMainLooper())
     val ui = MutableStateFlow(Ui())
@@ -350,7 +350,7 @@ class Lab(private val activity: ComponentActivity,
                 if(pairDepth) log.row("pair",DepthTrial.HEADER)
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
                     { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } },
-                    { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
+                    { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -366,7 +366,6 @@ class Lab(private val activity: ComponentActivity,
             if (ar) {
                 observer=Observation(activity,if(nearTest) options.copy(route=null,feedback=dev.adim.lab.feedback.Feedback()) else options,log,{ scene,t ->
                     val a=scene.alert
-                    if(options.guiding && scene.stamp>0) monitor?.ground(a.risk)
                     if(scene.stamp>0 && scene.alert.risk!=Risk.STALE) {
                         measured.incrementAndGet()
                         if(scene.fused) fused.incrementAndGet()
@@ -397,9 +396,8 @@ class Lab(private val activity: ComponentActivity,
                     if (!alive.get()) return@execute
                     if (clip != null) { replay(clip); return@execute }
                     engine = model?.let {
-                        if(options.compact || mode !in listOf(RuntimeMode.CPU,RuntimeMode.NN))
-                            Engine(activity,it,false,mode,options.compact)
-                        else predictor(it,mode==RuntimeMode.NN)
+                        if(options.compact) Engine(activity,it,false,mode,true)
+                        else predictor(it,mode)
                     }
                     show { it.copy(engine=engine?.backend ?: "Referans") }
                     busy.set(false)
@@ -554,7 +552,7 @@ class Lab(private val activity: ComponentActivity,
                 previous = null
                 show { it.copy(title=m.title,status="Model ısınıyor…",engine="") }
                 try {
-                    predictor(m,false).use { r ->
+                    predictor(m,RuntimeMode.CPU).use { r ->
                         val first = requireNotNull(BitmapFactory.decodeFile(frames.first().path))
                         repeat(3) {
                             if (!alive.get()) return

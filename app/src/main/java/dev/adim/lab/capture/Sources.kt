@@ -392,6 +392,10 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     override fun close() { alive.set(false) }
 }
 
+private fun Image.Plane.bytes():Bytes {
+    val source=buffer.duplicate()
+    return Bytes(ByteArray(source.remaining()).also { source.get(it) },rowStride,pixelStride)
+}
 private fun Image.Plane.plane() = Plane(buffer,rowStride,pixelStride)
 
 fun Bitmap.quality():Quality {
@@ -410,18 +414,7 @@ fun Bitmap.quality():Quality {
 }
 
 private fun Image.rgb(): Bitmap {
-    val y = planes[0].plane()
-    val u = planes[1].plane()
-    val v = planes[2].plane()
     val pixels = IntArray(width*height)
-    for (j in 0 until height) for (i in 0 until width) {
-        val yy = 298 * ((y.buf[y.index(i,j)].toInt() and 255) - 16).coerceAtLeast(0)
-        val uu = (u.buf[u.index(i/2,j/2)].toInt() and 255) - 128
-        val vv = (v.buf[v.index(i/2,j/2)].toInt() and 255) - 128
-        val r = ((yy + 409*vv + 128) shr 8).coerceIn(0,255)
-        val g = ((yy - 100*uu - 208*vv + 128) shr 8).coerceIn(0,255)
-        val b = ((yy + 516*uu + 128) shr 8).coerceIn(0,255)
-        pixels[j*width+i] = (255 shl 24) or (r shl 16) or (g shl 8) or b
-    }
+    argb(width,height,planes[0].bytes(),planes[1].bytes(),planes[2].bytes(),pixels)
     return Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888)
 }

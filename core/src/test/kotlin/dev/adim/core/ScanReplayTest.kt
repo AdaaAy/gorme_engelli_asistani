@@ -47,6 +47,18 @@ class ScanReplayTest {
         File(dir.parentFile,"replay.txt").writeText(out.toString())
     }
 
+    /** ADIM_GROUND=<scan folders separated by ;>. How often recorded raw depth offers enough floor for a surface warning. */
+    @Test fun surface() {
+        for(name in (System.getenv("ADIM_GROUND") ?: return).split(';')) {
+            val clouds=File(name).listFiles()!!.filter { it.extension=="raw" }.sortedBy { it.nameWithoutExtension.toLong() }
+                .map { DataInputStream(it.inputStream().buffered()).use(Recording::readFrame) }
+            val watch=SurfaceWatch(.42f)
+            // The masks were not recorded, so every point is called road. Only the floor is tested.
+            val looks=clouds.map { c -> watch.add(c,Semantics(Lens(c.view,Calibration(1f,1f,50f,50f),100,100,0),Mask(1,1,byteArrayOf(1)),c.stamp-1,c.stamp),c.stamp+1) }
+            File(File(name).parentFile,"ground.txt").writeText("raw ${clouds.size}, floor ${looks.count { it!=null }}, enough ${looks.count { it!=null && it.cells>=5 }}, warned ${looks.count { it?.risk!=null }}")
+        }
+    }
+
     /** ADIM_NEAR=<session folders separated by ;>. Runs recorded near.csv shares through the current guard. */
     @Test fun guard() {
         for(name in (System.getenv("ADIM_NEAR") ?: return).split(';')) {

@@ -195,7 +195,7 @@ class DashboardTest {
         check(start==null)
         ui.onNodeWithText("Gözlemciyle başlat").performClick()
         ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE)
-            check(start!!.run { nearTest && compareDepth && !scanTest && !monocular && feedback.speech && feedback.tones }) }
+            check(start!!.run { nearTest && compareDepth && !scanTest && !monocular && runtime==dev.adim.lab.model.RuntimeMode.XNN && feedback.speech && feedback.tones }) }
         ui.onNodeWithText("Hedefe git").performClick()
         ui.onNodeWithText("Rotayı başlat").assertIsNotEnabled()
         ui.onNodeWithText("Konuma izin ver").performScrollTo().assertExists()
@@ -242,6 +242,10 @@ class DashboardTest {
         ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.NEAR,nearStop=true) }
         ui.onNodeWithText("Dur. Önünde engel var").assertExists()
         ui.onNodeWithText(Risk.STALE.text).assertDoesNotExist()
+        ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.WATCH,ground=Risk.ROAD) }
+        ui.onNodeWithText(Risk.ROAD.text).assertExists()
+        ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.BLIND) }
+        ui.onNodeWithText(Risk.ROAD.text).assertDoesNotExist()
     }
 
     @Test fun observerCanMarkAReferenceAndDirectionIsRemovedWhenStale() {

@@ -1,6 +1,6 @@
 # 0015 — Ana düğmede bip ve "Dur"
 
-Tarih: 26 Aralık 2026. Durum: kabul edildi (ekip kararı); gündüz saha denemesi bekliyor.
+Tarih: 26 Aralık 2026. Durum: kabul edildi (ekip kararı). Zemin cümlesi maddesinin yerine geçti: 0016.
 ADR 0012'nin güvenlik kapısı değişmedi.
 
 ## Bağlam

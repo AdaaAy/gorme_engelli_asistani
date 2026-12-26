@@ -94,6 +94,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.15.** "Yönlendirmeyi başlat" ve "Hedefe git" artık deneme ekranındaki bip ve "Dur" sistemini kullanır. Önceki iki iç mekân kaydında ana ekran, derinlik ve güven damgaları eşleşmediği için yalnız "Veri güvenilir değil" demişti. Eşikler ve güvenlik kapısı değişmedi; tarama sonucu yalnız deneme ekranındadır. Ayrıntı: [ADR 0015](adr/0015-ana-dugmede-bip-ve-dur.md).
 
+**0.9.16.** Zemin cümleleri ("Taşıt yolu olasılığı" gibi) artık bip ile aynı derinlik çiftlerini ve 1 saniyeye kadar eski maskeyi kullanır. Ana düğmede model XNNPACK ile çalışır. Asfalt kaldırımda yanlış "taşıt yolu" uyarısı artabilir. Bip ve "Dur" kuralları değişmedi. Ayrıntı: [ADR 0016](adr/0016-zemin-uyarisi-ayni-derinlik.md).
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

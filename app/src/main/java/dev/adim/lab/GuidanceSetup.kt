@@ -90,7 +90,7 @@ import kotlin.math.roundToInt
 @Composable internal fun RoutePage(p:Preferences,experiment:Boolean,ar:ArStatus,live:StartLive) {
     val ctx=LocalContext.current
     val hasOutdoor=remember { ctx.assets.list("models")?.contains("outdoor-238.onnx")==true }
-    var runtime by remember { mutableStateOf(dev.adim.lab.model.RuntimeMode.CPU) }
+    var runtime by remember { mutableStateOf(if(experiment) dev.adim.lab.model.RuntimeMode.CPU else dev.adim.lab.model.RuntimeMode.XNN) }
     var mono by remember { mutableStateOf(false) }
     var outdoor by remember { mutableStateOf(hasOutdoor) }
     var gps by remember { mutableStateOf(!experiment) }
