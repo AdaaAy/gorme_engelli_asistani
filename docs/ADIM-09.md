@@ -106,6 +106,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.21.** Karanlıkta ve zemin modeli durduğunda cümle, ses kısıkken başlangıç uyarısı, Türkçe ses yokken ayırt edilen tonlar eklendi. Bip ve "Dur" değişmedi. Ayrıntı: [ADR 0020](adr/0020-gorememe-ve-ses-uyarilari.md).
 
+**0.9.22.** İnsan ve araç tanıma ekranı cihaz yan tutulduğunda da görüntüyü modele dik verir. Yan görüntüde insan bulunmuyordu.
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.

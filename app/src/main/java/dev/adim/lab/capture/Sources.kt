@@ -69,8 +69,18 @@ private fun Bitmap.oriented(degrees: Int): Bitmap {
     }, false)
 }
 
+/** Camera rotation that keeps the picture upright, from the angle of [android.view.OrientationEventListener]. Null while lying flat. */
+internal fun uprightRotation(angle:Int)=when(angle) {
+    in 45..134 -> android.view.Surface.ROTATION_270
+    in 135..224 -> android.view.Surface.ROTATION_180
+    in 225..314 -> android.view.Surface.ROTATION_90
+    in 0..359 -> android.view.Surface.ROTATION_0
+    else -> null
+}
+
 // CameraX allows a segmentation-only test even without Google Play Services for AR.
-class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
+/** With [upright] the picture follows gravity instead of the screen, also when the device is turned while running. */
+class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink, upright:Boolean=false) : Closeable {
     private val worker = Executors.newSingleThreadExecutor()
     private val alive = AtomicBoolean(true)
     private var provider: ProcessCameraProvider? = null
@@ -80,7 +90,14 @@ class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
         .setTargetResolution(Size(640,480))
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
         .build()
+    private val turn=if(!upright) null else object:android.view.OrientationEventListener(ctx) {
+        override fun onOrientationChanged(angle:Int) {
+            val r=uprightRotation(angle) ?: return
+            if(alive.get() && analysis.targetRotation!=r) analysis.targetRotation=r
+        }
+    }
     init {
+        turn?.enable()
         val future = ProcessCameraProvider.getInstance(ctx)
         future.addListener({
             if (!alive.get()) return@addListener
@@ -121,6 +138,7 @@ class RgbSource(ctx: Context, owner: LifecycleOwner, sink: Sink) : Closeable {
             CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
     override fun close() {
         alive.set(false)
+        turn?.disable()
         analysis.clearAnalyzer()
         stream.setSurfaceProvider(null)
         provider?.unbind(analysis,stream)

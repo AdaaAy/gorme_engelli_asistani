@@ -115,6 +115,11 @@ class DashboardTest {
         ui.runOnIdle { state.value=Look(image,emptyList(),9f) }
         ui.onNodeWithText("Şu an tanınan insan veya araç yok").assertIsDisplayed()
     }
+    @Test fun objectDemoKeepsThePictureUpright() {
+        val r=listOf(0,30,60,90,180,270,330,359).map { dev.adim.lab.capture.uprightRotation(it) }
+        check(r==listOf(0,0,3,3,2,1,0,0))
+        check(dev.adim.lab.capture.uprightRotation(android.view.OrientationEventListener.ORIENTATION_UNKNOWN)==null)
+    }
     /** The demo gets frames, reports boxes, saves nothing and frees its model. */
     @Test fun objectDemoRunsOutsideASession() {
         val runs=dev.adim.lab.data.root(ui.activity).listFiles()?.size ?: 0

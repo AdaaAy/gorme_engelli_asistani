@@ -12,6 +12,7 @@ ADR 0012'nin "ayrı nesne modeli yok" kararına yalnız bu ekran için istisna g
 
 ## Sınırlar
 
+- Model yan yatmış görüntüde insanı bulamaz. 0.9.22 ile görüntü ekran yönüne değil yerçekimine göre dik tutulur; cihaz yere paralel tutulursa son yön kullanılır.
 - Ekibin 45 fotoğrafında, 0,35 eşiğinde işaretlenen 62 araçtan 50'si, 5 insandan 3'ü ve 6 motosiklet veya bisikletten 1'i bulundu.
   İnsan ve motosiklet sayısı başarı oranı vermeye yetmez.
 - Kutu görünmemesi önünün boş olduğunu göstermez. Direk, ağaç ve bordür bu modelin sınıflarında yoktur.

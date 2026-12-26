@@ -53,7 +53,7 @@ internal data class Look(val image:Bitmap,val found:List<Found>,val hz:Float?)
  */
 internal class ObjectDemo(ctx:Context,owner:LifecycleOwner,private val show:(Look)->Unit,private val failed:(Throwable)->Unit,
                           finder:()->Finder={ ObjectFinder(ctx) },
-                          camera:(Sink)->Closeable={ RgbSource(ctx,owner,it) }) : Closeable {
+                          camera:(Sink)->Closeable={ RgbSource(ctx,owner,it,upright=true) }) : Closeable {
     private val alive=AtomicBoolean(true)
     // Loaded with the first frame, on the camera thread.
     private val model=lazy(finder)
