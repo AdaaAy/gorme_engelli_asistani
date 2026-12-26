@@ -289,7 +289,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         NearState.NEAR -> if(ui.nearStop) "Dur. Önünde engel var" else "Yaklaşık 1,5 metre içinde bir şey var"
         NearState.WATCH -> "Ölçüm sürüyor. Bu, yolun boş olduğunu göstermez."
         else -> when {
-            !ui.nearReady -> dev.adim.core.NearGuard.PREPARING
+            // The main screen says the hint once, then names the missing data after six seconds.
+            !ui.nearReady && !(ui.guiding && ui.elapsed>=6) -> dev.adim.core.NearGuard.PREPARING
             ui.guiding -> stringResource(R.string.prototype_stop_scan)
             else -> "Dur. Önümü göremiyorum"
         }
