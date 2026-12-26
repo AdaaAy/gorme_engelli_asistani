@@ -8,6 +8,7 @@ import numpy as np
 import torch
 from PIL import Image
 from pidnet import PIDNet
+from pp_tiny import PPTiny
 from sem_models import prepare_arch
 from train import logits, names
 
@@ -63,8 +64,12 @@ def infer(spec, x, y, sessions, device):
     cfg = ck['config']
     assert cfg['classes'] == names and cfg['size'] == [512, 288]
     assert cfg['manifest'] == MANIFEST and ck['metrics']['epoch'] == epoch
-    net = (PIDNet(planes=32, num_classes=8, augment=False) if arch == 'PIDNet-S'
-           else prepare_arch(arch, ROOT/'.tools/swift')())
+    if arch == 'PP-MobileSeg-Tiny':
+        net = PPTiny()
+    elif arch == 'PIDNet-S':
+        net = PIDNet(planes=32, num_classes=8, augment=False)
+    else:
+        net = prepare_arch(arch, ROOT/'.tools/swift')()
     net.load_state_dict(ck['model'], strict=True)
     net.eval().to(device)
     mean = torch.tensor([.485, .456, .406], device=device)[None, :, None, None]

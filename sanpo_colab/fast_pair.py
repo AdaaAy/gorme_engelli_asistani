@@ -1,8 +1,6 @@
 import gc,time
 import torch
 from train import save,logits,names
-from IPython.display import display
-import pandas as pd
 
 def clear():
     gc.collect()
@@ -132,6 +130,7 @@ def assess(m,data,b):
     return stats,cm.tolist()
 
 def fit_fast(arch,stop_after=None):
+    import pandas as pd
     out=OUT/arch
     out.mkdir(parents=True,exist_ok=True)
     last=out/'last.pt'
@@ -199,6 +198,8 @@ def train_both(stop_after=None):
     clear()
 
 def compare(stress):
+    from IPython.display import display
+    import pandas as pd
     for split,data in [('dogrulama',VA),('stres',stress)]:
         table={}
         for arch in ARCHES:

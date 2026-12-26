@@ -1,5 +1,7 @@
 # PP-MobileSeg-Tiny · Vistas 50 ve SANPO ince ayarı
 
+[Dikey ve yatay görüntülerle 10 ek turun sonuçları](dikey-yatay.md) · Vistas 50 + SANPO 9 üzerinden yapılan bu deneyde dikey kaldırım yakalama %77,19’dan %82,69’a çıktı. %85 hedefi henüz karşılanmadı.
+
 **25 Aralık 2026 · [Beş ayrı model paketi](https://github.com/AdaaAy/gorme_engelli_asistani/releases/tag/pp-vistas-v1)**
 Her satırdaki ZIP tek başına kullanılabilir. Bu deney uygulamanın varsayılan modelini değiştirmez. Karşılaştırma için aynı telefon ve aynı kayıtları kullanın.
 
