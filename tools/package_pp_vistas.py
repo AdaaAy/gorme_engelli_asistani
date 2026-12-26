@@ -1,4 +1,5 @@
 """Build independent PP experiment bundles. Run from the repository root, never writes app assets."""
+import argparse
 import json
 import shutil
 import zipfile
@@ -16,6 +17,8 @@ from pp_tiny import PPTiny
 OUT = Path("reports/pp-vistas-v1")
 SOURCE = Path("reports/vistas/ade20k_50/epoch_50.pt")
 SANPO = Path("reports/vistas_sanpo/pp50_s12")
+PORTRAIT = Path("reports/pp_portrait/v50_s09_to10")
+PORTRAIT_SHA = "825b57244dbf8602dd52066c4de73ee930d9d5d701feb138804abb1f8adc757a"
 VISTAS = ["background", "terrain", "road", "curb", "curb_cut", "sidewalk", "plain", "zebra", "covering"]
 TO_SANPO = [0, 6, 1, 3, 0, 2, 4, 4, 0]
 BASE_SHA = "4634230fa43ab54a0ca4b863a84ea91a36feea8ead3424eae7bc1be84d2495de"
@@ -65,22 +68,30 @@ def agreement(actual, expected, classes):
 
 
 @torch.inference_mode()
-def package(epoch):
+def package(epoch, *, portrait=False, out=OUT):
     pure = epoch == 0
-    name = "vistas50" if pure else f"vistas50-sanpo{epoch:02}"
-    folder = OUT / name
+    if portrait:
+        if epoch != 19:
+            raise ValueError("Expected SANPO 9 + 10 mixed-view epochs")
+        name = "pp-vistas50-sanpo09-portrait10"
+        path = PORTRAIT/"extra_10.pt"
+        if app.digest(path) != PORTRAIT_SHA:
+            raise ValueError(path)
+    else:
+        name = "vistas50" if pure else f"vistas50-sanpo{epoch:02}"
+        path = SOURCE if pure else SANPO / f"epoch_{epoch:02}.pt"
+    folder = out / name
     folder.mkdir(parents=True, exist_ok=True)
-    path = SOURCE if pure else SANPO / f"epoch_{epoch:02}.pt"
     ck = torch.load(path, map_location="cpu", weights_only=True)
     cfg = ck["config"]
-    if set(ck) != {"config", "model", "metrics", "confusion"}:
+    if set(ck) != ({"config", "model", "metrics"} if portrait else {"config", "model", "metrics", "confusion"}):
         raise ValueError("Expected an inference checkpoint")
     if ck["metrics"]["epoch"] != (50 if pure else epoch):
         raise ValueError(path)
     if pure:
         if cfg["classes"] != VISTAS or app.digest(path) != BASE_SHA:
             raise ValueError(path)
-    elif (cfg["reference_sha"] != BASE_SHA or cfg["manifest"] != app.MANIFEST
+    elif ((not portrait and cfg["reference_sha"] != BASE_SHA) or cfg["manifest"] != app.MANIFEST
           or cfg["classes"] != app.CLASSES or cfg["size"] != list(app.SIZE)
           or cfg["mean"] != app.MEAN or cfg["std"] != app.STD):
         raise ValueError(path)
@@ -126,13 +137,21 @@ def package(epoch):
     info = dict(name=name, source=path.name, config=cfg, metrics=ck["metrics"], tests=tests,
                 app=dict(input_shape=[1,3,288,512],mean=app.MEAN,std=app.STD,classes=app.CLASSES,
                          to_common=app.COMMON.tolist(),native_to_sanpo=TO_SANPO if pure else list(range(8))))
+    if portrait:
+        val = json.loads((PORTRAIT/"val_10.json").read_bytes())
+        if (val["portrait"]["sha256"] != PORTRAIT_SHA or cfg["initial_epoch"] != 9
+                or ck["metrics"]["extra"] != 10 or cfg["version"] != "pp_portrait_v1"):
+            raise ValueError("Unexpected portrait experiment")
+        keys = ("road_to_sidewalk", "sidewalk_recall", "sidewalk_precision", "mIoU")
+        info["validation"] = {k:{m:val[k][m] for m in keys} for k in ("portrait","landscape")}
+        info["status"] = "Experimental. Portrait recall below 85%. No on-device validation."
     files = [p for p in folder.rglob("*") if p.is_file() and p.name!="manifest.json"]
     info["sha256"] = {p.relative_to(folder).as_posix():app.digest(p) for p in sorted(files)}
     (folder/"manifest.json").write_text(json.dumps(info,indent=2,ensure_ascii=False,allow_nan=False)+"\n",encoding="utf8")
-    archive = OUT/(name+".zip")
+    archive = out/(name+".zip")
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=2) as z:
         for p in sorted(files+[folder/"manifest.json"]):
-            z.write(p,p.relative_to(OUT))
+            z.write(p,p.relative_to(out))
     with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None
     print(name, len(tests), min(min(r["full"],r["split"]) for r in tests), flush=True)
@@ -140,8 +159,12 @@ def package(epoch):
 
 
 if __name__=="__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--portrait", action="store_true", help="Package only Vistas 50 + SANPO 9 + 10 mixed-view epochs")
+    args = parser.parse_args()
     torch.set_num_threads(4)
-    if OUT.exists() and any(OUT.iterdir()):
-        raise SystemExit(f"Use an empty output directory: {OUT}")
-    archives = [package(epoch) for epoch in (0,4,7,10,12)]
-    (OUT/"SHA256SUMS").write_bytes("".join(f"{app.digest(p)}  {p.name}\n" for p in archives).encode())
+    output = Path("reports/pp-portrait-v1") if args.portrait else OUT
+    if output.exists() and any(output.iterdir()):
+        raise SystemExit(f"Use an empty output directory: {output}")
+    archives = [package(19, portrait=True, out=output)] if args.portrait else [package(epoch) for epoch in (0,4,7,10,12)]
+    (output/"SHA256SUMS").write_bytes("".join(f"{app.digest(p)}  {p.name}\n" for p in archives).encode())

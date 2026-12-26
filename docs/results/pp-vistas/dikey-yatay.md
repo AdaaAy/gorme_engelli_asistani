@@ -1,6 +1,12 @@
 # PP-MobileSeg-Tiny · Dikey ve yatay görüntülerle 10 ek tur
 
-**İki hedefi birlikte karşılayan tur çıkmadı.** Dikey görüntüde yolun en fazla %8’ini kaldırım sanan turlar arasında en çok kaldırımı **+10** buldu. Yol hatası %7,47, kaldırım yakalama %82,69 oldu. Yakalama hedefi %85’ti. Bu deney için ONNX üretilmedi ve uygulamadaki model değişmedi.
+**[PP Dikey +10 · Telefon denemesi için ZIP](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pp-portrait-v1/pp-vistas50-sanpo09-portrait10.zip)** · [Android kurulumu](README.md#android)
+
+**İki hedefi birlikte karşılayan tur çıkmadı.** Dikey görüntüde yolun en fazla %8’ini kaldırım sanan turlar arasında en çok kaldırımı **+10** buldu. Yol hatası %7,47, kaldırım yakalama %82,69 oldu. Yakalama hedefi %85’ti. +10 cihazda denenebilmesi için ayrıca ONNX’e çevrildi. Uygulamadaki model değişmedi.
+
+Tam ONNX grafiği 1.870 dikey doğrulama karesinde %7,47 yol hatası, %82,69 yakalama ve %45,96 mIoU verdi. Tek ve iki parçalı grafiklerin sekiz referans örneğinde PyTorch ile en düşük piksel uyumu %99,9993 oldu. Bu kontrol dönüştürülen dosyaların tutarlılığını ölçer. Cihaz performansı ve saha güvenliği ayrıca değerlendirilmelidir.
+
+ZIP SHA-256 `b806db67e7fbf195e222d05a9e9fb4df868b9357d7a285446d76a7e21d318c2e`
 
 Başlangıç ağırlığı Vistas 50 + SANPO 9. **+10** bu kaydın üzerine yapılan 10 ek turu ifade ediyor. [Önceki SANPO serisindeki 10. tur](dikey-vistas.csv) ayrı bir kayıt.
 
