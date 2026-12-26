@@ -58,6 +58,51 @@ class SurfaceWatchTest {
         assertNull(w.add(cloud(1600),mask(1100,1),ms(1700))!!.risk)
         assertEquals(Risk.ROAD,w.add(cloud(1950),mask(1450,1),ms(2050))!!.risk)
     }
+    /** Pavement up to [edge] metres, then ground [depth] metres lower, up to 4.5 m. The kerb hides the first part of it. */
+    private fun kerb(edge:Float,depth:Float)=buildList { for(i in -16..16) for(j in 5..45) {
+        val z=j/10f+.02f
+        if(z<=edge) add(Point(i/10f+.02f,0f,-z)) else if(z>edge*(1.32f+depth)/1.32f) add(Point(i/10f+.02f,-depth,-z)) } }
+    /** Labels image rows: above the row of the edge [far], below it [near]. */
+    private fun split(t:Int,edge:Float,far:Int,near:Int=2):Semantics {
+        val lens=mask(t,0).lens
+        val p=lens.view.local(Point(0f,0f,-edge-.05f))
+        val row=50f-50f*p.y/p.z
+        return Semantics(lens,Mask(100,100,ByteArray(10000) { i -> (if(i/100+.5f<row) far else near).toByte() }),ms(t),ms(t))
+    }
+    private fun twice(p:List<Point>,first:Semantics,second:Semantics):SurfaceWatch.Look {
+        val w=ready()
+        assertNull(w.add(cloud(900,p=p),first,ms(1000))!!.risk)
+        return w.add(cloud(1250,p=p),second,ms(1350))!!
+    }
+    /** Seen on a real pavement: the road starts 3 m ahead and 10 to 30 cm lower. */
+    @Test fun aRoadBelowThePavementIsWarnedFromTheKerb() {
+        for(depth in listOf(.10f,.15f,.25f)) {
+            val p=kerb(3f,depth)
+            val look=twice(p,split(400,3f,1),split(750,3f,1))
+            assertEquals(Risk.ROAD,look.risk)
+            assertTrue(look.low>=5 && look.lowRoads>=4)
+        }
+    }
+    @Test fun aLevelRoadIsSeenUpToFourMetres() {
+        val p=kerb(9f,0f)
+        val look=twice(p,split(400,2.4f,1),split(750,2.4f,1))
+        assertEquals(Risk.ROAD,look.risk); assertEquals(0,look.low)
+        assertTrue(look.roads<look.cells*.35f)
+    }
+    @Test fun lowerGroundOnlyCountsForTheRoad() {
+        // Lower ground that is not road, or other classes there, must not add a sentence.
+        for(id in listOf(0,2,3,5,6,7,Surface.STAIRS)) {
+            val look=twice(kerb(3f,.15f),split(400,3f,id),split(750,3f,id))
+            assertNull(look.risk)
+        }
+    }
+    @Test fun aDeeperDropIsLeftToTheBeeps() {
+        val w=ready(); val p=kerb(3f,.45f)
+        for((t,m) in listOf(900 to 400,1250 to 750)) {
+            val look=w.add(cloud(t,p=p),split(m,3f,1),ms(t+100))
+            assertTrue(look==null || look.low==0 && look.risk==null)
+        }
+    }
     /** The mask was made half a metre earlier. Only the far half is road, so walking must not shift it. */
     @Test fun aLateMaskKeepsItsPlaceWhileWalking() {
         val from=view(0f)

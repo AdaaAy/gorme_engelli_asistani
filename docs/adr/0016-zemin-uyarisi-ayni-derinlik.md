@@ -25,3 +25,18 @@ yoktu, maske yaşı ortancası ise yaklaşık 515 ms'ydi.
   kaydının ikisinde zemin hiç bulunmadı, diğerlerinde ham karelerin %9 ile %78'inde bulundu.
 - PP Vistas asfalt kaldırımların yaklaşık yarısını tanımıyor (ADR 0014). Buralarda yanlış "taşıt yolu" uyarısı artar.
 - Merdiven yalnız zemin düzleminde görünen kısmıyla aranır; gerçek merdivende kanıtlanmadı.
+
+## Ek: 0.9.17, kaldırımdan alçak yol
+
+0.9.16 ile kaldırım kenarından yola bakılan kayıtta uyarı gelmedi. Yol yaklaşık 10–30 cm aşağıda ve 3 metre
+ilerideydi. Kural yalnız yürünen düzlemin ±5,5 cm'sine ve 2,9 metreye bakıyordu.
+
+- Yalnız yol uyarısı için 30 cm'ye kadar alçak zemin ve 4 metreye kadar mesafe de sayılır. Alçak kareler maskede kendi
+  yükseklikleriyle aranır. Eşikler aynıdır (en az 4 yol karesi, %35 pay, iki ayrı maske). Pay, yakın zeminde,
+  bütün zeminde ve yalnız alçak zeminde ayrı ayrı hesaplanır; biri yeterse uyarı verilir.
+- Öteki zemin cümleleri, bip ve "Dur" kuralları değişmedi. Bu, kullanıcının seçimidir: yalnız işlenmiş derinliğin
+  uydurduğu çukurda yanlış "Dur" sürebilir.
+- Maskeler kaydedilmediği için eski kayıtlarda yalnız ölçüm kısmı denenebilir, cümlenin doğruluğu denenemez.
+- Bu uyarının kendi zemin bulucusu, 35 cm'den az alçak noktaları gerçek zeminin kanıtı saymaz. Yoksa görünen yol kaldırımı
+  "masa" gibi elerdi. Biplerin zemin bulucusunda bu sınır 15 cm olarak kaldı.
+- `ground.csv` alçak zemin ve alçak yol karesi sayılarını da yazar.

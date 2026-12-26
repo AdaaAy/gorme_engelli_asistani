@@ -92,7 +92,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
         val look=s.add(cloud,semantic,t)
         shown(look?.risk)
         if(look==null) return
-        log.row("ground","$t,${cloud.stamp},${look.cells},${look.roads},${look.seen ?: ""},${look.risk ?: ""},${look.maskAgeMs}")
+        log.row("ground","$t,${cloud.stamp},${look.cells},${look.roads},${look.seen ?: ""},${look.risk ?: ""},${look.maskAgeMs},${look.low},${look.lowRoads}")
         val risk=look.risk ?: return
         val text=ground.next(t,risk,guard.state) ?: return
         signals.say(text,t,{ guard.state!=NearState.NEAR },"ground") { ground.spoken(now(),risk) }

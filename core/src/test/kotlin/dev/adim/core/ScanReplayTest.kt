@@ -55,7 +55,8 @@ class ScanReplayTest {
             val watch=SurfaceWatch(.42f)
             // The masks were not recorded, so every point is called road. Only the floor is tested.
             val looks=clouds.map { c -> watch.add(c,Semantics(Lens(c.view,Calibration(1f,1f,50f,50f),100,100,0),Mask(1,1,byteArrayOf(1)),c.stamp-1,c.stamp),c.stamp+1) }
-            File(File(name).parentFile,"ground.txt").writeText("raw ${clouds.size}, floor ${looks.count { it!=null }}, enough ${looks.count { it!=null && it.cells>=5 }}, warned ${looks.count { it?.risk!=null }}")
+            File(File(name).parentFile,"ground.txt").writeText("raw ${clouds.size}, floor ${looks.count { it!=null }}, enough ${looks.count { it!=null && it.cells>=5 }}, warned ${looks.count { it?.risk!=null }}, " +
+                "lower ground ${looks.count { it!=null && it.low>=5 }}, most ${looks.maxOf { it?.low ?: 0 }}")
         }
     }
 

@@ -3,8 +3,9 @@ package dev.adim.core
 /**
  * Floor that may be ignored by the near warning. Looking down brings the floor itself under 1.5 m.
  * Anything uncertain returns null, and then the floor keeps counting as an obstacle.
+ * [below] is how far under a candidate the real floor must show to reject it. The beeps use the default.
  */
-class FloorGuard {
+class FloorGuard(private val below:Float=HEIGHT) {
     private var last:Ground?=null
     private var session=0
     private var seenAt=0L
@@ -26,7 +27,7 @@ class FloorGuard {
         (g ?: confirmed)?.let { note(cloud,it) }
         if(g==null) return
         // A table or seat can look like a floor, but then the real floor shows below it.
-        if(g.height(o)<.9f || cloud.points.count { g.height(it)< -HEIGHT }>cloud.points.size*.08f) { clear(); return }
+        if(g.height(o)<.9f || cloud.points.count { g.height(it)< -below }>cloud.points.size*.08f) { clear(); return }
         // A held floor that new measurements contradict is dropped at once.
         if(confirmed?.let { kotlin.math.abs(it.level(o)-g.level(o))>.12f }==true) { confirmed=null; spots.clear() }
         val old=last

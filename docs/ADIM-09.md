@@ -96,6 +96,8 @@ PP Vistas ile YOLO 7 arasındaki yol hatası farkı -0,2 puan (oturum yeniden ö
 
 **0.9.16.** Zemin cümleleri ("Taşıt yolu olasılığı" gibi) artık bip ile aynı derinlik çiftlerini ve 1 saniyeye kadar eski maskeyi kullanır. Ana düğmede model XNNPACK ile çalışır. Asfalt kaldırımda yanlış "taşıt yolu" uyarısı artabilir. Bip ve "Dur" kuralları değişmedi. Ayrıntı: [ADR 0016](adr/0016-zemin-uyarisi-ayni-derinlik.md).
 
+**0.9.17.** "Taşıt yolu olasılığı" artık kaldırımdan 30 cm'ye kadar alçaktaki zemini de sayar ve 4 metreye kadar bakar. Öteki zemin cümleleri, bip ve "Dur" değişmedi. Asfalt kaldırımda ve yola paralel yürürken gereksiz uyarı artabilir. Ayrıntı: ADR 0016, "Ek: 0.9.17".
+
 ## Model hızını ölçmek
 
 1. Ana sayfada modeli seçin. **Telefon hız testi** kamerayı açmadan iki sabit yapay girdiyle CPU4, XNNPACK, NNAPI ve NNAPI FP16 seçeneklerini sırayla dener. SwiftNet için iki giriş boyutunu da çalıştırır.
