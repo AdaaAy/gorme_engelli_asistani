@@ -1,7 +1,7 @@
 # 0024 — Ses seçimi ve açılış sorusu
 
 Tarih: 27 Aralık 2026
-Durum: Kabul edildi (Can). Tablette denenmedi.
+Durum: Kabul edildi (Can). Tablette kısa denendi: "evet" anlaşıldı, sesler listelendi.
 
 ## Karar
 
