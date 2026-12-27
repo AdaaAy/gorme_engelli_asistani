@@ -1,5 +1,7 @@
 # Adım Lab 0.9.5 · Devam notu
 
+> Geçmiş kayıt. Güncel not: [0.13.0 devam notu](DEVAM-0.13.0.md).
+
 Tarih: 25 Aralık 2026. 0.9.5 kodu `main` ile birleştirildi. `main`'in güvenlik kapısı (`PrototypeSafety`) ve tek canlı model kararı aynen geçerli. Tablette birleştirmeden önceki 0.9.5 kurulu, birleşik sürüm cihazda henüz denenmedi.
 
 ## Kısa durum
