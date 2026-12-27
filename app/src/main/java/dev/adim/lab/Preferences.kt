@@ -29,7 +29,9 @@ internal data class Preferences(
     val observer:Boolean=false,
     /** Say what kind of object is ahead. */
     val names:Boolean=true,
-    val rate:Float=1f
+    val rate:Float=1f,
+    /** Ask by voice on the home screen whether to start. */
+    val ask:Boolean=true
 ) {
     val compact get()=model==Model.SWIFT && smallSwift
     val corridor get()=Settings(bodyWidth=width/100f)
@@ -45,6 +47,7 @@ internal data class Preferences(
             putBoolean("observer",observer)
             putBoolean("names",names)
             putFloat("rate",rate)
+            putBoolean("ask",ask)
         }
     }
     companion object {
@@ -54,7 +57,7 @@ internal data class Preferences(
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
                 p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false),
                 p.getBoolean("welcomed",false),p.getBoolean("observer",false),
-                p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f)
+                p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f,p.getBoolean("ask",true))
         }
     }
 }

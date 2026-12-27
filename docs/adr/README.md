@@ -33,5 +33,6 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0023 | [Yürüyen insan için bip ve kameralı yürüyüş](0023-yuruyen-insan-ve-kamerali-yuruyus.md) | Kabul edildi; tablette deneme bekliyor |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Nesne modeli ad söyler (ADR 0022) ve yürüyen insan için bip ekler (ADR 0023),
+- [0024](0024-ses-secimi-ve-acilis-sorusu.md): Ses seçimi ve açılış sorusu
 uyarı kararına girmez. Ana ürünün harita
 sağlayıcısı seçimi ayrı doğrulama işidir.

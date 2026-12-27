@@ -1,7 +1,10 @@
 package dev.adim.lab
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -19,6 +22,8 @@ import androidx.compose.ui.unit.sp
 import dev.adim.core.NearGuard
 import dev.adim.core.SoundProfile
 import dev.adim.lab.feedback.Tones
+import dev.adim.lab.feedback.VoiceChoice
+import dev.adim.lab.feedback.speechEngine
 import dev.adim.lab.feedback.turkish
 import java.io.Closeable
 import kotlinx.coroutines.*
@@ -27,17 +32,23 @@ import kotlinx.coroutines.*
     Text(text,modifier.semantics { heading() },fontSize=40.sp,lineHeight=46.sp,fontWeight=FontWeight.Black)
 
 /** Reads the introduction aloud. It stays silent with a screen reader, which reads the same text. */
-internal class Reader(ctx:Context,private val rate:Float=1f):Closeable {
+internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=VoiceChoice.load(ctx),private val done:(()->Unit)?=null):Closeable {
     private val screenReader=ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
     private var ready=false
     private var waiting:String?=null
     private var tts:TextToSpeech?=null
     init {
-        tts=TextToSpeech(ctx.applicationContext) { status ->
+        tts=speechEngine(ctx,choice) { status ->
             val engine=tts
-            val voice=if(status==TextToSpeech.SUCCESS) runCatching { engine?.let(::turkish) }.getOrNull() else null
+            val voice=if(status==TextToSpeech.SUCCESS) runCatching { engine?.let { turkish(it,choice.name) } }.getOrNull() else null
             ready=voice!=null && engine?.setVoice(voice)==TextToSpeech.SUCCESS
             if(ready) engine?.setSpeechRate(rate)
+            if(ready && done!=null) engine?.setOnUtteranceProgressListener(object:UtteranceProgressListener() {
+                private val main=Handler(Looper.getMainLooper())
+                override fun onStart(id:String?) {}
+                override fun onDone(id:String?) { main.post(done) }
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) {}
+            })
             waiting?.let(::now)
         }
     }

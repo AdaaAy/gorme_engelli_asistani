@@ -350,7 +350,7 @@ class OfflineFlowTest {
         assertTrue(r.signals.any { "object_request_0" in it } && r.signals.any { "answer_request_0" in it })
         assertTrue(r.ui.names)
         // Losing depth is still announced.
-        assertEquals("Veri güvenilir değil. Durun ve çevreyi tarayın.",r.said.last())
+        assertEquals("Bekle. Tableti yavaşça yana kaydır.",r.said.last())
     }
     /** Depth keeps saying that everything is far, as in the records of 27 December. */
     @Test fun aPersonWhomDepthMissesStillGetsBeepsAndStop() {

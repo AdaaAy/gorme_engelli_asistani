@@ -47,6 +47,8 @@ import kotlin.math.roundToInt
             }
         }
         HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+        MenuLink(stringResource(R.string.voice_pick),stringResource(R.string.voice_pick_note)) { go(Screen.VOICE) }
+        Switcher(stringResource(R.string.set_ask),stringResource(R.string.set_ask_note),p.ask) { save(p.copy(ask=it)) }
         Switcher(stringResource(R.string.set_vibration),stringResource(if(vibrates) R.string.set_vibration_note else R.string.set_vibration_none),p.vibration) { save(p.copy(vibration=it)) }
         Column(Modifier.padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.set_width),fontWeight=Bold,fontSize=24.sp,lineHeight=30.sp,modifier=Modifier.semantics { heading() })

@@ -22,7 +22,7 @@ import dev.adim.core.Model
 internal enum class Screen(val title:String) {
     HOME("Ana ekran"), HISTORY("Sonuçlar"), SETTINGS("Ayarlar"), WELCOME("Sesler ve tutuş"), END("Yürüyüş bitti"), PLAN("Rota deneyi"),
     ROUTE("Hedefe git"), AUDIO("Yön sesi"), STUDY("Kişisel ses deneyi"),
-    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma")
+    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma"), VOICE("Ses seç")
 }
 
 /** A row of the settings and of the developer tools: the whole width is the button. */

@@ -22,9 +22,7 @@ internal fun quiet(context:Context):Boolean {
 }
 
 /** The best installed Turkish voice that works offline. */
-internal fun turkish(engine:TextToSpeech)=engine.voices.orEmpty().filter {
-    it.locale.language=="tr" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
-}.maxByOrNull { it.quality }
+internal fun turkish(engine:TextToSpeech,picked:String="")=offlineTurkish(engine).let { all -> all.firstOrNull { it.name==picked } ?: all.maxByOrNull { it.quality } }
 
 /** A name is worth less than any other sentence. An answer the user asked for only gives way to surface warnings. */
 internal fun cuts(next:String,speaking:String?)=when(speaking) {
@@ -98,6 +96,7 @@ class Signals(
     @Volatile private var ending=false
     private var wake:PowerManager.WakeLock?=null
     private val finish=Runnable { release() }
+    private val picked=VoiceChoice.load(context).name
     private val shakeAgain=Runnable { if(ending) shake() }
     init {
         // A new session has its own voice. The last message of the previous one is out of date.
@@ -106,7 +105,7 @@ class Signals(
         if(prefs.tones) runCatching { tones.prepare() }.onFailure { info("Ses hazırlığı başarısız") }
         if (prefs.vibration && !vibrator.hasVibrator()) info("Titreşim desteklenmiyor")
         if (prefs.speech) {
-            tts=TextToSpeech(context.applicationContext) { status ->
+            tts=speechEngine(context) { status ->
                 main.post {
                     if (!closed) setup(status)
                     else if(ending) { setup(status); farewell() }
@@ -119,7 +118,7 @@ class Signals(
         val engine=tts ?: return
         var first:String?=null
         if (status==TextToSpeech.SUCCESS) {
-            val voice=turkish(engine)
+            val voice=turkish(engine,picked)
             if (voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS) {
                 speaker=true
                 engine.setSpeechRate(prefs.rate)

@@ -1,0 +1,14 @@
+<resources>
+    <string name="voice_pick">Ses seç ve dinle</string>
+    <string name="voice_pick_note">Uygulamanın konuştuğu Türkçe sesi değiştirir.</string>
+    <string name="voice_default">Cihazın seçtiği ses</string>
+    <string name="voice_name">Ses %1$d · %2$s</string>
+    <string name="voice_none">İnternetsiz çalışan başka Türkçe ses bulunamadı.</string>
+    <string name="voice_add">Yeni ses için: Android Ayarları, Metin okuma, Türkçe ses verisini yükle.</string>
+    <string name="set_ask">Açılışta sesle sor</string>
+    <string name="set_ask_note">\"Yürüyüş başlasın mı?\" diye sorar, \"evet\" deyince başlatır. Mikrofon izni ister.</string>
+    <string name="ask_walk">Yürüyüş başlasın mı?</string>
+    <string name="ask_again">Anlayamadım. Başlatmak için evet de.</string>
+    <string name="ask_starting">Yürüyüş başlatılıyor.</string>
+    <string name="ask_not">Tamam, başlatmıyorum.</string>
+</resources>

@@ -48,21 +48,24 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     var ask by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(if(prefs.welcomed) Screen.HOME else Screen.WELCOME) }
     var proposed by remember { mutableStateOf<SoundProfile?>(null) }
+    // Whoever touches anything has found the way without the question.
+    var asked by rememberSaveable { mutableStateOf(false) }
     fun go(target:Screen) {
+        asked=true
         lab.clearMessage()
         page=target
     }
     fun back() {
         if(page==Screen.AUDIO) proposed=null
         go(when(page) {
-            Screen.TOOLS,Screen.WELCOME -> Screen.SETTINGS
+            Screen.TOOLS,Screen.WELCOME,Screen.VOICE -> Screen.SETTINGS
             Screen.AUDIO,Screen.STUDY,Screen.EXPERIMENT,Screen.WALK,Screen.PLAN,Screen.OBJECTS,Screen.HISTORY,Screen.RECEIPT -> Screen.TOOLS
             else -> Screen.HOME
         })
     }
     // The limits were accepted in the introduction, so one tap starts.
     var staged by rememberSaveable { mutableStateOf(false) }
-    fun walk(stage:Boolean=staged) { staged=stage; lab.clearMessage(); live(Model.LIVE,true,false,false,prefs.guidance(context).copy(previewAR=stage)) }
+    fun walk(stage:Boolean=staged) { asked=true; staged=stage; lab.clearMessage(); live(Model.LIVE,true,false,false,prefs.guidance(context).copy(previewAR=stage)) }
     fun camera()=live(Model.LIVE,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
@@ -117,11 +120,15 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     if(ui.running && plain) { Roomy { if(ui.stage) StageScreen(ui) { lab.stop() } else WalkScreen(ui,lab::describe) { lab.stop() } }; return }
     if(!ui.running && !exporting) when(page) {
         Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
-        Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME) })) }; return }
-        Screen.HOME -> { Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return }
+        Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME); asked=false })) }; return }
+        Screen.HOME -> {
+            // Once for each opening of the app. Without depth there is no walk to offer.
+            if(prefs.ask && prefs.speech && !asked && ar==ArStatus.READY) AskWalk(prefs.rate,{ asked=true }) { walk(false) }
+            Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return
+        }
         else -> Unit
     }
-    val full=!active && page in listOf(Screen.SETTINGS,Screen.TOOLS,Screen.ROUTE)
+    val full=!active && page in listOf(Screen.SETTINGS,Screen.TOOLS,Screen.ROUTE,Screen.VOICE)
     val d=LocalDensity.current
     val large=full && LocalConfiguration.current.screenWidthDp>=600
     CompositionLocalProvider(LocalDensity provides if(large) Density(d.density*1.35f,d.fontScale) else d) { Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
@@ -188,6 +195,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana ekrana dön") }
                     }
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,objects,if(ar==ArStatus.CAMERA) null else ({walk(true)}),::go)
+                    page==Screen.VOICE -> VoicePage(prefs.rate)
                     page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),

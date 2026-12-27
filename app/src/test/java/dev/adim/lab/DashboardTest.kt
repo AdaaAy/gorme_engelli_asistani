@@ -399,9 +399,9 @@ class DashboardTest {
         ui.onNodeWithText(dev.adim.core.NearGuard.PREPARING).assertExists()
         ui.onNodeWithText("Yön yok").assertDoesNotExist()
         ui.runOnIdle { data.value=data.value.copy(elapsed=6) }
-        ui.onNodeWithText("Veri güvenilir değil. Durun ve çevreyi tarayın.").assertExists()
+        ui.onNodeWithText("Bekle. Tableti yavaşça yana kaydır.").assertExists()
         ui.runOnIdle { data.value=data.value.copy(nearReady=true,near=dev.adim.core.NearState.BLIND) }
-        ui.onNodeWithText("Veri güvenilir değil. Durun ve çevreyi tarayın.").assertExists()
+        ui.onNodeWithText("Bekle. Tableti yavaşça yana kaydır.").assertExists()
         ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.NEAR,nearStop=true) }
         ui.onNodeWithText("Dur. Önünde engel var").assertExists()
         ui.onNodeWithText(Risk.STALE.text).assertDoesNotExist()
