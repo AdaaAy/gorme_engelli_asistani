@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.adim.core.answer
@@ -47,7 +48,10 @@ private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) allowed=true else finished() }
     if(!allowed) { LaunchedEffect(Unit) { permission.launch(Manifest.permission.RECORD_AUDIO) }; return }
-    val question=ctx.getString(R.string.ask_walk)
+    val question=stringResource(R.string.ask_walk)
+    val again=stringResource(R.string.ask_again)
+    val starting=stringResource(R.string.ask_starting)
+    val not=stringResource(R.string.ask_not)
     LifecycleResumeEffect(Unit) {
         var ear:Ear?=null
         var reader:Reader?=null
@@ -59,9 +63,9 @@ private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
         reader=Reader(ctx,rate,done={ if(open) after?.also { after=null }?.invoke() })
         ear=Ear(ctx) { heard ->
             if(open) when(answer(heard)) {
-                true -> say(ctx.getString(R.string.ask_starting)) { finished(); start() }
-                false -> say(ctx.getString(R.string.ask_not),finished)
-                null -> if(++tries<2) say(ctx.getString(R.string.ask_again),::listen) else finished()
+                true -> say(starting) { finished(); start() }
+                false -> say(not,finished)
+                null -> if(++tries<2) say(again,::listen) else finished()
             }
         }
         say(question,::listen)

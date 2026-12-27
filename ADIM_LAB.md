@@ -1,8 +1,8 @@
 # Adım Lab 0.9 · Ayrıntılı uygulama rehberi
 
 Bu belge 0.9 deney dalından gelir. `main` için [ADR 0012](docs/adr/0012-semantik-derinlik-yaya-prototipi.md) esastır:
-canlı ekranlarda tek model YOLO26n-sem 7. turdur, kaçınma yönü ve mesafe kapalıdır. Aşağıdaki model seçimi ve
-yön oku anlatımları yalnız geçmiş sürümleri tarif eder. Güncel durum [devam notunda](docs/DEVAM-0.9.5.md).
+canlı zemin modeli PP Vistas 50 + SANPO 9 + dikey 10'dur ([ADR 0019](docs/adr/0019-yeni-zemin-modelleri.md)), kaçınma yönü ve mesafe kapalıdır. Aşağıdaki model seçimi ve
+yön oku anlatımları yalnız geçmiş sürümleri tarif eder. Güncel durum [devam notunda](docs/DEVAM-0.13.0.md).
 
 **Bağımsız deney dalı** · `deney/adim-lab-05-pidnet-sanpo` · Android 0.9.0
 
@@ -10,7 +10,7 @@ Bu çalışma, telefon kamerasının kaldırım tahminini ARCore derinliği ve i
 
 | Nereden başlayayım? | İçerik |
 |---|---|
-| [0.9.5 devam notu](docs/DEVAM-0.9.5.md) | Güncel durum, bilinen sorunlar ve sıradaki işler |
+| [0.13.0 devam notu](docs/DEVAM-0.13.0.md) | Güncel durum, bilinen sorunlar ve sıradaki işler |
 | [Mimari ve ilk katkı](docs/MIMARI.md) | Klonlama, veri akışı, karar gerekçeleri ve yeni model entegrasyonu |
 | [PIDNet-S eğitimi](sanpo_colab/README.md) | Veri hazırlığı, Colab, eğitim ayarları ve tur seçimi |
 | [Dört modelin sonuçları](docs/results/sanpo/dort_model.md) | Doğrulama ve stres ölçümleri, sınıf hataları ve sınırlamalar |

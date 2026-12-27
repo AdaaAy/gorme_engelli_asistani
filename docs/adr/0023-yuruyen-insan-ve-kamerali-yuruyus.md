@@ -1,6 +1,6 @@
 # 0023 — Yürüyen insan için bip, "sol önünde / sağ önünde" ve kameralı yürüyüş
 
-Tarih: 27 Aralık 2026. Durum: kabul edildi (ekip kararı); 0.12.0 tablette kısa denendi, 0.12.1 denenmedi.
+Tarih: 27 Aralık 2026. Durum: kabul edildi (ekip kararı); 0.12.0–0.12.2 tablette kısa denendi.
 ADR 0022'nin "bip ve 'Dur' nesne modelini okumaz" kuralını yalnız insan için değiştirir.
 
 ## Bağlam

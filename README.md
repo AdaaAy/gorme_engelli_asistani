@@ -4,7 +4,7 @@ Görme engelli kullanıcılar için geliştirilen Android toplu taşıma asistan
 Güncel iş, yürürken engel uyarısı ve GPS rota tarifidir. Bu akış henüz uçtan uca doğrulanmadı.
 ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi [kapsam dışıdır](docs/adr/0013-eshot-kapsam-disi.md).
 
-**Güncel durum — 25 Aralık 2026:** Çalışma, mevcut **Adım Lab**
+**Güncel durum — 27 Aralık 2026 (0.13.0):** Çalışma, mevcut **Adım Lab**
 üzerinde tek semantik segmentasyon modeli + derinlik + GPS + ses prototipine odaklanıyor.
 Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş için doğrulanmış değildir.**
 
@@ -14,19 +14,19 @@ Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş 
 - Kamera ve model işlemleri cihaz üzerinde yürütülüyor. ARCore derinliği, geometrik tehlike değerlendirmesi, GPS rota takibi ve Türkçe ses hattı mevcut.
 - Eksik semantik kanıt belirsizlik olarak ele alınıyor. Doğrulanmamış derinlikten **kaçınma yönü, geçiş önerisi, mesafe ve çarpışmaya kalan süre** üretilmesi uygulama çıkışında kapalı; nitel kritik uyarılar korunuyor.
 - GPS, derinlik karesi beklemeden güncelleniyor. Kodda kritik uyarı konuşması rota konuşmasına öncelikli.
-- Ayrı nesne modeli/V3 entegrasyonu durduruldu. Yeni uygulama veya eğitim başlatılmıyor; ana `android/` uygulaması ve önceki deneyler korunuyor.
+- Yürürken nesne adlarını **YOLO26n** söyler ve yakındaki insan için bip ekler ([ADR 0022](docs/adr/0022-sesli-nesne-adlari.md), [ADR 0023](docs/adr/0023-yuruyen-insan-ve-kamerali-yuruyus.md)). V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
+- Açılışta "Yürüyüş başlasın mı?" sorulur, Türkçe ses seçilebilir ([ADR 0024](docs/adr/0024-ses-secimi-ve-acilis-sorusu.md)).
 
-- **0.9.5 denemeleri** (engel uyarısı, rota ve tarama, AR derinlik testi) geliştirici araçlarında, onayla açılan ayrı ekranlardır. Deneyseldir, düzeltilmiş tarama cihazda henüz sınanmadı.
 
-Ekip için başlangıç noktası: [0.9.5 devam notu](docs/DEVAM-0.9.5.md).
+Ekip için başlangıç noktası: [0.13.0 devam notu](docs/DEVAM-0.13.0.md).
 Kapsam ve gerekçe: [ADR 0012](docs/adr/0012-semantik-derinlik-yaya-prototipi.md).
 
 ## Tamamlananlar ve doğrulama düzeyi
 
 | Alan | Mevcut kanıt | Sınır |
 |---|---|---|
-| Güncel prototip kodu | Tek canlı model, güvenlik kapısı, bağımsız GPS güncellemesi, ses önceliği ve ARCore filtre tanıları eklendi. | Yeni kodun fiziksel cihaz doğrulaması tamamlanmadı. |
-| Yerel testler | 104 çekirdek + 31 uygulama JVM testi ve 22 Python rapor testi başarılı. | Otomatik testler saha güvenliğini kanıtlamaz. |
+| Güncel prototip kodu | 0.13.0 tablette kurulu. Sandalye ve yürüyen kişiyle kısa denemeler yapıldı. | Deneme sayısı az; bilinen açıklar [devam notunda](docs/DEVAM-0.13.0.md). |
+| Yerel testler | 170 çekirdek + 63 uygulama JVM testi başarılı (0.13.0). | Otomatik testler saha güvenliğini kanıtlamaz. |
 | Derleme ve statik kontrol | Debug ve cihaz test APK'ları üretildi; model dosyası denetimi geçti. Lint: 0 hata, 20 uyarı. | Test APK'sının üretilmesi, cihaz testlerinin çalıştığı anlamına gelmez. |
 | Semantik model değerlendirmesi | YOLO 7 için 1.870 doğrulama karesinde mIoU %53,27; 419 stres karesinde %25,48. | Stres başarımı düşük; bu değerler engel algılama veya güvenli yürüyüş başarımı değildir. |
 | Tablette canlı temel ölçüm | Kurulu **0.7 sürümünde** YOLO: 6,51 maske/sn, toplam işlem P95 116,90 ms. | Güncel kodun performansı ve fiziksel ses uyarı gecikmesi değildir. |
@@ -37,7 +37,7 @@ Model karşılaştırmaları: [SANPO sonuçları](docs/results/sanpo/dort_model.
 
 ## Eksikler ve sıradaki işler
 
-1. **Cihaz testi:** Tablette birleştirmeden önceki 0.9.5 kurulu. `main`'deki birleşik sürüm kurulup iki cihaz testi ve kısa tarama denemesi yapılmalı. APK aynı anahtarla imzalanmalı, yoksa güncelleme reddedilir.
+1. **Cihaz testi:** 0.13.0 ile gündüz gerçek yol denemesi, alçak eşyaya yaklaşma ve TalkBack denemesi yapılmalı. APK aynı anahtarla imzalanmalı, yoksa güncelleme reddedilir.
 2. **Güvenilir derinlik:** Zaman damgası düzeltmesi normal modlara, ölçümle doğrulanarak taşınmalı. 0,5 / 1 / 2 / 3 / 5 metre fiziksel referansla mesafe doğrulanmalı. Bu tamamlanana kadar kaçınma yönü ve mesafe anonsu kapalı kalmalı.
 3. **Etiketli saha değerlendirmesi:** Engel kaçırma, yanlış uyarı ve **false-safe rate** (engel varken güvenli/temiz kabul etme oranı) ölçülmeli. SANPO'nun sekiz yüzey sınıfı insan, araç, direk ve çukuru ayrı sınıflar olarak tanımaz; bunların eksiksiz algılandığı iddia edilmiyor.
 4. **Uçtan uca gecikme ve dayanıklılık:** Fiziksel ses başlangıcı, kamera/ağ kaybı, rota sırasında kritik ses önceliği ve 15–30 dakikalık termal kararlılık sınanmalı. **10 FPS ve P95 uyarı gecikmesi <250 ms hedefleri karşılandı denemez.**
