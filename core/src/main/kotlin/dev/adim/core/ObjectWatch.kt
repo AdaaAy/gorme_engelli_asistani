@@ -198,11 +198,12 @@ class ObjectWatch {
     private fun recent(t:Long)=if(lookAt==0L || t-lookAt>FRESH) emptyList() else tracks.mapNotNull { it.spot }
 
     /** The one sentence worth saying now. The caller confirms with [spoken], so an unheard one is offered again. */
-    @Synchronized fun next(t:Long,near:NearState):Naming? {
+    @Synchronized fun next(t:Long,near:NearState,leaving:Boolean=false):Naming? {
         val all=recent(t).filter { it.thing.warns }
         fun fresh(mark:String,pause:Long)=told[mark].let { it==null || t-it>=pause }
         // The beeps say that something is near. This says once what it is and on which side.
-        if(near==NearState.NEAR) return all.filter { it.where.lane && (it.range ?: 99f)<=CLOSE }.minByOrNull { it.range ?: 99f }
+        // On the way back the name is no news. Somebody who comes or stands in the way still is.
+        if(near==NearState.NEAR && !leaving) return all.filter { it.where.lane && (it.range ?: 99f)<=CLOSE }.minByOrNull { it.range ?: 99f }
             ?.takeIf { fresh("what-${it.thing}",AGAIN) }?.let { Naming("${it.where.says} ${it.thing.title}".replaceFirstChar { c -> c.uppercaseChar() },setOf("what-${it.thing}","close")+marks(listOf(it))) }
         // Depth assumes that nothing moves, so somebody who walks may be missing there. These two are also said while it is blind.
         all.filter { it.coming && (it.thing.vehicle || it.where.lane) }.sortedBy { it.range }.firstOrNull { fresh("coming-${it.where.mark}",COMING_AGAIN) }?.let {
@@ -235,7 +236,9 @@ class ObjectWatch {
         if(lookAt==0L || t-lookAt>FRESH) return Naming(NO_PICTURE,emptySet())
         val all=recent(t)
         if(all.isEmpty()) return Naming(NOTHING,emptySet())
-        return Naming(Where.entries.mapNotNull { w -> all.filter { it.where==w }.takeIf { it.isNotEmpty() }?.let { phrase(it,3) } }.joinToString(". ")+".",marks(all))
+        // What was just named in the answer is not named again by itself during the beeps.
+        val what=all.filter { it.where.lane }.map { "what-${it.thing}" }
+        return Naming(Where.entries.mapNotNull { w -> all.filter { it.where==w }.takeIf { it.isNotEmpty() }?.let { phrase(it,3) } }.joinToString(". ")+".",marks(all)+what)
     }
 
     /** At most two places in one sentence, the nearest first. */

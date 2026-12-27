@@ -136,9 +136,9 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
             return
         }
         if(!options.names) return
-        val n=w.next(t,guard.state) ?: return
+        val n=w.next(t,guard.state,guard.leaving) ?: return
         // Two attempts may wait in the queue. Only one may speak.
-        signals.say(n.text,t,{ w.next(now(),guard.state)==n },if(n.urgent) "close" else if(guard.state==NearState.NEAR) "what" else "object") { w.spoken(now(),n); named(n.text) }
+        signals.say(n.text,t,{ w.next(now(),guard.state,guard.leaving)==n },if(n.urgent) "close" else if(guard.state==NearState.NEAR) "what" else "object") { w.spoken(now(),n); named(n.text) }
     }
     private fun named(text:String) { namedAt=now(); showNamed(text) }
     /** The user touched the screen. During a warning the beeps go on under the answer. */

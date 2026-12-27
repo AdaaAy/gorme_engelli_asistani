@@ -57,6 +57,12 @@ ADR 0022'nin "bip ve 'Dur' nesne modelini okumaz" kuralını yalnız insan için
   yüksek bir düzlüğü zemin sayıyordu. Gerçek engelde susma riski yüzünden kural kaldırıldı, tablete kurulmadı.
 - Yanlış bip 0.12.1'de sürüyor.
 
+## Ek: 0.12.2 (27 Aralık, uzaklaşırken ad tekrarı)
+
+- Denemede geri çekilirken dokunma cevabı sandalyeyi söyledi, hemen ardından "Önünde sandalye" yeniden geldi.
+- Kullanıcı uzaklaşırken bip sırasındaki ad cümlesi artık söylenmez. Dokunma cevabında adı geçen nesne de bip
+  sırasında 10 sn yeniden söylenmez. Bip, "Dur" ve insan uyarıları değişmedi.
+
 ## Sınırlar
 
 - Kareler tek semtten ve tek yağmurlu günden. PP daha önce aynı karelerle seçildiği için karşılaştırma onun lehine olabilir.

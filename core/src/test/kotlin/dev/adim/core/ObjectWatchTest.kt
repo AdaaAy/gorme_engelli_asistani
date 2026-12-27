@@ -160,6 +160,14 @@ class ObjectWatchTest {
         assertEquals(ObjectWatch.NO_PICTURE,w.describe(6*s).text)
         for(p in listOf(ObjectWatch.NOTHING,ObjectWatch.NO_PICTURE)) for(x in listOf("temiz","açık","güvenli")) assertFalse(x in p)
     }
+    @Test fun theNameIsNotRepeatedOnTheWayBackOrAfterTheAnswer() {
+        val w=ObjectWatch()
+        for(i in 0..3) w.look(listOf(box(Thing.CHAIR,1.5f)),lens(),s+i*s/4,s+i*s/4)
+        assertNotNull(w.next(2*s,NearState.NEAR))
+        assertNull(w.next(2*s,NearState.NEAR,leaving=true))
+        w.spoken(2*s,w.describe(2*s))
+        assertNull(w.next(2*s,NearState.NEAR))
+    }
     @Test fun trafficLightsAreOnlyNamedOnRequest() {
         assertTrue(walk(ObjectWatch(),8) { listOf(box(Thing.LIGHT,3f)) to lens() }.isEmpty())
     }
