@@ -14,6 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal val widthsCm = listOf(46,56,66,76)
+/** Speech speeds with their labels. */
+internal val rates = listOf(.8f to R.string.rate_slow,1f to R.string.rate_normal,1.4f to R.string.rate_fast)
 
 internal data class Preferences(
     val model: Model = Model.LIVE,
@@ -24,11 +26,14 @@ internal data class Preferences(
     /** The introduction with the limits was accepted. */
     val welcomed:Boolean=false,
     /** Show marks and measurements of the observer instead of the walking screen. */
-    val observer:Boolean=false
+    val observer:Boolean=false,
+    /** Say what kind of object is ahead. */
+    val names:Boolean=true,
+    val rate:Float=1f
 ) {
     val compact get()=model==Model.SWIFT && smallSwift
     val corridor get()=Settings(bodyWidth=width/100f)
-    val feedback get()=Feedback(speech,true,vibration)
+    val feedback get()=Feedback(speech,true,vibration,rate)
     fun save(ctx:Context) {
         ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE).edit {
             putString("model",model.name)
@@ -38,6 +43,8 @@ internal data class Preferences(
             putBoolean("smallSwift",smallSwift)
             putBoolean("welcomed",welcomed)
             putBoolean("observer",observer)
+            putBoolean("names",names)
+            putFloat("rate",rate)
         }
     }
     companion object {
@@ -46,7 +53,8 @@ internal data class Preferences(
             return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.LIVE,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
                 p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false),
-                p.getBoolean("welcomed",false),p.getBoolean("observer",false))
+                p.getBoolean("welcomed",false),p.getBoolean("observer",false),
+                p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f)
         }
     }
 }
@@ -96,5 +104,5 @@ internal fun Preferences.guidance(ctx:Context,route:FootRoute?=null,reroute:Bool
         profile=loadProfile(ctx),reroute=reroute && route?.onlineTarget!=null,
         monocular=mono,outdoor=mono && outdoor,
         // Beeps and "Dur" need ARCore depth. The single camera experiment only measures.
-        nearTest=!mono,compareDepth=!mono,
+        nearTest=!mono,compareDepth=!mono,names=names && speech && !mono,
         runtime=if(mono) dev.adim.lab.model.RuntimeMode.CPU else dev.adim.lab.model.RuntimeMode.XNN)

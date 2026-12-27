@@ -108,7 +108,7 @@ class DashboardTest {
         val found=listOf(Found(Thing.PERSON,.8f,.1f,.2f,.35f,.9f),Found(Thing.CAR,.6f,.5f,.4f,.98f,.7f))
         val state=androidx.compose.runtime.mutableStateOf(Look(image,found,9f))
         ui.runOnIdle { ui.activity.setContent { MaterialTheme(colorScheme=darkColorScheme()) { Surface { Column { ObjectsView(state.value,null) } } } } }
-        ui.onNodeWithText("1 insan · 1 otomobil").assertIsDisplayed()
+        ui.onNodeWithText("1 insan · 1 araba").assertIsDisplayed()
         ui.onNodeWithText("Uyarı vermez ve mesafe ölçmez",substring=true).assertIsDisplayed()
         capture("objects")
         ui.runOnIdle { state.value=Look(image,emptyList(),9f) }
@@ -300,6 +300,44 @@ class DashboardTest {
         capture("$name-bitti")
         ui.runOnIdle { ui.activity.setContent { AdimTheme { EndScreen(Ui(guiding=true,cut=true,saving=true),{},{}) } } }
         ui.onNodeWithText("Uyarılar durdu").assertExists(); ui.onNodeWithText("Yeniden yürü").assertIsNotEnabled()
+    }
+    @Test fun touchingTheWalkingScreenAsksWhatIsAround() {
+        val base=Ui(running=true,guiding=true,nearTest=true,nearReady=true,near=NearState.WATCH)
+        val state=androidx.compose.runtime.mutableStateOf(base.copy(names=true,named="Hemen önünde insan var"))
+        var asked=0; var ended=0
+        ui.runOnIdle { ui.activity.setContent { AdimTheme { Roomy { WalkScreen(state.value,{ asked++ }) { ended++ } } } } }
+        ui.onNodeWithText("Hemen önünde insan var",substring=true).assertExists().performClick()
+        ui.runOnIdle { check(asked==1 && ended==0) }
+        capture("telefon-nesne")
+        // Names never replace a warning, and without the object model the area is not a button.
+        check(note(state.value.copy(ground=Risk.ROAD))==Note(text=Risk.ROAD.text))
+        check(note(state.value.copy(near=NearState.NEAR))==Note(R.string.note_near))
+        ui.runOnIdle { state.value=base }
+        ui.onNodeWithText("Ölçüyorum",substring=true).assertHasNoClickAction()
+    }
+    /** Pictures without a lens are skipped, one model run at a time, and a failure is reported once. */
+    @Test fun namesRunBesideTheWalkAndFailAlone() {
+        val v=View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
+        val lens=Lens(v,Calibration(50f,50f,24f,32f),48,64,0)
+        val image=Bitmap.createBitmap(48,64,Bitmap.Config.ARGB_8888)
+        fun frame(t:Long,l:Lens?)=dev.adim.lab.capture.Sample(image,t,t,t,l,t)
+        var broken=false; val runs=java.util.concurrent.atomic.AtomicInteger(); val errors=java.util.concurrent.atomic.AtomicInteger()
+        val freed=CountDownLatch(1); val got=java.util.concurrent.LinkedBlockingQueue<Long>()
+        val n=dev.adim.lab.model.Namer({ object:dev.adim.lab.model.Finder {
+            override fun find(source:Bitmap):List<Found> { runs.incrementAndGet(); check(!broken); return emptyList() }
+            override fun close() { freed.countDown() } } },{ _,_,f,_ -> got+=f },{ errors.incrementAndGet() })
+        n.offer(frame(1,null),0); n.offer(frame(2,lens),3)
+        val t=dev.adim.lab.model.now()
+        n.offer(frame(t,lens),0)
+        check(got.poll(5,TimeUnit.SECONDS)==t)
+        Thread.sleep(50)
+        n.offer(frame(t+1,lens),0)
+        broken=true
+        val later=t+60_000_000_000L
+        n.offer(frame(later,lens),0); Thread.sleep(200); n.offer(frame(2*later,lens),0); Thread.sleep(50)
+        check(runs.get()==2) { runs.get() }
+        check(errors.get()==1)
+        n.close(); check(freed.await(5,TimeUnit.SECONDS))
     }
     @Test fun walkingScreensOnAPhone()=walk("telefon")
     @Test @Config(qualifiers="w800dp-h1280dp-hdpi") fun walkingScreensOnATablet() { walk("tablet"); simulated(ArStatus.READY); capture("tablet-ana"); ui.onNodeWithText("Ayarlar").performClick(); capture("tablet-ayar") }

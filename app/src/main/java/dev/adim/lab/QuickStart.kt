@@ -113,10 +113,10 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         live(null,depth,false,true,FieldOptions(quickCapture=true))
     }
     // These screens are for the person who walks. Nothing technical may appear on them.
-    if(ui.running && plain) { Roomy { WalkScreen(ui) { lab.stop() } }; return }
+    if(ui.running && plain) { Roomy { WalkScreen(ui,lab::describe) { lab.stop() } }; return }
     if(!ui.running && !exporting) when(page) {
         Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
-        Screen.WELCOME -> { Roomy { Welcome(prefs.speech,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME) })) }; return }
+        Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME) })) }; return }
         Screen.HOME -> { Roomy { Home(ar,ui.error,::walk,{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return }
         else -> Unit
     }
@@ -186,7 +186,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         ui.written?.let { id -> Receipt(ui) { export(id) } }
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana ekrana dön") }
                     }
-                    page==Screen.SETTINGS -> SettingsPage(prefs,save,::go)
+                    page==Screen.SETTINGS -> SettingsPage(prefs,save,objects,::go)
                     page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),

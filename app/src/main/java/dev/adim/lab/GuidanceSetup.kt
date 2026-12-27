@@ -19,10 +19,33 @@ import dev.adim.lab.feedback.*
 import dev.adim.lab.route.RouteSetup
 import kotlin.math.roundToInt
 
-@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,go:(Screen)->Unit) {
+@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,objects:Boolean,go:(Screen)->Unit) {
     val vibrates=LocalContext.current.let { ctx -> remember { ctx.getSystemService(android.os.Vibrator::class.java)?.hasVibrator()==true } }
     Column {
         Switcher(stringResource(R.string.set_speech),stringResource(R.string.set_speech_note),p.speech) { save(p.copy(speech=it)) }
+        if(objects) Switcher(stringResource(R.string.set_names),stringResource(R.string.set_names_note),p.names) { save(p.copy(names=it)) }
+        val ctx=LocalContext.current
+        val reader=remember { mutableStateOf<Reader?>(null) }
+        DisposableEffect(Unit) { onDispose { reader.value?.close() } }
+        Column(Modifier.padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.set_rate),fontWeight=Bold,fontSize=24.sp,lineHeight=30.sp,modifier=Modifier.semantics { heading() })
+            val sample=stringResource(R.string.rate_sample)
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                for((r,name) in rates) {
+                    val on=r==p.rate
+                    Box(Modifier.weight(1f).heightIn(min=80.dp).background(if(on) tactile else ink).border(3.dp,tactile)
+                        .selectable(on,role=Role.RadioButton) {
+                            save(p.copy(rate=r))
+                            // The new speed is heard at once.
+                            reader.value?.close()
+                            reader.value=Reader(ctx,r).also { it.say(sample) }
+                        },contentAlignment=Alignment.Center) {
+                        Text(stringResource(name),color=if(on) ink else tactile,fontWeight=Bold,fontSize=22.sp)
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
         Switcher(stringResource(R.string.set_vibration),stringResource(if(vibrates) R.string.set_vibration_note else R.string.set_vibration_none),p.vibration) { save(p.copy(vibration=it)) }
         Column(Modifier.padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.set_width),fontWeight=Bold,fontSize=24.sp,lineHeight=30.sp,modifier=Modifier.semantics { heading() })

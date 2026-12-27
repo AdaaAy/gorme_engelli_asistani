@@ -93,6 +93,13 @@ class SessionTest {
         assertEquals("genel",dev.adim.lab.feedback.spoken(dev.adim.core.Alert(dev.adim.core.Risk.STALE),"genel"))
     }
 
+    @Test fun aNameGivesWayToEverySentenceAndAWarningToNone() {
+        fun cuts(a:String,b:String?)=dev.adim.lab.feedback.cuts(a,b)
+        for(n in listOf("ground","sight","route","tilt","volume")) assertTrue(cuts(n,"object"))
+        assertTrue(cuts("ground","answer") && !cuts("route","answer") && !cuts("object","answer") && !cuts("object","object"))
+        for(old in listOf("ground","route",null)) assertFalse(cuts("ground",old))
+    }
+
     @Test fun missingModelFingerprintIsNotExported() {
         val error=CountDownLatch(1)
         val closed=CountDownLatch(1)

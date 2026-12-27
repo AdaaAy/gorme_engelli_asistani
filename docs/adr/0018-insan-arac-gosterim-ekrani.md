@@ -3,6 +3,8 @@
 Tarih: 26 Aralık 2026. Durum: kabul edildi (ekip kararı). Tablete kuruldu; ekranın gerçek kamerayla denemesi bekliyor.
 ADR 0012'nin "ayrı nesne modeli yok" kararına yalnız bu ekran için istisna getirir.
 
+0.11.0 ile aynı model yürürken nesne adlarını da söyler (ADR 0022). Bu ekran ayrı ve sessiz kalır.
+
 ## Karar (Adım Lab 0.9.19)
 
 - Ana sayfadaki "İnsan ve araç tanıma" ekranı, kamera görüntüsünde insan, otomobil, otobüs, kamyon, motosiklet ve bisikleti

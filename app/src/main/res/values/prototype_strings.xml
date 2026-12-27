@@ -96,4 +96,14 @@
     <string name="pick_notice">Birine dokununca konumun ve hedefin FOSSGIS rota sunucusuna gönderilir. Sunucu istekleri kaydeder.</string>
     <string name="reroute">Rotayı yenile</string>
     <string name="reroute_note">Rotadan çıkarsan konumun ve hedefin aynı sunucuya yeniden gönderilir.</string>
+    <string name="objects_stopped">Nesne tanıma durdu. Bip ve \"Dur\" sürüyor.</string>
+    <string name="describe">Çevremi anlat</string>
+    <string name="describe_note">Çevreni dinlemek için bu alana dokun.</string>
+    <string name="set_names">Nesne adları</string>
+    <string name="set_names_note">\"Önünde insan var\" gibi kısa cümleler söyler. Her nesneyi tanımaz. Bip ve \"Dur\" bundan bağımsız çalışır.</string>
+    <string name="set_rate">Konuşma hızı</string>
+    <string name="rate_slow">Yavaş</string>
+    <string name="rate_normal">Normal</string>
+    <string name="rate_fast">Hızlı</string>
+    <string name="rate_sample">Hemen önünde insan var.</string>
 </resources>

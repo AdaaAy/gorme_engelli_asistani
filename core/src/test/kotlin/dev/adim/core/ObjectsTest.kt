@@ -14,7 +14,7 @@ class ObjectsTest {
         assertEquals(.5f,f.right,.001f); assertEquals(.75f,f.bottom,.001f)
     }
     @Test fun weakOtherAndEmptyBoxesAreLeftOut() {
-        val rows=row(100f,80f,160f,240f,.34f,0)+row(100f,80f,160f,240f,.9f,16)+row(0f,0f,30f,320f,.9f,2)+
+        val rows=row(100f,80f,160f,240f,.34f,0)+row(100f,80f,160f,240f,.9f,24)+row(0f,0f,30f,320f,.9f,2)+
             row(160f,80f,100f,240f,.9f,2)+row(100f,80f,160f,240f,Float.NaN,2)
         assertTrue(Objects.read(rows,fit).isEmpty())
     }
@@ -25,7 +25,7 @@ class ObjectsTest {
     }
     @Test fun theSummaryCountsAndNeverSaysClear() {
         val one=Found(Thing.PERSON,.9f,0f,0f,1f,1f)
-        assertEquals("2 insan · 1 otomobil",Objects.summary(listOf(one,one.copy(thing=Thing.CAR),one)))
+        assertEquals("2 insan · 1 araba",Objects.summary(listOf(one,one.copy(thing=Thing.CAR),one)))
         val none=Objects.summary(emptyList())
         for(w in listOf("temiz","açık","güvenli","boş")) assertFalse(w in none)
     }

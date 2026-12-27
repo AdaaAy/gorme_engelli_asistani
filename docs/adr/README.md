@@ -29,7 +29,8 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0019 | [Canlı zemin modeli PP Vistas 50 + SANPO 9 + Dikey 10](0019-yeni-zemin-modelleri.md) | Kabul edildi; tablette deneme bekliyor |
 | 0020 | [Zemin görülmediğinde, ses kısıkken ve Türkçe ses yokken verilen işaretler](0020-gorememe-ve-ses-uyarilari.md) | Kabul edildi; tablette deneme bekliyor |
 | 0021 | [Kullanıcı arayüzü: kılavuz taşı](0021-kilavuz-tasi-arayuzu.md) | Kabul edildi; kullanıcı denemesi bekliyor |
+| 0022 | [Yürürken nesne adları: ad YOLO'dan, uzaklık ARCore'dan](0022-sesli-nesne-adlari.md) | Kabul edildi; tablette deneme bekliyor |
 
-Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
-modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita
+Güncel prototip ONNX Runtime ve PP Vistas kullanır. Nesne modeli yalnız ad söyler (ADR 0022),
+uyarı kararına girmez. Ana ürünün harita
 sağlayıcısı seçimi ayrı doğrulama işidir.

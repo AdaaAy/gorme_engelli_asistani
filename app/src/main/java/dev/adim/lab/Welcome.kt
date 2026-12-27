@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import dev.adim.core.NearGuard
 import dev.adim.core.SoundProfile
 import dev.adim.lab.feedback.Tones
+import dev.adim.lab.feedback.turkish
 import java.io.Closeable
 import kotlinx.coroutines.*
 
@@ -26,7 +27,7 @@ import kotlinx.coroutines.*
     Text(text,modifier.semantics { heading() },fontSize=40.sp,lineHeight=46.sp,fontWeight=FontWeight.Black)
 
 /** Reads the introduction aloud. It stays silent with a screen reader, which reads the same text. */
-internal class Reader(ctx:Context):Closeable {
+internal class Reader(ctx:Context,private val rate:Float=1f):Closeable {
     private val screenReader=ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
     private var ready=false
     private var waiting:String?=null
@@ -34,10 +35,9 @@ internal class Reader(ctx:Context):Closeable {
     init {
         tts=TextToSpeech(ctx.applicationContext) { status ->
             val engine=tts
-            val voice=if(status==TextToSpeech.SUCCESS) runCatching { engine?.voices.orEmpty().firstOrNull {
-                it.locale.language=="tr" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
-            } }.getOrNull() else null
+            val voice=if(status==TextToSpeech.SUCCESS) runCatching { engine?.let(::turkish) }.getOrNull() else null
             ready=voice!=null && engine?.setVoice(voice)==TextToSpeech.SUCCESS
+            if(ready) engine?.setSpeechRate(rate)
             waiting?.let(::now)
         }
     }
@@ -49,13 +49,13 @@ internal class Reader(ctx:Context):Closeable {
 }
 
 /** First launch, and later from the settings. [accept] is null when it was accepted before. */
-@Composable internal fun Welcome(speech:Boolean,leave:()->Unit,accept:(()->Unit)?) {
+@Composable internal fun Welcome(speech:Boolean,rate:Float,leave:()->Unit,accept:(()->Unit)?) {
     val ctx=LocalContext.current
     var step by rememberSaveable { mutableIntStateOf(0) }
     val titles=listOf(R.string.intro_hold,R.string.intro_sounds,R.string.intro_silence,R.string.intro_trial)
     val texts=listOf(R.string.intro_hold_text,R.string.intro_sounds_text,R.string.intro_silence_text,R.string.intro_trial_text)
     val patterns=listOf(Pattern.BARS,Pattern.DOTS,Pattern.BROKEN,Pattern.FULL)
-    val reader=remember { Reader(ctx) }
+    val reader=remember { Reader(ctx,rate) }
     val tones=remember { Tones(SoundProfile()) }
     val scope=rememberCoroutineScope()
     var beeps by remember { mutableStateOf<Job?>(null) }

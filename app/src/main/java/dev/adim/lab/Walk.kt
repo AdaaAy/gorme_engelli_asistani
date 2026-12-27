@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
 import androidx.compose.ui.unit.dp
@@ -62,12 +63,14 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
             ui.quiet -> Note(R.string.low_volume_note)
             route!=null -> route
             ui.routed && r.state==RouteState.LOCAL -> Note(R.string.prototype_gps_waiting)
+            ui.named!=null -> Note(text=ui.named)
             else -> null
         }
     }
 }
 
-@Composable internal fun WalkScreen(ui:Ui,stop:()->Unit) {
+/** The whole area above "Bitir" answers what is around, so it is found without looking. */
+@Composable internal fun WalkScreen(ui:Ui,describe:()->Unit={},stop:()->Unit) {
     val face=face(ui)
     val note=note(ui,face)
     // A hand on the lower edge must not end the warnings, because ending them on purpose is silent.
@@ -80,7 +83,8 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val limit=maxHeight*.7f
             // No live region: the app speaks these sentences itself.
-            Column(Modifier.fillMaxSize().semantics(mergeDescendants=true) {}) {
+            Column(Modifier.fillMaxSize().then(if(ui.names) Modifier.clickable(onClickLabel=stringResource(R.string.describe),role=Role.Button,onClick=describe) else Modifier)
+                .semantics(mergeDescendants=true) {}) {
                 Tile(face.pattern,if(face==Face.BLIND || face==Face.PREPARING) Color.White else tactile,
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal=20.dp,vertical=20.dp),closeness(ui.nearPace))
                 Column(Modifier.fillMaxWidth().heightIn(max=limit).background(if(alarm) tactile else ink).verticalScroll(rememberScrollState())
@@ -89,6 +93,7 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
                     note?.let { Text(it.res?.let { id -> stringResource(id) } ?: it.text.orEmpty(),color=if(alarm) ink else Color.White,
                         fontSize=26.sp,lineHeight=33.sp,fontWeight=Bold) }
                     if(face==Face.MEASURING) Body(stringResource(R.string.silence_note))
+                    if(face==Face.MEASURING && ui.names) Body(stringResource(R.string.describe_note))
                     if(face==Face.MEASURING) ui.route.remaining?.let { Body(stringResource(R.string.route_left,it)) }
                     // Without a Turkish voice the two sign tones have to be explained.
                     if(ui.feedback==stringResource(R.string.no_voice) && face!=Face.STOP && face!=Face.NEAR) Body(ui.feedback)
