@@ -19,9 +19,10 @@ import dev.adim.lab.feedback.*
 import dev.adim.lab.route.RouteSetup
 import kotlin.math.roundToInt
 
-@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,objects:Boolean,go:(Screen)->Unit) {
+@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,objects:Boolean,stage:(()->Unit)?,go:(Screen)->Unit) {
     val vibrates=LocalContext.current.let { ctx -> remember { ctx.getSystemService(android.os.Vibrator::class.java)?.hasVibrator()==true } }
     Column {
+        if(stage!=null) MenuLink(stringResource(R.string.stage),stringResource(R.string.stage_note),stage)
         Switcher(stringResource(R.string.set_speech),stringResource(R.string.set_speech_note),p.speech) { save(p.copy(speech=it)) }
         if(objects) Switcher(stringResource(R.string.set_names),stringResource(R.string.set_names_note),p.names) { save(p.copy(names=it)) }
         val ctx=LocalContext.current

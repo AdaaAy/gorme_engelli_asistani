@@ -1,6 +1,6 @@
 # 0022 — Yürürken nesne adları: ad YOLO'dan, uzaklık ARCore'dan
 
-Tarih: 27 Aralık 2026. Durum: kabul edildi (ekip kararı); tablette denenmedi.
+Tarih: 27 Aralık 2026. Durum: kabul edildi (ekip kararı). Bip kuralı insan için ADR 0023 ile değişti.
 ADR 0012'nin "ayrı nesne modeli yok" kararına ve ADR 0018'in "yalnız gösterim" sınırına istisna getirir.
 
 ## Bağlam

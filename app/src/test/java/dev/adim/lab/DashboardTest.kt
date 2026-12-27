@@ -315,6 +315,23 @@ class DashboardTest {
         ui.runOnIdle { state.value=base }
         ui.onNodeWithText("Ölçüyorum",substring=true).assertHasNoClickAction()
     }
+    @Test fun theStageShowsPictureBoxesAndTheSameWarnings() {
+        val image=Bitmap.createBitmap(480,640,Bitmap.Config.ARGB_8888).apply { eraseColor(0xff6b7a80.toInt()) }
+        fun spot(t:Thing,m:Float?,b:Found)=Spot(1,t,Where.AHEAD,m,2f,true,false,b)
+        val spots=listOf(spot(Thing.PERSON,1.8f,Found(Thing.PERSON,.9f,.3f,.2f,.6f,.9f)),spot(Thing.CHAIR,null,Found(Thing.CHAIR,.8f,.7f,.5f,.95f,.85f)))
+        check(tag(spots[0])=="insan · 1,8 m" && tag(spots[1])=="sandalye")
+        val base=Ui(running=true,guiding=true,nearTest=true,nearReady=true,near=NearState.WATCH,stage=true,names=true,liveFrame=image,spots=spots,named="Dikkat, önünde insan var")
+        val state=androidx.compose.runtime.mutableStateOf(base)
+        var ended=0
+        ui.runOnIdle { ui.activity.setContent { AdimTheme { Roomy { StageScreen(state.value) { ended++ } } } } }
+        ui.onNodeWithText("Dikkat, önünde insan var").assertExists(); capture("telefon-kamerali")
+        ui.runOnIdle { state.value=base.copy(near=NearState.NEAR,nearStop=true) }
+        ui.onNodeWithText("Dur").assertExists(); capture("telefon-kamerali-dur")
+        ui.runOnIdle { state.value=base.copy(liveFrame=null,near=NearState.BLIND) }
+        ui.onNodeWithText("Göremiyorum").assertExists(); ui.onNodeWithText("Kamera açılıyor…").assertExists()
+        ui.onNodeWithText("Bitir").performClick(); ui.runOnIdle { check(ended==0) }
+        ui.onNodeWithText("Bitirmek için bir daha dokun").performClick(); ui.runOnIdle { check(ended==1) }
+    }
     /** Pictures without a lens are skipped, one model run at a time, and a failure is reported once. */
     @Test fun namesRunBesideTheWalkAndFailAlone() {
         val v=View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
@@ -325,7 +342,7 @@ class DashboardTest {
         val freed=CountDownLatch(1); val got=java.util.concurrent.LinkedBlockingQueue<Long>()
         val n=dev.adim.lab.model.Namer({ object:dev.adim.lab.model.Finder {
             override fun find(source:Bitmap):List<Found> { runs.incrementAndGet(); check(!broken); return emptyList() }
-            override fun close() { freed.countDown() } } },{ _,_,f,_ -> got+=f },{ errors.incrementAndGet() })
+            override fun close() { freed.countDown() } } },{ _,_,f,_ -> got+=f; false },{ errors.incrementAndGet() })
         n.offer(frame(1,null),0); n.offer(frame(2,lens),3)
         val t=dev.adim.lab.model.now()
         n.offer(frame(t,lens),0)

@@ -61,7 +61,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         })
     }
     // The limits were accepted in the introduction, so one tap starts.
-    fun walk() { lab.clearMessage(); live(Model.LIVE,true,false,false,prefs.guidance(context)) }
+    var staged by rememberSaveable { mutableStateOf(false) }
+    fun walk(stage:Boolean=staged) { staged=stage; lab.clearMessage(); live(Model.LIVE,true,false,false,prefs.guidance(context).copy(previewAR=stage)) }
     fun camera()=live(Model.LIVE,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
@@ -113,11 +114,11 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         live(null,depth,false,true,FieldOptions(quickCapture=true))
     }
     // These screens are for the person who walks. Nothing technical may appear on them.
-    if(ui.running && plain) { Roomy { WalkScreen(ui,lab::describe) { lab.stop() } }; return }
+    if(ui.running && plain) { Roomy { if(ui.stage) StageScreen(ui) { lab.stop() } else WalkScreen(ui,lab::describe) { lab.stop() } }; return }
     if(!ui.running && !exporting) when(page) {
         Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
         Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME) })) }; return }
-        Screen.HOME -> { Roomy { Home(ar,ui.error,::walk,{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return }
+        Screen.HOME -> { Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return }
         else -> Unit
     }
     val full=!active && page in listOf(Screen.SETTINGS,Screen.TOOLS,Screen.ROUTE)
@@ -186,7 +187,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         ui.written?.let { id -> Receipt(ui) { export(id) } }
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana ekrana dön") }
                     }
-                    page==Screen.SETTINGS -> SettingsPage(prefs,save,objects,::go)
+                    page==Screen.SETTINGS -> SettingsPage(prefs,save,objects,if(ar==ArStatus.CAMERA) null else ({walk(true)}),::go)
                     page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),

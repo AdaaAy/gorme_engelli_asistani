@@ -279,4 +279,31 @@ class NearGuardTest {
         assertEquals(NearState.BLIND,g.state)
         assertTrue(g.started)
     }
+
+    @Test fun aWalkingPersonIsWarnedAboutAlthoughDepthLooksThrough() {
+        // Sizes of a tablet record in which depth read four metres until the end (27 December, 394f2d).
+        val looks=listOf(4.05f,3.42f,2.71f,1.89f,1.34f,1.10f,.80f,.61f)
+        val g=NearGuard(0)
+        g.tracking(true)
+        g.feed(0,1500,far)
+        assertEquals(NearState.WATCH,g.state)
+        val states=looks.mapIndexed { i,m -> val t=1500+i*500; g.person(t*ms,m); g.feed(t,t+500,far); g.state to g.stop }
+        assertEquals(NearState.WATCH,states[3].first)
+        assertEquals(NearState.NEAR to false,states[4])
+        assertTrue(states.drop(5).all { it==NearState.NEAR to true })
+        // Gone: the warning ends only after a while, with depth in order.
+        g.person(5500*ms,null)
+        g.feed(5500,6100,far); assertEquals(NearState.NEAR,g.state)
+        g.feed(6100,8000,far); assertEquals(NearState.WATCH,g.state)
+    }
+    @Test fun onePictureOfAPersonWarnsOfNothingAndNobodyEndsNoWarning() {
+        val g=NearGuard(0)
+        g.tracking(true)
+        g.feed(0,1500,far)
+        g.person(1500*ms,1f); g.person(2000*ms,null); g.person(2500*ms,1f)
+        assertEquals(NearState.WATCH,g.state)
+        g.feed(2500,3500,near); assertEquals(NearState.NEAR,g.state)
+        g.person(3500*ms,null); g.person(3600*ms,null)
+        assertEquals(NearState.NEAR,g.state)
+    }
 }

@@ -17,11 +17,12 @@ import java.io.Closeable
  */
 internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val showPace:(Long)->Unit,private val showLoss:(Loss?)->Unit,private val showNamed:(String?)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val showPace:(Long)->Unit,private val showLoss:(Loss?)->Unit,private val showNamed:(String?)->Unit,private val showSpots:(List<Spot>)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
     private val voice=RouteVoice()
+    private val unseen=BlindVoice()
     private val tilt=TiltGuide()
     private var tooLow=false
     private val ground=GroundVoice()
@@ -34,7 +35,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     @Volatile var modelFailed=false
     @Volatile var modelAt=0L
     private var loss:Loss?=null
-    private val things=if(options.names) ObjectWatch() else null
+    private val things=if(options.objects) ObjectWatch() else null
     /** Set by the session when the object model fails. */
     @Volatile var namesFailed=false
     private var failureSaid=false
@@ -71,7 +72,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     fun tracking(ok:Boolean) {
         guard.tracking(ok)
         semantic=null
-        things?.clear()
+        things?.let { it.clear(); if(options.previewAR) showSpots(emptyList()) }
         surface?.clear()
         if(surface!=null) shown(null)
         if(scan!=null) { scan.clear(); publish(null) }
@@ -117,10 +118,15 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
         signals.say(text,t,{ guard.state!=NearState.NEAR },"ground") { ground.spoken(now(),risk) }
     }
     /** Boxes of one picture, from the object thread. */
-    fun objects(found:List<Found>,lens:Lens,frame:Long,took:Long) {
+    fun objects(found:List<Found>,lens:Lens,frame:Long,took:Long):Boolean {
         val t=now()
-        val spots=things?.look(found,lens,frame,t) ?: return
+        val spots=things?.look(found,lens,frame,t) ?: return false
+        val someone=spots.mapNotNull { it.inTheWay }.minOrNull()
+        guard.person(t,someone)
         log.row("objects","$t,$frame,$took,${found.size},${ObjectWatch.note(spots)}")
+        if(options.previewAR) showSpots(spots)
+        // Somebody is within a few steps, so the next look must come sooner.
+        return someone!=null && someone<HURRY
     }
     /** Names come last: beeps, "Dur", surface sentences and turns are all offered before them. */
     private fun name(w:ObjectWatch,t:Long) {
@@ -129,21 +135,22 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
             if(!failureSaid) signals.say(ctx.getString(R.string.objects_stopped),t,{ !failureSaid && guard.state==NearState.WATCH },"object") { failureSaid=true }
             return
         }
+        if(!options.names) return
         val n=w.next(t,guard.state) ?: return
         // Two attempts may wait in the queue. Only one may speak.
-        signals.say(n.text,t,{ w.next(now(),guard.state)==n },"object") { w.spoken(now(),n); named(n.text) }
+        signals.say(n.text,t,{ w.next(now(),guard.state)==n },if(n.urgent) "close" else if(guard.state==NearState.NEAR) "what" else "object") { w.spoken(now(),n); named(n.text) }
     }
     private fun named(text:String) { namedAt=now(); showNamed(text) }
-    /** The user touched the screen. During a warning the beeps are the answer. */
+    /** The user touched the screen. During a warning the beeps go on under the answer. */
     fun describe() {
         val w=things ?: return
         val t=now()
-        if(guard.state!=NearState.WATCH) return
+        if(guard.state==NearState.BLIND) return
         // A turn that is cut here is offered again.
         voice.warned(t)
         val n=if(namesFailed) Naming(ctx.getString(R.string.objects_stopped),emptySet()) else w.describe(t)
         w.spoken(t,n)
-        signals.answer(n.text,t) { guard.state==NearState.WATCH }
+        signals.answer(n.text,t) { guard.state!=NearState.BLIND }
         named(n.text)
     }
     /** On the main screen the hint is said once. If measuring never starts, the missing data is named. */
@@ -211,14 +218,17 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
         if(cue) {
             if(state!=NearState.WATCH) voice.warned(t)
             // The start of measuring is a short tone. After an obstacle the beeps just end.
-            if(state!=NearState.WATCH || fromBlind) signals.offer(Alert(when(state) {
+            val unseenText=if(state==NearState.BLIND) blind() else ""
+            val how=if(state==NearState.BLIND) unseen.next(t,unseenText) else null
+            if(how==BlindCue.TONE) signals.lost(t)
+            else if(how!=BlindCue.NONE && (state!=NearState.WATCH || fromBlind)) signals.offer(Alert(when(state) {
                 NearState.NEAR -> Risk.URGENT
                 NearState.BLIND -> Risk.STALE
                 NearState.WATCH -> Risk.UNCERTAIN
             },note=when(state) {
                 NearState.NEAR -> NearGuard.STOP
                 NearState.WATCH -> ""
-                NearState.BLIND -> blind()
+                NearState.BLIND -> unseenText
             }),t)
         }
     }
@@ -243,5 +253,5 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     }
     override fun close()=close(false)
     fun close(unexpected:Boolean) { gps?.close(); signals.close(unexpected) }
-    private companion object { const val SHOWN=5_000_000_000L }
+    private companion object { const val SHOWN=5_000_000_000L; const val HURRY=4f }
 }

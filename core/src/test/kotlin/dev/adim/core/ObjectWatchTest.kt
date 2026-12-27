@@ -39,12 +39,12 @@ class ObjectWatchTest {
         assertTrue(walk(w,8) { i -> (if(i<2) listOf(box(Thing.PERSON,3f)) else emptyList()) to lens() }.isEmpty())
     }
     @Test fun nearIsOnlySaidWhenDepthMeasuredIt() {
-        val person=listOf(box(Thing.PERSON,2f))
+        val chair=listOf(box(Thing.CHAIR,2f))
         // The size alone suggests two metres, so the name is worth saying, but nothing is said about nearness.
-        assertEquals("Önünde insan var",walk(ObjectWatch(),4) { person to lens() }.single().second)
+        assertEquals("Önünde sandalye var",walk(ObjectWatch(),4) { chair to lens() }.single().second)
         val w=ObjectWatch()
         w.depth(wall(lens(),s,2f)); w.depth(wall(lens(),2*s,2f))
-        assertEquals("Hemen önünde insan var",walk(w,4) { person to lens() }.single().second)
+        assertEquals("Hemen önünde sandalye var",walk(w,4) { chair to lens() }.single().second)
     }
     @Test fun depthOutsideTheBoxOrBehindItIsNotTheObject() {
         val l=lens()
@@ -76,7 +76,7 @@ class ObjectWatchTest {
         assertTrue(said[1].first-said[0].first>=ObjectWatch.AGAIN)
     }
     @Test fun countsAndSeveralKindsSoundNatural() {
-        val two=listOf(box(Thing.PERSON,3f,-.3f),box(Thing.PERSON,3f,.45f))
+        val two=listOf(box(Thing.PERSON,3f,-.15f),box(Thing.PERSON,3f,.15f))
         assertEquals("Önünde iki insan var",walk(ObjectWatch(),4) { two to lens() }.single().second)
         assertEquals("Önünde bir insan ve bir sandalye var",walk(ObjectWatch(),4) { listOf(box(Thing.PERSON,3f),box(Thing.CHAIR,4f,.2f)) to lens() }.single().second)
     }
@@ -93,7 +93,42 @@ class ObjectWatchTest {
         assertEquals(Thing.CAR,spots.single().thing); assertEquals(1,spots.single().id)
     }
     @Test fun warningsAndMissingDepthSilenceTheNames() {
-        for(n in listOf(NearState.NEAR,NearState.BLIND)) assertTrue(walk(ObjectWatch(),8,near=n) { listOf(box(Thing.PERSON,2f)) to lens() }.isEmpty())
+        assertTrue(walk(ObjectWatch(),8,near=NearState.BLIND) { listOf(box(Thing.CHAIR,2f)) to lens() }.isEmpty())
+        // Beside the beeps only what is near, once.
+        assertEquals("Sol önünde sandalye",walk(ObjectWatch(),8,near=NearState.NEAR) { listOf(box(Thing.CHAIR,1.5f,-.4f),box(Thing.CAR,4.5f)) to lens() }.single().second)
+        assertTrue(walk(ObjectWatch(),8,near=NearState.NEAR) { listOf(box(Thing.CHAIR,3f)) to lens() }.isEmpty())
+    }
+    @Test fun theSideWithinTheLaneIsSaid() {
+        fun said(side:Float)=walk(ObjectWatch(),4) { listOf(box(Thing.CHAIR,2f,side)) to lens() }.single().second
+        assertEquals("Sol önünde sandalye var",said(-.4f))
+        assertEquals("Önünde sandalye var",said(.1f))
+        assertEquals("Sağ önünde sandalye var",said(.4f))
+        assertEquals("Sağında sandalye var",walk(ObjectWatch(),4) { listOf(box(Thing.CHAIR,1.6f,.9f)) to lens() }.single().second)
+        val both=listOf(box(Thing.CHAIR,2f,-.4f),box(Thing.PLANT,3f,.4f))
+        assertEquals("Sol önünde sandalye, sağ önünde saksı var",walk(ObjectWatch(),4) { both to lens() }.single().second)
+        // Swinging over the middle is not news.
+        assertEquals(1,walk(ObjectWatch(),30) { i -> listOf(box(Thing.CHAIR,2f,if(i/4%2==0) .15f else .3f)) to lens() }.size)
+    }
+    @Test fun aPersonWhoWalksUpIsSaidEvenWithoutDepth() {
+        for(n in listOf(NearState.WATCH,NearState.BLIND)) {
+            val said=walk(ObjectWatch(),14,near=n) { i -> listOf(box(Thing.PERSON,5f-i*.3f)) to lens() }
+            assertTrue(said.any { it.second=="Dikkat, karşıdan insan yaklaşıyor" },"$n $said")
+        }
+        // The user walks towards somebody who stands.
+        val stands=walk(ObjectWatch(),12) { i -> listOf(box(Thing.PERSON,5.5f-i*.3f)) to lens(z=-i*.3f) }
+        assertTrue(stands.none { "yaklaşıyor" in it.second },stands.toString())
+        // Depth reads the wall behind somebody who walks. That number is dropped.
+        val seen=ObjectWatch(); seen.depth(wall(lens(),s,4.5f))
+        val spot=(0..2).map { seen.look(listOf(box(Thing.PERSON,1.5f)),lens(),s+it*s/10,s+it*s/10) }.last().single()
+        assertNull(spot.measured); assertEquals(1.5f,spot.inTheWay!!,.1f)
+        // Two pictures are enough close by, one never is.
+        val close=listOf(box(Thing.PERSON,1.8f))
+        val w=ObjectWatch()
+        w.look(close,lens(),s,s); assertNull(w.next(s,NearState.BLIND))
+        w.look(close,lens(),s+s/4,s+s/4)
+        val n=assertNotNull(w.next(s+s/4,NearState.BLIND))
+        assertEquals("Dikkat, önünde insan var",n.text); assertTrue(n.urgent)
+        w.spoken(s+s/4,n); assertNull(w.next(2*s,NearState.BLIND))
     }
     @Test fun anUnheardSentenceIsOfferedAgain() {
         val w=ObjectWatch()

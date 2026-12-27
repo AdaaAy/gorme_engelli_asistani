@@ -9,10 +9,10 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Runs the object model beside a walk on its own thread. It works at most a third of the time, so the surface model,
- * depth and beeps keep the processor. A failure ends only the names.
+ * Runs the object model beside a walk on its own thread. It works at most a third of the time, or two thirds
+ * while somebody is close, so the surface model, depth and beeps keep the processor. A failure ends only the names.
  */
-internal class Namer(finder:()->Finder,private val found:(List<Found>,Lens,Long,Long)->Unit,private val failed:(Throwable)->Unit) : Closeable {
+internal class Namer(finder:()->Finder,private val found:(List<Found>,Lens,Long,Long)->Boolean,private val failed:(Throwable)->Unit) : Closeable {
     private val worker=Executors.newSingleThreadExecutor()
     private val busy=AtomicBoolean()
     private val alive=AtomicBoolean(true)
@@ -31,7 +31,7 @@ internal class Namer(finder:()->Finder,private val found:(List<Found>,Lens,Long,
                     val boxes=model.value.find(f.rgb)
                     val took=now()-start
                     notBefore=start+maxOf(PERIOD,3*took)
-                    if(alive.get()) found(boxes,lens,f.frameTime,took/1_000_000)
+                    if(alive.get() && found(boxes,lens,f.frameTime,took/1_000_000) && thermal<2) notBefore=start+took*3/2
                 } catch(e:Exception) { stop(e) }
                 catch(e:LinkageError) { stop(e) }
                 finally { busy.set(false) }

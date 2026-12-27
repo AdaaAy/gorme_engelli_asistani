@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.adim.core.*
@@ -73,11 +74,6 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
 @Composable internal fun WalkScreen(ui:Ui,describe:()->Unit={},stop:()->Unit) {
     val face=face(ui)
     val note=note(ui,face)
-    // A hand on the lower edge must not end the warnings, because ending them on purpose is silent.
-    var armed by remember { mutableStateOf(false) }
-    fun end() { if(armed) stop() else armed=true }
-    LaunchedEffect(armed) { if(armed) { delay(5000); armed=false } }
-    BackHandler { end() }
     val alarm=face==Face.STOP
     Column(Modifier.fillMaxSize().background(ink)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -102,9 +98,18 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
             }
         }
         Line()
-        Zone(stringResource(if(armed) R.string.end_again else R.string.end),filled=armed,min=128.dp,live=armed,
-            note=if(armed) stringResource(R.string.end_running) else null,go=::end)
+        EndZone(128.dp,stop)
     }
+}
+
+/** A hand on the lower edge must not end the warnings, because ending them on purpose is silent. */
+@Composable internal fun EndZone(min:Dp,stop:()->Unit) {
+    var armed by remember { mutableStateOf(false) }
+    fun end() { if(armed) stop() else armed=true }
+    LaunchedEffect(armed) { if(armed) { delay(5000); armed=false } }
+    BackHandler { end() }
+    Zone(stringResource(if(armed) R.string.end_again else R.string.end),filled=armed,min=min,live=armed,
+        note=if(armed) stringResource(R.string.end_running) else null,go=::end)
 }
 
 @Composable internal fun EndScreen(ui:Ui,again:()->Unit,home:()->Unit) {

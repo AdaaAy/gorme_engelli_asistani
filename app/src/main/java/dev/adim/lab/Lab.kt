@@ -46,7 +46,9 @@ data class Ui(
     val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val quiet:Boolean=false,val nearPace:Long?=null,val loss:Loss?=null,val cut:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint(),
     /** Objects are named in this session, and the sentence said last. */
-    val names:Boolean=false,val named:String?=null
+    val names:Boolean=false,val named:String?=null,
+    /** The camera view of the walk, with the objects that are also named. */
+    val stage:Boolean=false,val spots:List<Spot> = emptyList()
 )
 
 private fun Mask.overlay(): Bitmap {
@@ -110,14 +112,15 @@ class Lab(private val activity: ComponentActivity,
         require(!options.scanTest || options.nearTest && !options.guiding)
         require(!options.pairDepth || options.nearTest && !options.scanTest && model==null)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
-        val naming=options.names && options.guiding && options.nearTest && finder!=null
+        val objects=options.guiding && options.nearTest && finder!=null
+        val naming=options.names && objects
         val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
-            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,names=naming,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
+            accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,stage=options.guiding && options.previewAR,nearTest=options.nearTest,names=naming,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
             monoStatus=if(options.monocular) "AR noktaları bekleniyor" else null)
         try {
-            val run = Run(model,ar,gpu,save,clip,options.copy(names=naming))
+            val run = Run(model,ar,gpu,save,clip,options.copy(names=naming,objects=objects))
             active = run
             activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             run.begin()
@@ -132,7 +135,7 @@ class Lab(private val activity: ComponentActivity,
         val summary=run?.review()
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ui.update { it.copy(running=false,cut=error!=null || interrupted,saving=run!=null,title=label, status="Görüntü donduruldu", error=error ?: it.error,
-            depth=null,scene=null,feedback=null,quality=null,preview=null,liveFrame=null,review=summary) }
+            depth=null,scene=null,feedback=null,quality=null,preview=null,liveFrame=null,spots=emptyList(),review=summary) }
         val snapshot=ui.value
         val outcome=when {
             error!=null || snapshot.error!=null -> Outcome.FAILED
@@ -240,10 +243,11 @@ class Lab(private val activity: ComponentActivity,
         @Volatile private var monitor:NearMonitor?=null
         fun truth(open:String) { monitor?.truth(open) }
         fun describe() { monitor?.describe() }
-        private val namer=if(options.names) Namer(requireNotNull(finder),{ found,lens,frame,took -> monitor?.objects(found,lens,frame,took) }) { e ->
+        private val namer=if(options.objects) Namer(requireNotNull(finder),{ found,lens,frame,took -> monitor?.objects(found,lens,frame,took) ?: false }) { e ->
             Log.e("AdimLab","Objects disabled",e)
             log.row("events","${now()},error_objects_${e.javaClass.simpleName}")
             monitor?.namesFailed=true
+            show { it.copy(spots=emptyList()) }
         } else null
         override fun scan(cloud:Cloud,processed:Boolean) { monitor?.scan(cloud,processed) }
         override fun near(processed:Boolean,frame:Long,stamp:Long,view:NearView) { monitor?.sample(processed,frame,stamp,view) }
@@ -349,7 +353,7 @@ class Lab(private val activity: ComponentActivity,
             val extras=buildMap {
                 if(monocular) put("DAV2",if(options.outdoor) "outdoor-238.onnx" else "dav2-q8.onnx")
                 if(options.pairDepth) { put("RELATIVE","dav2-q8.onnx"); put("OUTDOOR","outdoor-238.onnx") }
-                if(options.names && activity.hasObjectModel()) put("OBJECTS",OBJECT_MODEL)
+                if(options.objects && activity.hasObjectModel()) put("OBJECTS",OBJECT_MODEL)
                 if(mode.nn && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
@@ -365,7 +369,7 @@ class Lab(private val activity: ComponentActivity,
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
                     { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } },
                     { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } },
-                    { q -> show { it.copy(quiet=q) } },{ pace -> show { it.copy(nearPace=pace) } },{ loss -> show { it.copy(loss=loss) } },{ text -> show { it.copy(named=text) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
+                    { q -> show { it.copy(quiet=q) } },{ pace -> show { it.copy(nearPace=pace) } },{ loss -> show { it.copy(loss=loss) } },{ text -> show { it.copy(named=text) } },{ s -> show { it.copy(spots=s) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -496,7 +500,7 @@ class Lab(private val activity: ComponentActivity,
             trial?.offer(f,thermal)
             if(ui.value.quality?.issue==null) namer?.offer(f,thermal)
             if (model == null || disabled) {
-                show { it.copy(image=f.rgb, measuredAt=f.captured ?: f.arrival) }
+                show { it.copy(image=f.rgb, liveFrame=null, measuredAt=f.captured ?: f.arrival) }
                 return
             }
             if(options.previewAR) show { it.copy(liveFrame=f.rgb) }

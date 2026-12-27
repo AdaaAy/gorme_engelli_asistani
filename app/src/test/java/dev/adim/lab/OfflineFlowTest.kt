@@ -277,7 +277,7 @@ class OfflineFlowTest {
     private class Run3(val signals:List<String>,val events:List<String>,val said:List<String>,val ui:Ui)
     /** Main guidance with or without an offline Turkish voice. The surface model fails when [broken]. */
     private fun guided(voice:Boolean,volume:Int,broken:Boolean=false,dark:Boolean=false,steps:Int=30,
-                       finder:(()->dev.adim.lab.model.Finder)?=null,then:(Lab)->Unit={}):Run3 {
+                       finder:(()->dev.adim.lab.model.Finder)?=null,names:Boolean=true,then:(Lab)->Unit={}):Run3 {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity=controller.get()
         shadowOf(activity.getSystemService(android.os.VibratorManager::class.java).defaultVibrator).setHasVibrator(true)
@@ -294,7 +294,7 @@ class OfflineFlowTest {
             override fun close() {}
         }},finder=finder)
         try {
-            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            lab.start(Model.LIVE,true,false,false,options=Preferences(names=names).guidance(activity))
             await(lab) { sink!=null && lab.ui.value.engine=="test" }
             val tts=shadowOf(org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance())
             tts.onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
@@ -351,6 +351,18 @@ class OfflineFlowTest {
         assertTrue(r.ui.names)
         // Losing depth is still announced.
         assertEquals("Veri güvenilir değil. Durun ve çevreyi tarayın.",r.said.last())
+    }
+    /** Depth keeps saying that everything is far, as in the records of 27 December. */
+    @Test fun aPersonWhomDepthMissesStillGetsBeepsAndStop() {
+        for(names in listOf(true,false)) {
+            val r=guided(voice=true,volume=80,names=names,finder={ object:dev.adim.lab.model.Finder {
+                override fun find(source:Bitmap)=listOf(dev.adim.core.Found(dev.adim.core.Thing.PERSON,.8f,.1f,0f,.9f,1f))
+                override fun close() {}
+            } })
+            assertTrue(r.events.toString(),r.events.any { it.endsWith(",near_NEAR") } && r.events.any { it.endsWith(",halt_ON") })
+            assertTrue(r.said.toString(),"Dur" in r.said); assertTrue(r.signals.joinToString("\n"),r.signals.any { "tick_" in it })
+            if(!names) assertTrue(r.said.toString(),r.said.none { "insan" in it })
+        }
     }
     @Test fun aFailedObjectModelIsNamedOnceAndTheWalkGoesOn() {
         val r=guided(voice=true,volume=80,finder=finds(broken=true))

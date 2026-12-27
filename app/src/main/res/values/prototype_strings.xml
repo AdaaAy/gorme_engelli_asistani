@@ -50,7 +50,7 @@
     <string name="intro_hold">Tableti göğsünde tut</string>
     <string name="intro_hold_text">Dik tut, arka kamera önünü görsün. Başlarken tableti yavaşça yana kaydır. Yalnız döndürmek yetmez.</string>
     <string name="intro_sounds">İki sesi tanı</string>
-    <string name="intro_sounds_text">Yaklaşık bir buçuk metre içinde bir şey varsa bip duyarsın. Yaklaştıkça bip sıklaşır. Bir metre kadar kalınca uygulama \"Dur\" der.</string>
+    <string name="intro_sounds_text">Yaklaşık bir buçuk metre içinde bir şey varsa bip duyarsın. Yaklaştıkça bip sıklaşır. Bir metre kadar kalınca uygulama \"Dur\" der. Kalın iki ses, önünü göremediği anlamına gelir.</string>
     <string name="hear_beep">Bip sesini dinle</string>
     <string name="hear_beep_note">Yaklaşan bir engel gibi sıklaşır.</string>
     <string name="hear_stop">\"Dur\" sesini dinle</string>
@@ -96,14 +96,20 @@
     <string name="pick_notice">Birine dokununca konumun ve hedefin FOSSGIS rota sunucusuna gönderilir. Sunucu istekleri kaydeder.</string>
     <string name="reroute">Rotayı yenile</string>
     <string name="reroute_note">Rotadan çıkarsan konumun ve hedefin aynı sunucuya yeniden gönderilir.</string>
-    <string name="objects_stopped">Nesne tanıma durdu. Bip ve \"Dur\" sürüyor.</string>
+    <string name="objects_stopped">Nesne tanıma durdu. Yürüyen insanı kaçırabilirim.</string>
     <string name="describe">Çevremi anlat</string>
     <string name="describe_note">Çevreni dinlemek için bu alana dokun.</string>
     <string name="set_names">Nesne adları</string>
-    <string name="set_names_note">\"Önünde insan var\" gibi kısa cümleler söyler. Her nesneyi tanımaz. Bip ve \"Dur\" bundan bağımsız çalışır.</string>
+    <string name="set_names_note">\"Önünde insan var\" gibi kısa cümleler söyler. Her nesneyi tanımaz. Kapalıyken de bip ve \"Dur\" sürer.</string>
     <string name="set_rate">Konuşma hızı</string>
     <string name="rate_slow">Yavaş</string>
     <string name="rate_normal">Normal</string>
     <string name="rate_fast">Hızlı</string>
+    <string name="stage">Kameralı yürüyüş</string>
+    <string name="stage_note">Sunum için. Uyarılar aynı çalışır; kamera, zemin renkleri ve nesne kutuları da görünür. Görüntü kaydedilmez.</string>
+    <string name="camera_opening">Kamera açılıyor…</string>
+    <string name="camera_picture">Kamera görüntüsü, zemin renkleri ve tanınan nesneler</string>
+    <string name="key_walkway">Kaldırım</string>
+    <string name="key_road">Taşıt yolu</string>
     <string name="rate_sample">Hemen önünde insan var.</string>
 </resources>

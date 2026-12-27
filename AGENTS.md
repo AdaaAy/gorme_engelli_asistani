@@ -2,7 +2,7 @@
 
 Güncel prototip aşaması: Adım Lab (`app/`, `core/`)
 üzerinde tek semantik segmentasyon + derinlik + GPS + ses geliştirilir
-(ADR 0012). Ayrı nesne modeli/V3 entegrasyonu durduruldu; yalnız nesne adı söyleyen YOLO26n istisnadır (ADR 0022). Ana `android/`
+(ADR 0012). Ayrı nesne modeli/V3 entegrasyonu durduruldu; yalnız nesne adı söyleyen ve yürüyen insan için bip ekleyen YOLO26n istisnadır (ADR 0022, 0023). Ana `android/`
 uygulaması ve önceki deneyler korunur; yeni uygulama veya eğitim başlatılmaz.
 
 Bu depo, görme engelli kullanıcılar için Android yürüyüş ve yolculuk asistanıdır. Güncel iş, yürürken engel uyarısı ve GPS rota tarifidir. ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır (ADR 0013). Kapsam kararları `docs/adr/` içindedir. Ayrıntılı mimari ve güvenlik kuralları için `CLAUDE.md` geçerlidir.
