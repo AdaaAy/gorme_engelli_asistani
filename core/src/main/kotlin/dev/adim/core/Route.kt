@@ -33,7 +33,8 @@ data class RouteHint(val state:RouteState=RouteState.LOCAL,val aim:Int?=null,
     val canGuide get() = state==RouteState.LOCAL || (state==RouteState.FOLLOW && aim!=null)
 }
 
-class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = emptyList(),val partial:Boolean=false) {
+class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = emptyList(),val partial:Boolean=false,
+                val google:Boolean=false, maneuvers:Map<Int,Int> = emptyMap()) {
     val line=points.toList()
     private val offsets=DoubleArray(line.size)
     init {
@@ -58,7 +59,11 @@ class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = em
             if(d<2 || length-d<2) continue
             val a=at(d-4); val b=at(d+4)
             if(a.distance(line[i])<1.5 || b.distance(line[i])<1.5) continue
-            val angle=signedDegrees(line[i].bearing(b)-a.bearing(line[i])).roundToInt()
+            val measured=signedDegrees(line[i].bearing(b)-a.bearing(line[i])).roundToInt()
+            // A named turn can be gentle. Never announce a turn contradicting the geometry.
+            val requested=maneuvers[i]
+            if(requested!=null && (requested==0 || measured*requested<0 && abs(measured)>=25)) continue
+            val angle=if(requested!=null && abs(measured)<40) requested else measured
             if(abs(angle)<(if(i in chosen) 25 else 40)) continue
             val prev=lastOrNull()
             if(prev!=null && d-offsets[prev.first]<5) {

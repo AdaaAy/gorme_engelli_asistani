@@ -7,6 +7,9 @@ numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 
 ## Deney dalı
 
+`deney/adim-google-transit` üzerindeki [Adım Rota kurulumu ve sınırları](adr/0026-google-transit.md)
+Google Routes ve yerel ESHOT arasında seçim sunar. Google bağlantısı yalnız deneme sürümünde açılır.
+
 `deney/adim-eshot` üzerindeki [Adım ESHOT deneyi](adr/0025-eshot-deneyi.md) ayrı uygulama kimliği kullanır.
 Aşağıdaki kapsam ana ürüne aittir.
 

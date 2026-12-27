@@ -156,7 +156,8 @@ import kotlin.math.roundToInt
     status?.let { Text(it,color=colors.error) }
 }
 
-@Composable internal fun Attribution() {
+@Composable internal fun Attribution(google:Boolean=false) {
+    if(google) { GoogleCredit(); return }
     val opener=LocalUriHandler.current
     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         TextButton(onClick={runCatching { opener.openUri("https://www.openstreetmap.org/copyright") }}) {

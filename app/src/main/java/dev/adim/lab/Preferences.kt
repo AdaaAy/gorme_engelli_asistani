@@ -30,7 +30,8 @@ internal data class Preferences(
     val names:Boolean=true,
     val rate:Float=1f,
     /** Ask by voice on the home screen whether to start. */
-    val ask:Boolean=true
+    val ask:Boolean=true,
+    val routing:Routing=Routing.LOCAL
 ) {
     val corridor get()=Settings(bodyWidth=width/100f)
     val feedback get()=Feedback(speech,true,vibration,rate)
@@ -46,6 +47,7 @@ internal data class Preferences(
             putBoolean("names",names)
             putFloat("rate",rate)
             putBoolean("ask",ask)
+            putString("routing",routing.name)
         }
     }
     companion object {
@@ -55,7 +57,8 @@ internal data class Preferences(
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
                 p.getBoolean("speech",true),p.getBoolean("vibration",true),
                 p.getBoolean("welcomed",false),p.getBoolean("observer",false),
-                p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f,p.getBoolean("ask",true))
+                p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f,p.getBoolean("ask",true),
+                Routing.entries.firstOrNull { it.name==p.getString("routing",null) } ?: Routing.LOCAL)
         }
     }
 }

@@ -13,11 +13,11 @@ android {
     compileSdk = 36
     buildToolsVersion = "36.0.0"
     defaultConfig {
-        applicationId = "dev.adim.lab.eshot"
+        applicationId = "dev.adim.lab.transit"
         minSdk = 28
         targetSdk = 36
         versionCode = 38
-        versionName = "0.13.0-eshot.1"
+        versionName = "0.13.0-transit.1"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

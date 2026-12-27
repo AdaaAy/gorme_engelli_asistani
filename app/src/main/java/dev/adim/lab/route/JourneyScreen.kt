@@ -48,14 +48,21 @@ import kotlin.math.roundToInt
             if(trip.demo) Text(stringResource(R.string.bus_simulation),color=tactile)
             Text(trip.target.title,style=MaterialTheme.typography.titleLarge)
             if(error!=null) Body(error,color=MaterialTheme.colorScheme.error)
+            val vehicle=trip.vehicle
+            if(trip.network!=null || trip.path?.google==true) {
+                if(vehicle!=null && trip.leg!=Leg.LAST_WALK) Body(vehicle.title(),color=tactile)
+                if(trip.index>0 && trip.leg==Leg.TO_STOP) Body(stringResource(R.string.g_change))
+                GoogleCredit()
+            }
             if(r!=null && trip.leg!=Leg.LAST_WALK) {
                 Body(stringResource(R.string.bus_line,r.line,r.direction),color=tactile)
                 if(trip.index>0) Body(stringResource(R.string.bus_change))
             }
             when(trip.leg) {
                 Leg.TO_STOP,Leg.LAST_WALK,Leg.GPS_WALK -> WalkLeg(trip,ar,prefs,launchWalk,change,finish) { replan=it }
-                Leg.WAIT -> Waiting(trip,prefs,change) { replan=it }
-                Leg.RIDE -> OnBus(trip,prefs,change)
+                Leg.WAIT -> if(vehicle!=null) VehicleWait(trip,prefs,change) { replan=it }
+                    else Waiting(trip,prefs,change) { replan=it }
+                Leg.RIDE -> if(vehicle!=null) VehicleRide(trip,prefs,change) else OnBus(trip,prefs,change)
             }
             Line()
             Zone(stringResource(R.string.bus_end),min=72.dp) { cancel=true }
@@ -68,9 +75,12 @@ import kotlin.math.roundToInt
     val ctx=LocalContext.current
     val stop=trip.leg==Leg.TO_STOP
     val ride=trip.ride
-    val label=if(stop) stringResource(R.string.bus_stop_label,ride!!.start.name,ride.start.code) else trip.target.title
+    val vehicle=trip.vehicle
+    val google=trip.network!=null || trip.path?.google==true
+    val label=if(stop) vehicle?.board?.name ?: stringResource(R.string.bus_stop_label,ride!!.start.name,ride.start.code) else trip.target.title
     val heading=stringResource(if(stop) R.string.bus_to_stop else R.string.bus_to_target,label)
     BigTitle(heading)
+    if(stop && vehicle!=null) Body(vehicle.description(ctx))
     if(stop && ride!=null) {
         Body(stringResource(R.string.bus_board_note,ride.time(ride.departure),ride.end.name))
         if(!trip.demo && Instant.now().epochSecond>ride.departure) Body(stringResource(R.string.bus_late),color=tactile)
@@ -78,6 +88,9 @@ import kotlin.math.roundToInt
     var fix by remember { mutableStateOf<Fix?>(null) }
     var tick by remember { mutableLongStateOf(now()) }
     var path by remember { mutableStateOf(trip.path) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var failedNotice by remember { mutableStateOf<Int?>(null) }
+    var manual by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf(trip.leg==Leg.GPS_WALK) }
@@ -112,14 +125,23 @@ import kotlin.math.roundToInt
                 } finally { voice?.close() }
             }
         }
-        LaunchedEffect(here!=null,resumed,problem,path,distance!=null && distance<25) {
-            if(resumed && !problem && path==null && here!=null && distance!=null && distance>=25) {
+        LaunchedEffect(here!=null,resumed,problem,distance!=null && distance<25,refresh) {
+            if((if(google) refresh>0 else path==null) && resumed && !problem && here!=null && distance!=null && distance>=25) {
                 pending=true
                 try {
                     delay(1600)
                     val start=fix?.takeIf { it.usable(now()) }?.point ?: return@LaunchedEffect
-                    path=withContext(Dispatchers.IO) { FootService.fetch(start,destination,nearbyEndpoint=trip.leg==Leg.LAST_WALK) }
+                    val replacement=withContext(Dispatchers.IO) {
+                        if(google) RouteAccess.walk(start,destination)
+                        else FootService.fetch(start,destination,nearbyEndpoint=trip.leg==Leg.LAST_WALK)
+                    }
+                    if(google) {
+                        // Commit only a complete replacement, retaining the original on error or cancellation.
+                        refresh=0
+                        change(trip.copy(path=replacement))
+                    } else path=replacement
                 } catch(e:CancellationException) { throw e }
+                catch(e:RouteProblem) { failedNotice=e.notice; problem=true }
                 catch(_:Exception) { problem=true }
                 finally { pending=false }
             }
@@ -127,7 +149,8 @@ import kotlin.math.roundToInt
         if(distance==null) Body(stringResource(R.string.gps_wait))
         else Body(stringResource(R.string.bus_distance,distance.roundToInt()))
         if(pending) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if(problem) Body(stringResource(R.string.bus_path_fail),color=tactile)
+        if(problem) Body(stringResource(failedNotice ?: R.string.bus_path_fail),
+            Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tactile)
         val walk=path
         val gap=walk?.line?.last()?.distance(destination) ?: 0.0
         val note=if(gap>25) stringResource(R.string.bus_gap,gap.roundToInt()) else null
@@ -143,23 +166,40 @@ import kotlin.math.roundToInt
             Zone(stringResource(R.string.bus_gps_walk),note=stringResource(R.string.bus_no_ar),
                 filled=ar==ArStatus.CAMERA) { active=true }
         }
-        if(problem || walk!=null && (active || here!=null && here.point.distance(walk.line.first())>25))
-            Zone(stringResource(R.string.bus_new_path),min=70.dp) { path=null; active=false; problem=false }
-        val short=stop && walk!=null && ride!=null &&
-            Instant.now().epochSecond+walk.length.toLong()+45>ride.departure
+        val stale=walk!=null && here!=null && here.point.distance(walk.line.first())>25
+        if(google && !active && (walk==null || stale)) Body(stringResource(R.string.g_verify_path),color=tactile)
+        if(!pending && (!google || (distance ?: 0.0)>=25) && (problem || walk!=null && (active || stale) || google && walk==null))
+            Zone(stringResource(R.string.bus_new_path),min=70.dp) {
+                if(google) refresh++ else { path=null; active=false }
+                problem=false
+                failedNotice=null
+            }
+        val departure=ride?.departure ?: vehicle?.departure
+        val short=stop && walk!=null && departure!=null &&
+            Instant.now().epochSecond+walk.length.toLong()+45>departure
         if(short) Body(stringResource(R.string.bus_time_gap),color=tactile)
-        if(stop && here!=null && !active)
+        if((stop || trip.network!=null) && here!=null && !active)
             Zone(stringResource(R.string.bus_retry_plan),min=72.dp) { replan(here.point) }
-        if(!active) Announce(note ?: if(short) stringResource(R.string.bus_time_gap) else heading,prefs)
+        if(!active) Announce(when {
+            problem -> stringResource(failedNotice ?: R.string.bus_path_fail)
+            google && (walk==null || stale) -> stringResource(R.string.g_verify_path)
+            note!=null -> note
+            short -> stringResource(R.string.bus_time_gap)
+            else -> heading
+        },prefs)
     } else Body(stringResource(R.string.bus_sim_walk))
-    val close=trip.demo || distance!=null && distance<65
+    if(google && stop && distance==null) {
+        Body(stringResource(R.string.g_no_fix))
+        Zone(stringResource(R.string.g_manual),min=72.dp) { manual=true }
+    }
+    val close=trip.demo || distance!=null && distance<65 || google && distance==null && manual
     if(stop) {
         Zone(stringResource(R.string.bus_at_stop),enabled=close,filled=close,note=stringResource(R.string.bus_at_note)) {
             change(trip.copy(leg=Leg.WAIT,path=null))
         }
         if(!close) Body(stringResource(R.string.bus_too_far))
     } else Zone(stringResource(R.string.bus_done),go=finish)
-    if(!trip.demo) Attribution()
+    if(!trip.demo && !google) Attribution()
 }
 
 @Composable private fun Waiting(trip:Trip,prefs:Preferences,change:(Trip)->Unit,replan:(Geo)->Unit) {
@@ -233,15 +273,15 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable private fun ConfirmTravel(text:String,prefs:Preferences,allowed:Boolean,back:()->Unit,yes:()->Unit) {
+@Composable internal fun ConfirmTravel(text:String,prefs:Preferences,allowed:Boolean,back:()->Unit,yes:()->Unit) {
     var done by remember { mutableStateOf(false) }
     val currentAllowed by rememberUpdatedState(allowed)
     val action by rememberUpdatedState(yes)
     if(!done && prefs.ask && prefs.speech && allowed)
         AskWalk(prefs.rate,{ done=true },text,back) { if(currentAllowed) action() }
-    AlertDialog(onDismissRequest=back,title={ Text(text) },confirmButton={
-        TextButton(enabled=allowed,onClick=yes) { Text(stringResource(R.string.bus_confirm)) }
-    },dismissButton={TextButton(onClick=back) { Text(stringResource(R.string.bus_cancel)) }})
+    AlertDialog(onDismissRequest=back,text={ Text(text,Modifier.verticalScroll(rememberScrollState())) },confirmButton={
+        TextButton(enabled=allowed,onClick=yes,modifier=Modifier.heightIn(min=52.dp)) { Text(stringResource(R.string.bus_confirm)) }
+    },dismissButton={TextButton(onClick=back,modifier=Modifier.heightIn(min=52.dp)) { Text(stringResource(R.string.bus_cancel)) }})
 }
 
 @Composable private fun OnBus(trip:Trip,prefs:Preferences,change:(Trip)->Unit) {

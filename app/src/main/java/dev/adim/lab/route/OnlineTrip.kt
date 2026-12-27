@@ -1,0 +1,128 @@
+package dev.adim.lab.route
+
+import android.Manifest
+import android.content.Context
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
+import dev.adim.core.*
+import dev.adim.lab.*
+import dev.adim.lab.R
+import dev.adim.lab.model.now
+import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.roundToInt
+
+private val clock=DateTimeFormatter.ofPattern("HH:mm",Locale.ROOT).withZone(izmirZone)
+private fun time(s:Long)=clock.format(Instant.ofEpochSecond(s))
+internal fun VehicleLeg.title()=listOf(vehicle,line).filter { it.isNotBlank() }.joinToString(" ")
+internal fun VehicleLeg.description(ctx:Context):String {
+    val direction=direction.ifBlank { ctx.getString(R.string.g_unknown) }
+    return ctx.getString(R.string.g_board_line,title(),direction,board.name,time(departure),exit.name,time(arrival))+
+        (count?.let { ctx.getString(R.string.g_count,it) } ?: "")
+}
+
+@Composable internal fun OnlineOptions(routes:List<TransitRoute>,target:Destination,prefs:Preferences,choose:(Trip)->Unit) {
+    val ctx=LocalContext.current
+    var confirm by remember(routes) { mutableStateOf<TransitRoute?>(null) }
+    GoogleCredit()
+    Body(stringResource(R.string.g_estimates))
+    for((i,route) in routes.withIndex()) {
+        val label=route.vehicles.joinToString(" → ") { it.title() }
+        val summary=buildList {
+            for((j,v) in route.vehicles.withIndex()) {
+                val walk=v.approach
+                if(walk!=null) add(ctx.getString(if(j==0) R.string.g_first_walk else R.string.g_transfer,walk.length.roundToInt()))
+                else if(j>0) add(ctx.getString(R.string.g_nearby))
+                add(v.description(ctx))
+            }
+            route.lastWalk?.let { add(ctx.getString(R.string.g_last_walk,it.length.roundToInt())) }
+            addAll(route.warnings)
+        }.joinToString("\n")
+        if(i==0 && confirm==null) {
+            Announce(ctx.getString(R.string.bus_best,summary),prefs)
+            if(prefs.ask && prefs.speech) Zone(stringResource(R.string.bus_ask_voice),min=72.dp) { confirm=route }
+        }
+        Zone(label,note=summary,filled=i==0) { confirm=route }
+        if(confirm===route) ConfirmTravel(summary+" "+stringResource(R.string.bus_plan_question),prefs,true,{confirm=null}) {
+            choose(Trip.start(target,route))
+        }
+        val agencies=route.vehicles.flatMap { it.agencies }.distinct().filter(String::isNotBlank)
+        if(agencies.isNotEmpty()) Body(agencies.joinToString("\n"))
+        Line()
+    }
+}
+
+@Composable internal fun VehicleWait(trip:Trip,prefs:Preferences,change:(Trip)->Unit,replan:(Geo)->Unit) {
+    val ctx=LocalContext.current
+    val vehicle=requireNotNull(trip.vehicle)
+    var fix by remember { mutableStateOf<Fix?>(null) }
+    var tick by remember { mutableLongStateOf(now()) }
+    var confirm by remember { mutableStateOf(false) }
+    var warning by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf(false) }
+    LifecycleStartEffect(Unit) {
+        val source=Gps(ctx) { fix=it }
+        source.start(ctx)
+        onStopOrDispose { source.close(); fix=null }
+    }
+    LaunchedEffect(Unit) { while(true) { tick=now(); delay(750) } }
+    val here=fix?.takeIf { it.usable(tick) }
+    val near=here!=null && here.point.distance(vehicle.board.point)<=85
+    val info=vehicle.description(ctx)
+    BigTitle(vehicle.board.name)
+    Body(info)
+    if(!confirm) Announce(info,prefs)
+    Body(stringResource(R.string.g_check))
+    if(Instant.now().epochSecond>vehicle.departure) Body(stringResource(R.string.bus_late),color=tactile)
+    if(here==null) {
+        Body(stringResource(R.string.g_no_fix))
+        Zone(stringResource(R.string.g_manual),min=72.dp) { manual=true }
+    } else if(!near) Body(stringResource(R.string.bus_board_gps),color=tactile)
+    val allowed=near || here==null && manual
+    fun begin() {
+        val riding=trip.copy(leg=Leg.RIDE)
+        if(RideService.begin(ctx,riding)) change(riding) else warning=true
+    }
+    val notify=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { begin() }
+    if(warning) Body(stringResource(R.string.bus_track_error),color=tactile)
+    Zone(stringResource(R.string.g_boarded),filled=allowed,enabled=allowed) { confirm=true }
+    if(here!=null) Zone(stringResource(R.string.bus_retry_plan),min=72.dp) { replan(here.point) }
+    if(confirm) ConfirmTravel(stringResource(R.string.g_confirm,info),prefs,allowed,{confirm=false}) {
+        confirm=false
+        if(Build.VERSION.SDK_INT>=33) notify.launch(Manifest.permission.POST_NOTIFICATIONS) else begin()
+    }
+}
+
+@Composable internal fun VehicleRide(trip:Trip,prefs:Preferences,change:(Trip)->Unit) {
+    val ctx=LocalContext.current
+    val v=requireNotNull(trip.vehicle)
+    val status by RideService.progress.collectAsState()
+    var confirm by remember { mutableStateOf(false) }
+    BigTitle(stringResource(R.string.bus_alight,v.exit.name))
+    Body(vehicleMessage(ctx,v,status),Modifier.semantics { liveRegion=LiveRegionMode.Polite },tactile)
+    Body(stringResource(R.string.g_limits))
+    if(status==null) Zone(stringResource(R.string.bus_return_stop)) { change(trip.copy(leg=Leg.WAIT)) }
+    Zone(stringResource(R.string.g_left),min=92.dp) { confirm=true }
+    if(confirm) ConfirmTravel(stringResource(R.string.g_left_confirm,v.exit.name),prefs,true,{confirm=false}) {
+        RideService.end(ctx)
+        change(trip.alighted())
+    }
+}
+
+internal fun vehicleMessage(ctx:Context,v:VehicleLeg,status:RideProgress?):String=when(status?.status) {
+    null -> ctx.getString(R.string.bus_track_error)
+    RideStatus.UNCERTAIN -> ctx.getString(R.string.ride_unsure)
+    RideStatus.NEAR_TARGET -> ctx.getString(R.string.g_near,v.exit.name)
+    RideStatus.PREPARE -> ctx.getString(R.string.g_prepare,v.exit.name)
+    else -> ctx.getString(R.string.g_tracking,v.title(),v.exit.name,time(v.arrival))
+}

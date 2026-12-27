@@ -69,12 +69,23 @@ object BusData {
 enum class Leg { TO_STOP, WAIT, RIDE, LAST_WALK, GPS_WALK }
 
 data class Trip(val target:Destination,val plan:BusPlan?,val leg:Leg,val index:Int=0,
-                val path:FootRoute?=null,val demo:Boolean=false) {
+                val path:FootRoute?=null,val demo:Boolean=false,val network:TransitRoute?=null) {
+    init { require(network==null || plan==null && !demo && index in network.vehicles.indices) }
+    val vehicle get()=network?.vehicles?.get(index)
     val ride get()=plan?.rides?.get(index)
-    val destination get()=if(leg==Leg.TO_STOP) requireNotNull(ride).start.point else target.point
+    val destination get()=if(leg==Leg.TO_STOP) vehicle?.board?.point ?: requireNotNull(ride).start.point else target.point
     fun alighted():Trip {
         check(leg==Leg.RIDE)
+        if(network!=null) {
+            val next=network.vehicles.getOrNull(index+1)
+            return if(next==null) copy(leg=Leg.LAST_WALK,path=network.lastWalk)
+            else copy(index=index+1,leg=Leg.TO_STOP,path=next.approach)
+        }
         return if(index+1<requireNotNull(plan).rides.size) copy(index=index+1,leg=Leg.WAIT,path=null)
         else copy(leg=Leg.LAST_WALK,path=null)
+    }
+    companion object {
+        fun start(target:Destination,route:TransitRoute)=
+            Trip(target,null,Leg.TO_STOP,path=route.vehicles.first().approach,network=route)
     }
 }

@@ -46,7 +46,9 @@ import kotlin.math.roundToInt
 }
 
 @Composable internal fun BusOffer(origin:Geo,target:Destination,foot:FootRoute?,prefs:Preferences,
-                                 decline:()->Unit,choose:(Trip)->Unit,demo:Boolean=false,replan:Boolean=false) {
+                                 decline:()->Unit,choose:(Trip)->Unit,demo:Boolean=false,replan:Boolean=false,
+                                 walkFallback:Int?=null,
+                                 remote:(Geo,Geo)->List<TransitRoute> = RouteAccess::transit) {
     val ctx=LocalContext.current
     val resources=LocalResources.current
     val pad=Modifier.padding(horizontal=22.dp)
@@ -55,25 +57,45 @@ import kotlin.math.roundToInt
     var confirmPlan by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var options by remember { mutableStateOf<List<BusPlan>?>(null) }
+    var network by remember { mutableStateOf<List<TransitRoute>?>(null) }
+    var fallback by remember { mutableStateOf<Int?>(null) }
+    val provider=if(demo) Routing.LOCAL else prefs.routing
     var error by remember { mutableStateOf<String?>(null) }
     BackHandler(onBack=decline)
     val question=when {
         demo -> stringResource(R.string.bus_simulation)
+        provider.network && foot!=null -> stringResource(R.string.g_ask,target.title,foot.length.roundToInt())
+        provider.network -> stringResource(R.string.g_ask_no_walk)
         foot!=null -> stringResource(R.string.bus_ask,target.title,foot.length.roundToInt())
         else -> stringResource(R.string.bus_ask_no_walk,target.title)
     }
     if(!agreed) {
         if(!asked && prefs.ask && prefs.speech) AskWalk(prefs.rate,{asked=true},question,decline) { agreed=true }
         BigTitle(question,pad)
-        Zone(stringResource(R.string.bus_yes),filled=true) { agreed=true }
+        walkFallback?.let { Body(if(foot!=null) stringResource(R.string.g_walk_fallback,stringResource(it)) else stringResource(it),pad) }
+        Zone(stringResource(if(provider.network) R.string.g_yes else R.string.bus_yes),filled=true) { agreed=true }
         Zone(stringResource(if(foot!=null) R.string.bus_no else R.string.bus_cancel),go=decline)
-        Body(stringResource(R.string.bus_privacy),pad)
+        Body(stringResource(if(provider.network) R.string.g_consent else R.string.bus_privacy),pad)
+        if(foot?.google==true) GoogleCredit()
         return
     }
     LaunchedEffect(attempt) {
         options=null
+        network=null
+        fallback=null
+        confirmPlan=false
         error=null
         try {
+            if(provider.network) {
+                val selected=withContext(Dispatchers.IO) {
+                    plan<List<TransitRoute>?>(provider,{
+                        remote(origin,target.point).also { if(it.isEmpty()) throw RouteProblem(R.string.g_no_transit) }
+                    },{ null })
+                }
+                fallback=selected.fallback
+                network=selected.result
+                if(network!=null) return@LaunchedEffect
+            }
             val time=if(demo) LocalDateTime.of(2026,12,28,8,0).atZone(izmirZone) else ZonedDateTime.now(izmirZone)
             val table=withContext(Dispatchers.IO) { BusData.load(ctx.applicationContext) }
             if(!table.covers(time.toLocalDate())) error=resources.getString(R.string.bus_expired)
@@ -83,16 +105,20 @@ import kotlin.math.roundToInt
                 if(found.isEmpty()) error=resources.getString(R.string.bus_none)
             }
         } catch(e:CancellationException) { throw e }
+        catch(e:RouteProblem) { error=resources.getString(e.notice) }
         catch(_:Exception) { error=resources.getString(R.string.bus_unavailable) }
     }
     val plans=options
     if(demo) Body(question,pad)
-    BigTitle(stringResource(R.string.bus_options),pad)
+    BigTitle(stringResource(if(provider.network) R.string.g_options else R.string.bus_options),pad)
+    val notice=fallback?.let { stringResource(R.string.g_fallback,stringResource(it)) }
+    if(notice!=null) Body(notice,pad.semantics { liveRegion=LiveRegionMode.Polite })
     when {
         error!=null -> {
             Body(error!!,pad)
-            Announce(error!!,prefs)
+            Announce(listOfNotNull(notice,error).joinToString(" "),prefs)
         }
+        network!=null -> OnlineOptions(network!!,target,prefs,choose)
         plans==null -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Body(stringResource(R.string.bus_loading),pad) }
         else -> {
             Body(stringResource(R.string.bus_estimates),pad)
@@ -107,7 +133,7 @@ import kotlin.math.roundToInt
                     resources.getString(R.string.bus_plan,it.time(it.departure),it.start.name,it.start.code,it.line,it.direction,it.end.name,it.time(it.arrival))
                 }
                 val detail=resources.getString(R.string.bus_legs,plan.before,rows,plan.after)
-                if(i==0 && !confirmPlan) Announce(resources.getString(R.string.bus_best,detail),prefs)
+                if(i==0 && !confirmPlan) Announce(listOfNotNull(notice,resources.getString(R.string.bus_best,detail)).joinToString(" "),prefs)
                 if(i==0 && confirmPlan) {
                     val question=resources.getString(R.string.bus_best,detail)+" "+stringResource(R.string.bus_plan_question)
                     AskWalk(prefs.rate,{ confirmPlan=false },question,{ confirmPlan=false }) {
@@ -121,7 +147,7 @@ import kotlin.math.roundToInt
             }
         }
     }
-    if(!demo && (error!=null || plans!=null)) Zone(stringResource(R.string.bus_retry),min=76.dp) { attempt++ }
+    if(!demo && (error!=null || plans!=null || network!=null)) Zone(stringResource(R.string.bus_retry),min=76.dp) { attempt++ }
     Zone(stringResource(if(foot!=null) R.string.bus_back_walk else R.string.bus_cancel),min=90.dp,go=decline)
-    Body(stringResource(R.string.bus_sources),pad)
+    if(!provider.network || fallback!=null) Body(stringResource(R.string.bus_sources),pad)
 }

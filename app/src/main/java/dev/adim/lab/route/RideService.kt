@@ -18,7 +18,7 @@ internal class RideService:Service() {
     companion object {
         private const val CHANNEL="bus.stops"
         private const val ID=412
-        private const val CANCEL="dev.adim.lab.eshot.STOP"
+        private const val CANCEL="dev.adim.lab.transit.STOP"
         var active:Trip?=null
             private set
         val progress=MutableStateFlow<RideProgress?>(null)
@@ -62,33 +62,37 @@ internal class RideService:Service() {
             return START_NOT_STICKY
         }
         owner=trip
-        val ride=requireNotNull(trip.ride)
+        val ride=trip.ride
+        val vehicle=trip.vehicle
+        fun message(p:RideProgress)=if(vehicle!=null) vehicleMessage(this,vehicle,p)
+            else rideMessage(this,requireNotNull(ride),p)
         handler.removeCallbacksAndMessages(null)
         gps?.close(); speech?.close(); last=null
         try {
             manager.createNotificationChannel(NotificationChannel(CHANNEL,getString(R.string.ride_notification),NotificationManager.IMPORTANCE_LOW))
-            val note=notification(getString(R.string.ride_start,ride.line,ride.end.name))
+            val note=notification(message(RideProgress()))
             if(Build.VERSION.SDK_INT>=29) startForeground(ID,note,ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
             else startForeground(ID,note)
             val prefs=Preferences.load(this)
             speech=if(prefs.speech) Reader(this,prefs.rate) else null
-            val tracker=StopProgress(ride.stops)
+            val tracker=ride?.let { StopProgress(it.stops) }
+            val endpoint=vehicle?.let { ExitWatch(it.exit.point) }
             gps=Gps(this) { last=it }
             check(gps!!.start(this))
             val started=now()
-            speech?.say(getString(R.string.ride_start,ride.line,ride.end.name))
+            speech?.say(message(RideProgress()))
             handler.post(object:Runnable {
                 private var previous:RideProgress?=null
                 override fun run() {
                     if(active!==trip) return
                     val t=now()
                     val current=if(last==null && t-started<8_000_000_000L) RideProgress()
-                        else tracker.update(last,t)
+                        else endpoint?.update(last,t) ?: requireNotNull(tracker).update(last,t)
                     if(previous!=current) {
-                        val text=rideMessage(this@RideService,ride,current)
+                        val text=message(current)
                         progress.value=current
                         if(current.status!=RideStatus.WAITING && (current.status!=RideStatus.TRACKING ||
-                            previous?.status!=RideStatus.TRACKING || ride.stops.lastIndex-current.index==3))
+                            previous?.status!=RideStatus.TRACKING || ride!=null && ride.stops.lastIndex-current.index==3))
                             speech?.say(text)
                         runCatching { manager.notify(ID,notification(text)) }
                         previous=current
