@@ -16,8 +16,8 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 38
-        versionName = "0.13.0"
+        versionCode = 39
+        versionName = "0.14.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -95,6 +95,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("com.google.ar:core:1.54.0")
+    // The Latin model is inside the app, so reading works offline.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     if (sanpoHost) testRuntimeOnly("com.microsoft.onnxruntime:onnxruntime:1.22.0")
     testImplementation("org.robolectric:robolectric:4.16.1")

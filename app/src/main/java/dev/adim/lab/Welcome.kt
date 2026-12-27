@@ -32,10 +32,13 @@ import kotlinx.coroutines.*
     Text(text,modifier.semantics { heading() },fontSize=40.sp,lineHeight=46.sp,fontWeight=FontWeight.Black)
 
 /** Reads the introduction aloud. It stays silent with a screen reader, which reads the same text. */
-internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=VoiceChoice.load(ctx),private val done:(()->Unit)?=null):Closeable {
+internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=VoiceChoice.load(ctx),private val done:(()->Unit)?=null,
+                      private val mute:(()->Unit)?=null):Closeable {
     private val screenReader=ctx.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled==true
     private var ready=false
-    private var waiting:String?=null
+    private var waiting:List<String>?=null
+    /** Only the end of the newest text counts as done. */
+    private var turn=0
     private var tts:TextToSpeech?=null
     init {
         tts=speechEngine(ctx,choice) { status ->
@@ -46,16 +49,27 @@ internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=V
             if(ready && done!=null) engine?.setOnUtteranceProgressListener(object:UtteranceProgressListener() {
                 private val main=Handler(Looper.getMainLooper())
                 override fun onStart(id:String?) {}
-                override fun onDone(id:String?) { main.post(done) }
+                override fun onDone(id:String?) { main.post { ended(id) } }
                 // An unheard sentence must not hold up what follows it.
-                @Deprecated("Deprecated in Java") override fun onError(id:String?) { main.post(done) }
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) { main.post { ended(id) } }
             })
+            if(!ready) mute?.invoke()
             waiting?.let(::now)
         }
     }
-    private fun now(text:String) { waiting=null; if(ready) tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"welcome") }
+    private fun ended(id:String?) { if(id=="end-$turn") done?.invoke() }
+    private fun now(parts:List<String>) {
+        waiting=null
+        if(!ready) return
+        turn++
+        parts.forEachIndexed { i,part ->
+            tts?.speak(part,if(i==0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,if(i==parts.lastIndex) "end-$turn" else "part-$turn")
+        }
+    }
     fun read(text:String) { if(!screenReader) say(text) }
-    fun say(text:String):Boolean { if(ready) now(text) else waiting=text; return ready }
+    fun say(text:String)=sayAll(listOf(text))
+    /** A long text goes in parts, because engines limit the length of one. */
+    fun sayAll(parts:List<String>):Boolean { if(ready) now(parts) else waiting=parts; return ready }
     fun stop() { waiting=null; tts?.stop() }
     override fun close() { waiting=null; tts?.shutdown(); tts=null }
 }
