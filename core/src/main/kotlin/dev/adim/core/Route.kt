@@ -17,6 +17,7 @@ data class Heading(val degrees:Double,val time:Long)
 enum class RouteState(val label:String) {
     LOCAL("Yerel deney"), FIX("Güncel ve hassas GPS bekleniyor"), COMPASS("Pusula doğrulanamadı"),
     FOLLOW("Rota izleniyor"), OFF("Rotadan uzaklaşıldı"), ARRIVAL("Hedef yakınında"),
+    PATH_END("Haritadaki yol bitti. Hedefe kalan bölüm için tarif yok."),
     ALIGN("Rota görüş alanı dışında"), LOST("Konum tutarsız"), DENIED("Konum izni veya GPS kapalı")
 }
 data class Turn(val index:Int,val delta:Int,val distance:Double) {
@@ -32,7 +33,7 @@ data class RouteHint(val state:RouteState=RouteState.LOCAL,val aim:Int?=null,
     val canGuide get() = state==RouteState.LOCAL || (state==RouteState.FOLLOW && aim!=null)
 }
 
-class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = emptyList()) {
+class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = emptyList(),val partial:Boolean=false) {
     val line=points.toList()
     private val offsets=DoubleArray(line.size)
     init {
@@ -148,7 +149,8 @@ class RouteTracker(private val route:FootRoute) {
             if (!off) progress=at
             state=when {
                 off -> RouteState.OFF
-                route.length-progress<10 && fix.point.distance(route.line.last())<10 -> RouteState.ARRIVAL
+                route.length-progress<10 && fix.point.distance(route.line.last())<10 ->
+                    if(route.partial) RouteState.PATH_END else RouteState.ARRIVAL
                 else -> RouteState.FOLLOW
             }
         } else if (fix.time<prior.time) return RouteHint(RouteState.LOST)

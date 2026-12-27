@@ -97,11 +97,13 @@ internal enum class Screen(val title:String) {
                 mark={ Tile(Pattern.BARS,tactile,Modifier.fillMaxSize()) },go=route)
             Line()
         } else {
-            Column(Modifier.fillMaxWidth().heightIn(min=h*.8f).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Tile(Pattern.BROKEN,Color.White,Modifier.fillMaxWidth().height(h*.3f))
+            Column(Modifier.fillMaxWidth().heightIn(min=h*.53f).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                Tile(Pattern.BROKEN,Color.White,Modifier.fillMaxWidth().height(h*.11f))
                 BigTitle(stringResource(R.string.no_warnings))
                 Body(stringResource(R.string.no_warnings_note))
             }
+            Line()
+            Zone(stringResource(R.string.bus_gps),filled=true,note=stringResource(R.string.bus_no_ar),go=route)
             Line()
         }
         Zone(stringResource(R.string.settings),min=h*.2f-3.dp,go=settings)

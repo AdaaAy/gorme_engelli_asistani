@@ -5,6 +5,11 @@ tarifiyle yürümesini desteklemek için geliştiriliyor. ESHOT'a özel hat
 numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 [ADR 0013](adr/0013-eshot-kapsam-disi.md).
 
+## Deney dalı
+
+`deney/adim-eshot` üzerindeki [Adım ESHOT deneyi](adr/0025-eshot-deneyi.md) ayrı uygulama kimliği kullanır.
+Aşağıdaki kapsam ana ürüne aittir.
+
 ## Güncel durum
 
 [Ana sayfadaki durum ve eksik listesi](../README.md)

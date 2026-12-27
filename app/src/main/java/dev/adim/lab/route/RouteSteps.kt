@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
 
 /** One question per screen: where to, which one, start. GPX and the sketch stay in the developer tools. */
-@Composable internal fun RouteSteps(leave:()->Unit,start:(FootRoute,Boolean)->Unit) {
+@Composable internal fun RouteSteps(leave:()->Unit,prefs:Preferences,ar:ArStatus,journey:(Trip)->Unit,start:(FootRoute,Boolean)->Unit) {
     val ctx=LocalContext.current
     val scope=rememberCoroutineScope()
     var allowed by remember { mutableStateOf(hasGpsPermission(ctx)) }
@@ -36,8 +36,11 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
     var retry by remember { mutableIntStateOf(0) }
     var problem by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
+    var stopsOnly by remember { mutableStateOf(false) }
     var results by remember { mutableStateOf<List<Destination>>(emptyList()) }
     var target by remember { mutableStateOf<Destination?>(null) }
+    var offer by remember { mutableStateOf(false) }
+    var originPoint by remember { mutableStateOf<Geo?>(null) }
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var reroute by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -52,9 +55,13 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
             finally { job=null }
         }
     }
-    fun search(text:String) = work {
-        val found=withContext(Dispatchers.IO) { destinations(ctx,text) }
-        if(found.isEmpty()) problem=none else results=found
+    fun search(text:String,local:Boolean=false) = work {
+        val user=fix?.point
+        val found=withContext(Dispatchers.IO) {
+            if(local) BusData.places(ctx,text,user)
+            else destinations(ctx,text)
+        }
+        if(found.isEmpty()) problem=none else { stopsOnly=local; results=found }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         allowed=hasGpsPermission(ctx)
@@ -73,6 +80,11 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
         LaunchedEffect(Unit) { while(isActive) { ticks=now(); delay(500) } }
     }
     val here=fix?.takeIf { it.usable(ticks) }
+    if(offer) {
+        BusOffer(requireNotNull(originPoint),requireNotNull(target),route,prefs,
+            decline={ offer=false; if(route==null) target=null },choose=journey)
+        return
+    }
     val step=when { !allowed -> RouteStep.PERMISSION; route!=null -> RouteStep.READY; results.isNotEmpty() -> RouteStep.PICK; else -> RouteStep.ASK }
     BackHandler {
         problem=null
@@ -80,6 +92,7 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
         else when(step) { RouteStep.READY -> { route=null; target=null; reroute=false }; RouteStep.PICK -> results=emptyList(); else -> leave() }
     }
     val pad=Modifier.padding(horizontal=24.dp)
+    if(step==RouteStep.PERMISSION || step==RouteStep.ASK) BusDemo(prefs,journey)
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
         BigTitle(stringResource(when(step) { RouteStep.PERMISSION -> R.string.route_permission; RouteStep.ASK -> R.string.route_where
             RouteStep.PICK -> R.string.route_which; RouteStep.READY -> R.string.route_ready }),pad)
@@ -106,17 +119,28 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
                 OutlinedTextField(query,{ query=it.take(180) },pad.fillMaxWidth(),enabled=job==null,singleLine=true,
                     textStyle=LocalTextStyle.current.copy(fontSize=22.sp),label={ Text(stringResource(R.string.type_target)) })
                 if(query.isNotBlank()) { Line(); Zone(stringResource(R.string.find_target),enabled=job==null) { search(query) } }
+                if(query.isNotBlank()) Zone(stringResource(R.string.bus_stops),enabled=job==null,min=84.dp) { search(query,true) }
                 Body(stringResource(R.string.search_notice),pad)
             }
             RouteStep.PICK -> {
+                if(stopsOnly) Body(stringResource(R.string.bus_stop_results),pad)
                 Body(stringResource(R.string.pick_notice),pad)
+                if(prefs.speech && job==null) Announce(results.joinToString(". ") { it.title },prefs)
                 Column { for(place in results) {
                     Line()
                     Zone(place.title,enabled=here!=null && job==null) {
                         val origin=fix?.takeIf { it.usable(now()) }
                         if(origin!=null) work {
-                            val found=withContext(Dispatchers.IO) { FootService.fetch(origin.point,place.point) }
-                            target=place; route=found
+                            val found=try { withContext(Dispatchers.IO) { FootService.fetch(origin.point,place.point) } }
+                            catch(e:CancellationException) { throw e }
+                            catch(e:Exception) {
+                                if(!offerTransit(origin.point.distance(place.point))) throw e
+                                null
+                            }
+                            originPoint=origin.point
+                            target=place
+                            route=found
+                            offer=found==null || offerTransit(found.length)
                         }
                     }
                 } }
@@ -125,8 +149,13 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
                 val near=here!=null && here.point.distance(path.line.first())<=25
                 Body(stringResource(R.string.route_summary,target?.title.orEmpty(),path.length.roundToInt()),pad)
                 if(here!=null && !near) Body(stringResource(R.string.route_far),pad)
-                Zone(stringResource(R.string.walk),filled=near,enabled=near,min=200.dp,note=stringResource(R.string.route_turns)) { start(path,reroute) }
-                if(path.onlineTarget!=null) Switcher(stringResource(R.string.reroute),stringResource(R.string.reroute_note),reroute) { reroute=it }
+                if(offerTransit(path.length)) Zone(stringResource(R.string.bus_options),min=84.dp) { offer=true }
+                if(ar==ArStatus.CAMERA) {
+                    Zone(stringResource(R.string.bus_gps_walk),filled=near,enabled=near,note=stringResource(R.string.bus_no_ar)) {
+                        journey(Trip(requireNotNull(target),null,Leg.GPS_WALK,path=path))
+                    }
+                } else Zone(stringResource(R.string.walk),filled=near,enabled=near,min=200.dp,note=stringResource(R.string.route_turns)) { start(path,reroute) }
+                if(ar!=ArStatus.CAMERA && path.onlineTarget!=null) Switcher(stringResource(R.string.reroute),stringResource(R.string.reroute_note),reroute) { reroute=it }
             }
         }
         if(step!=RouteStep.PERMISSION) Row(pad) { Attribution() }

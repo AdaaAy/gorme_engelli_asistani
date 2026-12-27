@@ -42,13 +42,13 @@ private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
  * Asks on the home screen whether to start, and starts on a plain yes. It asks twice at most and then stays quiet,
  * so touching works as before. It never listens during a walk. [finished] is called once nothing more will be asked.
  */
-@Composable internal fun AskWalk(rate:Float,finished:()->Unit,start:()->Unit) {
+@Composable internal fun AskWalk(rate:Float,finished:()->Unit,prompt:String?=null,decline:(()->Unit)?=null,start:()->Unit) {
     val ctx=LocalContext.current
     if(!remember { SpeechRecognizer.isRecognitionAvailable(ctx) }) return
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) allowed=true else finished() }
     if(!allowed) { LaunchedEffect(Unit) { permission.launch(Manifest.permission.RECORD_AUDIO) }; return }
-    val question=stringResource(R.string.ask_walk)
+    val question=prompt ?: stringResource(R.string.ask_walk)
     val again=stringResource(R.string.ask_again)
     val starting=stringResource(R.string.ask_starting)
     val not=stringResource(R.string.ask_not)
@@ -63,8 +63,8 @@ private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
         reader=Reader(ctx,rate,done={ if(open) after?.also { after=null }?.invoke() })
         ear=Ear(ctx) { heard ->
             if(open) when(answer(heard)) {
-                true -> say(starting) { finished(); start() }
-                false -> say(not,finished)
+                true -> if(prompt==null) say(starting) { finished(); start() } else { finished(); start() }
+                false -> if(decline==null) say(not,finished) else { finished(); decline() }
                 null -> if(++tries<2) say(again,::listen) else finished()
             }
         }
