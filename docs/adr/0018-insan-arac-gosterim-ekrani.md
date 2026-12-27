@@ -10,7 +10,7 @@ ADR 0012'nin "ayrı nesne modeli yok" kararına yalnız bu ekran için istisna g
 - Ana sayfadaki "İnsan ve araç tanıma" ekranı, kamera görüntüsünde insan, otomobil, otobüs, kamyon, motosiklet ve bisikleti
   kutu içinde gösterir. Model hazır YOLO26n'dir (COCO, 320 × 320); eğitim yapılmadı. Güven eşiği 0,35'tir.
 - Ekran yönlendirme oturumundan ayrıdır: uyarıya, bibe, "Dur"a ve konuşmaya bağlı değildir. Mesafe söylemez, kayıt tutmaz.
-- Model dosyası depoda yoktur. `app/src/main/assets/models/yolo26n-320.onnx` eksikse uygulama derlenir, bu ekran görünmez.
+- Model dosyası depoda yoktur. `app/src/main/assets/models/yolo26n-320.onnx` 0.13.0 sonrasında zorunludur: eksikse derleme durur.
 
 ## Sınırlar
 

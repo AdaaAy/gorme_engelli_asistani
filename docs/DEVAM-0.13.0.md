@@ -20,7 +20,7 @@ karşılaştırma **Geliştirici araçları** altındadır.
 
 - Model dosyaları depoda yoktur, `app/src/main/assets/models` içine konur. Beklenen adlar ve özetler `app/build.gradle.kts`
   içindeki `checkModels` görevindedir.
-- `yolo26n-320.onnx` isteğe bağlı sayılır: eksikse derleme hata **vermez**, ama nesne adları ve insan bipi sessizce kapalı kalır.
+- `yolo26n-320.onnx` artık zorunludur: eksikse derleme durur. Önceden nesne adları ve insan bipi sessizce kapalı kalıyordu.
 - Tablettekinin üstüne kurmak için APK aynı debug anahtarıyla imzalanmalıdır. Uygulama kaldırılırsa kayıtlar silinir.
 
 ## Tablette denenenler
@@ -40,10 +40,15 @@ karşılaştırma **Geliştirici araçları** altındadır.
 5. Gündüz gerçek yol denemesi, TalkBack ile açılış sorusu, 15–30 dakikalık ısınma ve görme engelli kullanıcı denemesi yapılmadı.
 6. Türkçe çevrimdışı konuşma paketi yoksa "evet" cevabı tanınmak için Google'a gidebilir.
 
+## PR #41 kararı
+
+Yürüyüşte model seçimi `main`'e alınmadı. Yürü hep PP Vistas ile çalışır; kullanıcının model seçmesi gerekmez ve ekibin
+karelerinde PP yola en az "kaldırım" diyen modeldir. Modeller, Geliştirici araçları'ndaki aynı kayıtla karşılaştırmada
+daha adil ölçülür. PR'dan yalnız `yolo26n-320.onnx` zorunluluğu alındı. Deney dalı kendi uygulamasında sürebilir;
+aynı karelerde PP'den iyi çıkan bir model olursa `main`'deki model değiştirilir.
+
 ## Görkem için kontrol listesi
 
 - [ ] `main`'i çek, modelleri koy, `:core:test`, `:app:testDebugUnitTest` ve `assembleDebug` çalışıyor mu?
 - [ ] ARCore'suz telefonda açılıyor mu, ana ekran uyarı verilemeyeceğini söylüyor mu?
-- [ ] Taslak PR #41 (yürüyüşte seçilebilir modeller, EfficientViT) `main` ile yedi dosyada çakışıyor ve dahil edilmedi.
-      Hâlâ gerekli mi, birlikte karar verilmeli.
 - [ ] Yukarıdaki açıklardan sunumda sınırlılık olarak anlatılacakları seç.
