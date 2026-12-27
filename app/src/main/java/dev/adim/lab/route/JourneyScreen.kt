@@ -132,7 +132,7 @@ import kotlin.math.roundToInt
                     delay(1600)
                     val start=fix?.takeIf { it.usable(now()) }?.point ?: return@LaunchedEffect
                     val replacement=withContext(Dispatchers.IO) {
-                        if(google) RouteAccess.walk(start,destination)
+                        if(google) RouteAccess.walk(start,destination,finalWalk=!stop && !active)
                         else FootService.fetch(start,destination,nearbyEndpoint=trip.leg==Leg.LAST_WALK)
                     }
                     if(google) {

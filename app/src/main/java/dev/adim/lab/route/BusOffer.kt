@@ -68,7 +68,8 @@ import kotlin.math.roundToInt
         provider.network -> stringResource(R.string.g_ask_no_walk)
         foot!=null -> stringResource(R.string.bus_ask,target.title,foot.length.roundToInt())
         else -> stringResource(R.string.bus_ask_no_walk,target.title)
-    }
+    } + if(foot?.partial==true) " "+stringResource(R.string.bus_gap,
+        foot.line.last().distance(target.point).roundToInt()) else ""
     if(!agreed) {
         if(!asked && prefs.ask && prefs.speech) AskWalk(prefs.rate,{asked=true},question,decline) { agreed=true }
         BigTitle(question,pad)

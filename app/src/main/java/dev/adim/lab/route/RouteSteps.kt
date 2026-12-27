@@ -166,7 +166,14 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
                     Announce(notice,prefs)
                 }
                 val near=here!=null && here.point.distance(path.line.first())<=25
-                Body(stringResource(R.string.route_summary,target?.title.orEmpty(),path.length.roundToInt()),pad)
+                val label=if(path.partial) stringResource(R.string.bus_map_end) else target?.title.orEmpty()
+                Body(stringResource(R.string.route_summary,label,path.length.roundToInt()),pad)
+                if(path.partial) {
+                    val gap=path.line.last().distance(requireNotNull(target).point).roundToInt()
+                    val warning=stringResource(R.string.bus_gap,gap)
+                    Body(warning,pad.semantics { liveRegion=LiveRegionMode.Polite },color=tactile)
+                    Announce(warning,prefs)
+                }
                 if(here!=null && !near) Body(stringResource(R.string.route_far),pad)
                 if(prefs.routing.transit && offerTransit(path.length))
                     Zone(stringResource(if(prefs.routing.network) R.string.g_options else R.string.bus_options),min=84.dp) { offer=true }

@@ -22,6 +22,10 @@ Uygulama adı **Adım Rota**, kimliği `dev.adim.lab.transit`. Ana ürünün kap
 - Biniş ve iniş onaylıdır. Google'ın planladığı durak sayısı yalnız özette gösterilir. Ara durak listesi gelmediği için Google yolculuklarında ESHOT araç kimliği, canlı araç sorgusu ve kalan durak sayısı varsayılmaz. Konum bildirimi iniş noktasına yaklaşmayla sınırlıdır. En fazla 25 m bildirilen doğruluk, en fazla 8 saniyelik veri ve en az 2 saniye arayla iki ayrı ölçüm aranır. GPS kaybında araç anonsu ve görevli teyidi gerekir. Kullanıcı onayı otomatik güvenlik kararı vermez.
 - Oturum bellektedir. Uygulama süreci sonlanınca geri yüklenmez. Yalnız GPS modunda kamera ve engel uyarıları kapalıdır. Kameralı yürüyüşte durağa varınca yürüyüş ekranını kapatıp yolculuğa dön. Plan, durak tarafı, yolun geçilebilirliği, güncel sefer, metroda sinyal ve iniş anı garanti edilmez. Bu deney gözetimsiz yolculukta kullanılmamalı.
 
+## Yaya yolunun sınırı
+
+Başlangıç, durağa yürüyüş ve aktarmada yaya ağından 25 metreden fazla sapmaya izin verilmez. Yalnız son hedef için 25 metreyi aşan ve 60 metreyi geçmeyen fark kabul edilir. Bu durumda Adım eksik bölümü seçimden önce bildirir, çizgiyi uzatmaz, rota sonunu hedefe varış saymaz. Aktif rotanın kendiliğinden eksik bir yolla değiştirilmesine izin verilmez. Google yanıtından en fazla altı alternatif değerlendirilir. Her alternatif kendi içinde doğrulanır.
+
 ## Doğrulama
 
 Windows'ta proje kökünden aşağıdaki kontroller çalıştırılır.
@@ -31,4 +35,4 @@ Windows'ta proje kökünden aşağıdaki kontroller çalıştırılır.
 py -3 tools/test_routes_bridge.py
 ```
 
-Testler yapay yanıtları, araçlar arasındaki farklı durakları, kullanıcı onayını, yön ve engel önceliğini, kota ve erişim hatalarını içerir. Canlı Google erişimi, USB üzerinden gerçek cihaz, TalkBack, yer altı ve aktarma süreleri ayrıca doğrulanmalıdır. Demo anahtarı üretimde kullanılmaz. Yayın için yetkilendirilmiş sunucu ve kullanım koşulları ayrıca değerlendirilmelidir.
+Testler yapay yanıtları, araçlar arasındaki farklı durakları, kullanıcı onayını, yön ve engel önceliğini, kota ve erişim hatalarını içerir. Yerel köprü üzerinden yapılan ayrı canlı denemede Konak yaya yolu, Buca–Konak ve Buca–Bornova toplu taşıma yanıtları Android koduyla işlendi. İki ve üç araçlı örneklerde iniş onayı sonrası yürüyüş ve sonraki araca geçiş yazılımda sınandı. GPS, USB üzerinden gerçek cihaz, TalkBack, yer altı ve aktarma süreleri sahada doğrulanmalıdır. Demo anahtarı üretimde kullanılmaz. Yayın için yetkilendirilmiş sunucu ve kullanım koşulları ayrıca değerlendirilmelidir.

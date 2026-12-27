@@ -105,7 +105,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         if(destination!=null && worker!=null && request==null && gate.shouldRefresh(hint.state,f,t) && f!=null) {
             refresh=Refresh.REQUEST
             request=worker.submit<FootRoute> {
-                if(google) RouteAccess.walk(f.point,destination) else FootService.fetch(f.point,destination)
+                if(google) RouteAccess.walk(f.point,destination,finalWalk=false) else FootService.fetch(f.point,destination)
             }
         }
         return hint.copy(alignment=if(fitted!=null) fusion.alignment else null,

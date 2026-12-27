@@ -21,7 +21,7 @@ internal object RoutesParser {
         return List(steps.length()) { steps.getJSONObject(it) }
     }
 
-    private fun walk(steps:List<JSONObject>,start:Geo,end:Geo):FootRoute? {
+    private fun walk(steps:List<JSONObject>,start:Geo,end:Geo,finalWalk:Boolean=false):FootRoute? {
         val points=ArrayList<Geo>()
         val maneuvers=mutableMapOf<Int,Int>()
         for(step in steps) {
@@ -52,13 +52,16 @@ internal object RoutesParser {
             require(start.distance(end)<=25)
             return null
         }
-        require(start.distance(points.first())<=25 && end.distance(points.last())<=25)
-        return FootRoute(points,end,google=true,maneuvers=maneuvers)
+        // Match the existing last-mile policy. Never extend a line to the destination,
+        // and never tolerate a partial boarding or transfer path.
+        val gap=end.distance(points.last())
+        require(start.distance(points.first())<=25 && gap<=(if(finalWalk) 60 else 25))
+        return FootRoute(points,if(gap>25) null else end,partial=gap>25,google=true,maneuvers=maneuvers)
     }
 
-    fun walking(json:JSONObject,start:Geo,end:Geo):FootRoute {
+    fun walking(json:JSONObject,start:Geo,end:Geo,finalWalk:Boolean=true):FootRoute {
         val route=json.getJSONArray("routes").getJSONObject(0)
-        return requireNotNull(walk(waypoints(route),start,end))
+        return requireNotNull(walk(waypoints(route),start,end,finalWalk))
     }
 
     private fun parse(route:JSONObject,start:Geo,end:Geo):TransitRoute {
@@ -93,13 +96,13 @@ internal object RoutesParser {
             }
         }
         val notices=route.optJSONArray("warnings")
-        return TransitRoute(rides,walk(foot,origin,end),List(notices?.length() ?: 0) { notices!!.getString(it) })
+        return TransitRoute(rides,walk(foot,origin,end,finalWalk=true),List(notices?.length() ?: 0) { notices!!.getString(it) })
     }
 
     fun transit(json:JSONObject,start:Geo,end:Geo):List<TransitRoute> {
         val routes=json.optJSONArray("routes") ?: return emptyList()
         // Do not drop an unparseable leg and join the two sides of a broken trip.
-        return (0 until minOf(4,routes.length())).mapNotNull {
+        return (0 until minOf(6,routes.length())).mapNotNull {
             try { parse(routes.getJSONObject(it),start,end) } catch(_:Exception) { null }
         }
     }

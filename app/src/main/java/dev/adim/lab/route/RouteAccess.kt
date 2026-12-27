@@ -94,9 +94,9 @@ internal object RouteAccess {
             JSONObject(data)
         } finally { conn.disconnect() }
     }
-    fun walk(start:Geo,end:Geo):FootRoute {
+    fun walk(start:Geo,end:Geo,finalWalk:Boolean=true):FootRoute {
         val reply=call(start,end,false)
-        return try { RoutesParser.walking(reply,start,end) }
+        return try { RoutesParser.walking(reply,start,end,finalWalk) }
         catch(_:Exception) { throw RouteProblem(R.string.g_no_walk) }
     }
     fun transit(start:Geo,end:Geo):List<TransitRoute> {

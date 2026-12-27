@@ -110,6 +110,31 @@ class RoutesTest {
         assertTrue(runCatching { RoutesParser.walking(response(good),a,b) }.isFailure)
         assertTrue(runCatching { RoutesParser.walking(response(route(first)),a,b) }.isFailure)
     }
+    @Test fun shortFinalGapLeavesPathEndInsteadOfArrival() {
+        val finish=Geo(38.40128,27.1) // About 31 m beyond the pedestrian network.
+        val reply=response(route(first))
+        val walk=RoutesParser.walking(reply,a,finish)
+        assertTrue(walk.partial)
+        assertNull(walk.onlineTarget)
+        assertEquals(Geo(38.401,27.1),walk.line.last())
+        val tracker=RouteTracker(walk)
+        for(i in 0..11) {
+            val now=i*6_000_000_000L
+            val state=tracker.hint(now,Fix(walk.at(i*10.0),2f,now),Heading(0.0,now)).state
+            if(i==11) assertEquals(RouteState.PATH_END,state)
+        }
+        assertTrue(runCatching { RoutesParser.walking(reply,a,finish,finalWalk=false) }.isFailure)
+        assertTrue(runCatching { RoutesParser.walking(reply,a,Geo(38.4016,27.1)) }.isFailure)
+        assertTrue(runCatching { RoutesParser.walking(reply,Geo(38.39972,27.1),finish) }.isFailure)
+    }
+    @Test fun gapAtDestinationIsNotAllowedAtTransferOrBoarding() {
+        val trip=RoutesParser.transit(response(good),a,Geo(38.41028,27.10)).single()
+        assertTrue(trip.lastWalk!!.partial)
+        val broken=route(first,bus,foot(38.404,38.40472),metro,last)
+        assertTrue(RoutesParser.transit(response(broken),a,b).isEmpty())
+        val noBoard=route(foot(38.4,38.40072),bus,foot(38.404,38.405),metro,last)
+        assertTrue(RoutesParser.transit(response(noBoard),a,b).isEmpty())
+    }
     @Test fun supportedRequests() {
         val w=RouteAccess.request(a,b,false,false)
         assertEquals("WALK",w.getString("travelMode"))

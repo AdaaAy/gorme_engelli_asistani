@@ -45,7 +45,10 @@ internal fun VehicleLeg.description(ctx:Context):String {
                 else if(j>0) add(ctx.getString(R.string.g_nearby))
                 add(v.description(ctx))
             }
-            route.lastWalk?.let { add(ctx.getString(R.string.g_last_walk,it.length.roundToInt())) }
+            route.lastWalk?.let {
+                add(ctx.getString(R.string.g_last_walk,it.length.roundToInt()))
+                if(it.partial) add(ctx.getString(R.string.bus_gap,it.line.last().distance(target.point).roundToInt()))
+            }
             addAll(route.warnings)
         }.joinToString("\n")
         if(i==0 && confirm==null) {
