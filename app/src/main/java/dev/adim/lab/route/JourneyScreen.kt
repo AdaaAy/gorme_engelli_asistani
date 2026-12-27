@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
     val from=replan
     if(from!=null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            BusOffer(from,trip.target,null,prefs,{replan=null},change,replan=true)
+            BusOffer(from,trip.target,null,prefs.copy(routing=trip.replanWith(prefs.routing)),{replan=null},change,replan=true)
         }
         return
     }
@@ -78,7 +78,11 @@ import kotlin.math.roundToInt
     val vehicle=trip.vehicle
     val google=trip.network!=null || trip.path?.google==true
     val label=if(stop) vehicle?.board?.name ?: stringResource(R.string.bus_stop_label,ride!!.start.name,ride.start.code) else trip.target.title
-    val heading=stringResource(if(stop) R.string.bus_to_stop else R.string.bus_to_target,label)
+    val heading=stringResource(when {
+        trip.checkBoard || trip.checkExit -> R.string.g_transfer_stop
+        stop -> R.string.bus_to_stop
+        else -> R.string.bus_to_target
+    },label)
     BigTitle(heading)
     if(stop && vehicle!=null) Body(vehicle.description(ctx))
     if(stop && ride!=null) {
@@ -153,7 +157,14 @@ import kotlin.math.roundToInt
             Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tactile)
         val walk=path
         val gap=walk?.line?.last()?.distance(destination) ?: 0.0
-        val note=if(gap>25) stringResource(R.string.bus_gap,gap.roundToInt()) else null
+        val stale=walk!=null && here!=null && here.point.distance(walk.line.first())>25
+        val exitUnknown=trip.checkExit && !active && (here==null || stale)
+        val note=when {
+            trip.checkBoard -> stringResource(R.string.g_board_gap,label)
+            gap>25 -> stringResource(R.string.bus_gap,gap.roundToInt())
+            else -> null
+        }
+        if(exitUnknown) Body(stringResource(R.string.g_exit_gap),color=tactile)
         if(note!=null) Body(note,color=tactile)
         if(active) {
             Body(stringResource(R.string.bus_no_ar),color=tactile)
@@ -166,8 +177,8 @@ import kotlin.math.roundToInt
             Zone(stringResource(R.string.bus_gps_walk),note=stringResource(R.string.bus_no_ar),
                 filled=ar==ArStatus.CAMERA) { active=true }
         }
-        val stale=walk!=null && here!=null && here.point.distance(walk.line.first())>25
-        if(google && !active && (walk==null || stale)) Body(stringResource(R.string.g_verify_path),color=tactile)
+        if(google && !active && !exitUnknown && !trip.checkBoard && (walk==null || stale))
+            Body(stringResource(R.string.g_verify_path),color=tactile)
         if(!pending && (!google || (distance ?: 0.0)>=25) && (problem || walk!=null && (active || stale) || google && walk==null))
             Zone(stringResource(R.string.bus_new_path),min=70.dp) {
                 if(google) refresh++ else { path=null; active=false }
@@ -182,12 +193,18 @@ import kotlin.math.roundToInt
             Zone(stringResource(R.string.bus_retry_plan),min=72.dp) { replan(here.point) }
         if(!active) Announce(when {
             problem -> stringResource(failedNotice ?: R.string.bus_path_fail)
+            exitUnknown -> stringResource(R.string.g_exit_gap)
+            trip.checkBoard -> stringResource(R.string.g_board_gap,label)
             google && (walk==null || stale) -> stringResource(R.string.g_verify_path)
             note!=null -> note
             short -> stringResource(R.string.bus_time_gap)
             else -> heading
         },prefs)
     } else Body(stringResource(R.string.bus_sim_walk))
+    if(trip.checkBoard) {
+        TransferCheck(label,prefs,trip.nearTransfer(here?.point)) { change(trip.atStop(confirmed=true)) }
+        return
+    }
     if(google && stop && distance==null) {
         Body(stringResource(R.string.g_no_fix))
         Zone(stringResource(R.string.g_manual),min=72.dp) { manual=true }
@@ -195,7 +212,7 @@ import kotlin.math.roundToInt
     val close=trip.demo || distance!=null && distance<65 || google && distance==null && manual
     if(stop) {
         Zone(stringResource(R.string.bus_at_stop),enabled=close,filled=close,note=stringResource(R.string.bus_at_note)) {
-            change(trip.copy(leg=Leg.WAIT,path=null))
+            change(trip.atStop())
         }
         if(!close) Body(stringResource(R.string.bus_too_far))
     } else Zone(stringResource(R.string.bus_done),go=finish)

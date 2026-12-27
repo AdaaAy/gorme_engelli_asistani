@@ -127,13 +127,50 @@ class RoutesTest {
         assertTrue(runCatching { RoutesParser.walking(reply,a,Geo(38.4016,27.1)) }.isFailure)
         assertTrue(runCatching { RoutesParser.walking(reply,Geo(38.39972,27.1),finish) }.isFailure)
     }
-    @Test fun gapAtDestinationIsNotAllowedAtTransferOrBoarding() {
+    @Test fun partialTransfersDoNotRelaxInitialBoardingOrJoinDisconnectedSteps() {
         val trip=RoutesParser.transit(response(good),a,Geo(38.41028,27.10)).single()
         assertTrue(trip.lastWalk!!.partial)
-        val broken=route(first,bus,foot(38.404,38.40472),metro,last)
+        val partial=route(first,bus,foot(38.404,38.40472),metro,last)
+        val walk=RoutesParser.transit(response(partial),a,b).single().vehicles[1].approach!!
+        assertTrue(walk.partial)
+        assertNull(walk.onlineTarget)
+        assertEquals(Geo(38.40472,27.1),walk.line.last())
+        val broken=route(first,bus,foot(38.404,38.4043),foot(38.4045,38.405),metro,last)
         assertTrue(RoutesParser.transit(response(broken),a,b).isEmpty())
         val noBoard=route(foot(38.4,38.40072),bus,foot(38.404,38.405),metro,last)
         assertTrue(RoutesParser.transit(response(noBoard),a,b).isEmpty())
+    }
+    @Test fun trainTransferKeepsGoogleGeometryAndSeparatesStationFromBoarding() {
+        val end=Geo(38.415,27.1)
+        val r=route(first,bus,foot(38.404,38.40542),vehicle("M1",38.40687,38.409,25,"Tren"),
+            foot(38.40934,38.4104),vehicle("812",38.4104,38.414,40,"Otobüs"),foot(38.414,38.415))
+        val trip=Trip.start(Destination(end,"Son"),RoutesParser.transit(response(r),a,end).single())
+        val transfer=trip.copy(leg=Leg.RIDE).alighted()
+        val path=transfer.path!!
+        assertEquals(158.0,path.length,1.0)
+        assertEquals(161.0,path.line.last().distance(transfer.destination),1.0)
+        assertTrue(transfer.checkBoard)
+        assertFalse(transfer.checkExit)
+        assertNull(path.onlineTarget)
+        assertFalse(transfer.nearTransfer(path.line.first()))
+        assertTrue(transfer.nearTransfer(path.line.last()))
+        assertThrows(IllegalStateException::class.java) { transfer.atStop() }
+        val waiting=transfer.atStop(confirmed=true)
+        assertEquals(Leg.WAIT,waiting.leg)
+        assertTrue(waiting.canConfirmBoard(path.line.last(),false))
+        assertTrue(waiting.canConfirmBoard(null,false))
+        assertFalse(waiting.canConfirmBoard(a,true))
+        val next=waiting.copy(leg=Leg.RIDE).alighted()
+        assertTrue(next.checkExit)
+        assertFalse(next.checkBoard)
+        assertFalse(next.stationConfirmed)
+        assertEquals(Geo(38.40934,27.1),next.path!!.line.first())
+        assertEquals("812",next.vehicle!!.line)
+        assertFalse(next.atStop().canConfirmBoard(null,false))
+        assertEquals(Routing.GOOGLE,next.replanWith(Routing.AUTO))
+        assertThrows(RouteProblem::class.java) {
+            plan<String>(next.replanWith(Routing.AUTO),{throw RouteProblem(R.string.g_quota)},{error("cross-provider")})
+        }
     }
     @Test fun supportedRequests() {
         val w=RouteAccess.request(a,b,false,false)
@@ -204,6 +241,21 @@ class OnlineJourneyTest {
     @get:Rule val ui=createAndroidComposeRule<MainActivity>()
     private val prefs=Preferences(welcomed=true,speech=false,ask=false,routing=Routing.GOOGLE)
     private fun click(label:String) { ui.onNodeWithText(label).performScrollTo().performClick() }
+    @Test fun stationVerificationCanBeCancelledAndNeedsExplicitConfirmation() {
+        var confirmed=false
+        ui.runOnIdle {
+            ui.activity.setContent { AdimTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
+                TransferCheck("Deneme",prefs,true) { confirmed=true }
+            } } }
+        }
+        click("Biniş noktasını doğrula")
+        ui.onNodeWithText("Geri dön").performClick()
+        assertFalse(confirmed)
+        click("Biniş noktasını doğrula")
+        assertFalse(confirmed)
+        ui.onNodeWithText("Evet, onaylıyorum").performClick()
+        assertTrue(confirmed)
+    }
     @Test fun confirmRouteBeforeUsingLocation() {
         var trip:Trip?=null
         ui.runOnIdle {

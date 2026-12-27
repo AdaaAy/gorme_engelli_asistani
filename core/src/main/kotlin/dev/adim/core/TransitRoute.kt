@@ -20,6 +20,14 @@ data class TransitRoute(val vehicles:List<VehicleLeg>,val lastWalk:FootRoute?,va
         require(vehicles.all { it.arrival>it.departure && it.line.isNotBlank() })
         require(vehicles.zipWithNext().all { (a,b)->a.arrival<=b.departure })
     }
+
+    /** Only the boundary between a vehicle and the next WALK is uncertain.
+     * A fresh replacement path starts at the user's own position. */
+    fun exitGap(index:Int):Boolean {
+        if(index==0) return false
+        val start=vehicles[index].approach?.line?.first() ?: return false
+        return vehicles[index-1].exit.point.distance(start)>25
+    }
 }
 
 /** Endpoint-only watch. GPS proximity is never a stop count or an instruction to alight. */

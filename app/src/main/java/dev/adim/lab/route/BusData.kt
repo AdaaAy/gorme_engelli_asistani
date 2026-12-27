@@ -69,17 +69,38 @@ object BusData {
 enum class Leg { TO_STOP, WAIT, RIDE, LAST_WALK, GPS_WALK }
 
 data class Trip(val target:Destination,val plan:BusPlan?,val leg:Leg,val index:Int=0,
-                val path:FootRoute?=null,val demo:Boolean=false,val network:TransitRoute?=null) {
+                val path:FootRoute?=null,val demo:Boolean=false,val network:TransitRoute?=null,
+                val stationConfirmed:Boolean=false) {
     init { require(network==null || plan==null && !demo && index in network.vehicles.indices) }
     val vehicle get()=network?.vehicles?.get(index)
+    val checkExit get()=leg==Leg.TO_STOP && path===vehicle?.approach && network?.exitGap(index)==true
+    val checkBoard get()=network!=null && index>0 && leg==Leg.TO_STOP && path?.partial==true
+    fun replanWith(selected:Routing)=if(network!=null) Routing.GOOGLE else selected
+    // A fix near either end of a station gap still requires explicit confirmation.
+    fun nearTransfer(position:Geo?):Boolean {
+        val v=vehicle ?: return false
+        val end=v.approach?.takeIf { it.partial }?.line?.last() ?: return false
+        return position==null || position.distance(v.board.point)<=85 || position.distance(end)<=85
+    }
+    fun atStop(confirmed:Boolean=false):Trip {
+        check(leg==Leg.TO_STOP && (!checkBoard || confirmed))
+        return copy(leg=Leg.WAIT,path=null,stationConfirmed=checkBoard && confirmed)
+    }
+    // The user's station confirmation never starts a ride. Vehicle boarding is a separate action.
+    fun canConfirmBoard(position:Geo?,manual:Boolean):Boolean {
+        if(leg!=Leg.WAIT) return false
+        val v=vehicle ?: return false
+        if(stationConfirmed) return nearTransfer(position)
+        return if(position==null) manual else position.distance(v.board.point)<=85
+    }
     val ride get()=plan?.rides?.get(index)
     val destination get()=if(leg==Leg.TO_STOP) vehicle?.board?.point ?: requireNotNull(ride).start.point else target.point
     fun alighted():Trip {
         check(leg==Leg.RIDE)
         if(network!=null) {
             val next=network.vehicles.getOrNull(index+1)
-            return if(next==null) copy(leg=Leg.LAST_WALK,path=network.lastWalk)
-            else copy(index=index+1,leg=Leg.TO_STOP,path=next.approach)
+            return if(next==null) copy(leg=Leg.LAST_WALK,path=network.lastWalk,stationConfirmed=false)
+            else copy(index=index+1,leg=Leg.TO_STOP,path=next.approach,stationConfirmed=false)
         }
         return if(index+1<requireNotNull(plan).rides.size) copy(index=index+1,leg=Leg.WAIT,path=null)
         else copy(leg=Leg.LAST_WALK,path=null)

@@ -40,6 +40,14 @@
     <string name="g_nearby">Yakın aktarma. Peronu ve durağı doğrula.</string>
     <string name="g_last_walk">Son yürüyüş yaklaşık %1$d metre.</string>
     <string name="g_change">Aktarma • Yeni durağı ve yönü kontrol et.</string>
+    <string name="g_transfer_stop">Aktarma • %1$s</string>
+    <string name="g_exit_gap">İniş noktası ile yürüyüşün başlangıcı arasında tarif yok. Çıkışı görevliyle doğrula. Konum yolun başıyla eşleşince yürüyüş tarifini başlatabilirsin.</string>
+    <string name="g_board_gap">%1$s için yaya tarifi biniş noktasından önce bitiyor. Bağlantı doğrulanamadı. Durağı veya peronu görevliyle teyit et.</string>
+    <string name="g_check_board">Biniş noktasını doğrula</string>
+    <string name="g_far_transfer">Konumun hem yaya tarifinin sonundan hem biniş noktasından uzak görünüyor. Konumunu kontrol et.</string>
+    <string name="g_check_board_note">Yalnız doğru durak veya peronda olduğunu teyit edince devam et.</string>
+    <string name="g_check_board_question">%1$s için doğru peronda veya durakta olduğunu ve yönü görevliyle teyit ettin mi?</string>
+    <string name="g_checked">Durağı sen doğruladın. Araç takibi için bindiğinde ayrıca onay ver.</string>
     <string name="g_check">Aracı ve yönünü görevliyle doğrula. Bu planda canlı araç sorgusu yok.</string>
     <string name="g_no_fix">Konum doğrulanamadı. Yer altında GPS çalışmayabilir. Durak ve hat bilgisini görevliyle teyit et.</string>
     <string name="g_manual">Durağı görevliyle doğruladım</string>

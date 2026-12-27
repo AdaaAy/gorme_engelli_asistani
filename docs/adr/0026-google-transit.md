@@ -15,7 +15,7 @@ Uygulama adı **Adım Rota**, kimliği `dev.adim.lab.transit`. Ana ürünün kap
 ## Çalışma şekli
 
 - **Yerel ESHOT** başlangıç tercihidir. Eski tarife, canlı durak sorgusu, tabela okuma ve konuma dayalı durak takibi bu modda kalır. Adres araması cihazın hizmetini kullanır. Yürüyüş ağı için FOSSGIS bağlantısı gerekir.
-- **Otomatik** yeni planlamada önce Google'ı dener. Anahtar, ağ, kota veya doğrulama hatasında yaya için FOSSGIS, toplu taşıma için paketli ESHOT denenir. İki seçenek de başarısız olursa hata gösterilir. Başlamış yolculuk değiştirilmez. Yeni sefer ancak kullanıcı seçince devreye girer.
+- **Otomatik** ilk aramada önce Google'ı dener. Anahtar, ağ, kota veya doğrulama hatasında yaya için FOSSGIS, toplu taşıma için paketli ESHOT denenir. İki seçenek de başarısız olursa hata gösterilir. Kullanıcı bir Google toplu taşıma rotası seçtikten sonra ara yürüyüşleri yenileme ve yolculuğu tekrar planlama istekleri yalnızca Google'a gider. Hata olursa mevcut yolculuk korunur. Yeni sefer ancak kullanıcı seçince devreye girer.
 - **Google Routes** tek sağlayıcı kullanır. **Toplu taşıma kapalı** FOSSGIS ile yürüyüşü korur.
 - [Compute Routes](https://developers.google.com/maps/documentation/routes/transit-route) çağrısında WALK veya TRANSIT, Türkçe ve GeoJSON kullanılır. Toplu taşımada az aktarma ve varsa alternatif istenir. İlk yürüyüş, araçlar arasındaki yürüyüşler ve son yürüyüş ayrı tutulur. Eksik bağlantı, ters saat aralığı veya bilinmeyen ulaşım türünde o alternatif elenir. Çok kısa, doğrulanamayan yürüyüşlerde kullanıcıya teyit uyarısı verilir. Rota takipçisi GPS, pusula ve varsa ARCore kullanır. Engel ve ses önceliği cihazda kalır. Kamera görüntüsü rota servisine gitmez.
 - Google verisi ayrı gösterilir ve [Google Maps kaynak bildirimi](https://developers.google.com/maps/documentation/routes/policies) kullanılır. Dönüşler rota üzerindeki noktalardan ve varsa manevra bilgisinden türetilir. Sokak adı okuma, otomatik araç tanıma veya kesintisiz Google navigasyonu içermez.
@@ -24,7 +24,12 @@ Uygulama adı **Adım Rota**, kimliği `dev.adim.lab.transit`. Ana ürünün kap
 
 ## Yaya yolunun sınırı
 
-Başlangıç, durağa yürüyüş ve aktarmada yaya ağından 25 metreden fazla sapmaya izin verilmez. Yalnız son hedef için 25 metreyi aşan ve 60 metreyi geçmeyen fark kabul edilir. Bu durumda Adım eksik bölümü seçimden önce bildirir, çizgiyi uzatmaz, rota sonunu hedefe varış saymaz. Aktif rotanın kendiliğinden eksik bir yolla değiştirilmesine izin verilmez. Google yanıtından en fazla altı alternatif değerlendirilir. Her alternatif kendi içinde doğrulanır.
+İlk yürüyüşün başlangıcında ve ilk binişte Google yaya çizgisi ile ilgili konumun en fazla 25 metre ayrılmasına izin verilir. Son hedefte 25 metreyi aşan ve 60 metreyi geçmeyen fark için Adım eksik bölümü seçimden önce bildirir, çizgiyi uzatmaz ve rota sonunu hedefe varış saymaz. Aktif rotanın kendiliğinden eksik bir yolla değiştirilmesine izin verilmez. Google yanıtından en fazla altı alternatif değerlendirilir. Her alternatif kendi içinde doğrulanır.
+
+İki araç arasında Google'ın kesintisiz bir yaya tarifi varsa, istasyon işareti ile tarifin başı veya sonu arasındaki 25 metreyi aşan fark uyarı gerektirir. Adım bu yüzden tüm alternatifi elemez. Tarifin kendi içinde kopuk adımlar veya birbirinden uzak iki durak arasında eksik yürüyüş varsa alternatif yine elenir.
+
+- İniş noktası ile yürüyüşün başı ayrılıyorsa çıkışın teyit edilmesi istenir. Kullanıcının güncel konumu yürüyüşün başına 25 metre içinde olduğunda tarif başlatılabilir.
+- Yürüyüş biniş işaretine ulaşmıyorsa tarifin bittiği yerde yönlendirme biter. Durak veya peron teyidi yalnız beklemeye geçirir. Biniş ayrıca onaylanır. Geçerli konum her iki işaretten de 85 metreden uzaksa bu iki işlem engellenir. GPS alınamıyorsa görevliyle teyit uyarısı ve kullanıcı onayı gerekir. Onay sonraki aktarmaya taşınmaz.
 
 ## Doğrulama
 

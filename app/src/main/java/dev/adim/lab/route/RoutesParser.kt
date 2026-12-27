@@ -21,7 +21,7 @@ internal object RoutesParser {
         return List(steps.length()) { steps.getJSONObject(it) }
     }
 
-    private fun walk(steps:List<JSONObject>,start:Geo,end:Geo,finalWalk:Boolean=false):FootRoute? {
+    private fun walk(steps:List<JSONObject>,start:Geo,end:Geo,finalWalk:Boolean=false,transfer:Boolean=false):FootRoute? {
         val points=ArrayList<Geo>()
         val maneuvers=mutableMapOf<Int,Int>()
         for(step in steps) {
@@ -52,10 +52,10 @@ internal object RoutesParser {
             require(start.distance(end)<=25)
             return null
         }
-        // Match the existing last-mile policy. Never extend a line to the destination,
-        // and never tolerate a partial boarding or transfer path.
+        // A station marker may be on the platform while the WALK shape ends at an
+        // entrance. Keep that shape verbatim. No straight-line links through a station.
         val gap=end.distance(points.last())
-        require(start.distance(points.first())<=25 && gap<=(if(finalWalk) 60 else 25))
+        if(!transfer) require(start.distance(points.first())<=25 && gap<=(if(finalWalk) 60 else 25))
         return FootRoute(points,if(gap>25) null else end,partial=gap>25,google=true,maneuvers=maneuvers)
     }
 
@@ -82,7 +82,7 @@ internal object RoutesParser {
                         val operator=agencies!!.getJSONObject(it)
                         listOf(operator.text("name"),operator.text("uri")).filter(String::isNotBlank).joinToString(" ")
                     }
-                    val approach=walk(foot,origin,from.point)
+                    val approach=walk(foot,origin,from.point,transfer=rides.isNotEmpty())
                     val name=line.text("nameShort").ifBlank { line.text("name") }
                     val vehicle=line.optJSONObject("vehicle")?.optJSONObject("name")?.text("text").orEmpty()
                     rides.add(VehicleLeg(name,vehicle,detail.text("headsign"),from,to,

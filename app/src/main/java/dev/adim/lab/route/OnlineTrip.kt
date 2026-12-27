@@ -41,8 +41,10 @@ internal fun VehicleLeg.description(ctx:Context):String {
         val summary=buildList {
             for((j,v) in route.vehicles.withIndex()) {
                 val walk=v.approach
+                if(route.exitGap(j)) add(ctx.getString(R.string.g_exit_gap))
                 if(walk!=null) add(ctx.getString(if(j==0) R.string.g_first_walk else R.string.g_transfer,walk.length.roundToInt()))
                 else if(j>0) add(ctx.getString(R.string.g_nearby))
+                if(walk?.partial==true) add(ctx.getString(R.string.g_board_gap,v.board.name))
                 add(v.description(ctx))
             }
             route.lastWalk?.let {
@@ -65,6 +67,13 @@ internal fun VehicleLeg.description(ctx:Context):String {
     }
 }
 
+@Composable internal fun TransferCheck(station:String,prefs:Preferences,allowed:Boolean,onConfirmed:()->Unit) {
+    var ask by remember(station) { mutableStateOf(false) }
+    Zone(stringResource(R.string.g_check_board),enabled=allowed,note=stringResource(R.string.g_check_board_note),min=72.dp) { ask=true }
+    if(!allowed) Body(stringResource(R.string.g_far_transfer),color=tactile)
+    if(ask) ConfirmTravel(stringResource(R.string.g_check_board_question,station),prefs,allowed,{ask=false},onConfirmed)
+}
+
 @Composable internal fun VehicleWait(trip:Trip,prefs:Preferences,change:(Trip)->Unit,replan:(Geo)->Unit) {
     val ctx=LocalContext.current
     val vehicle=requireNotNull(trip.vehicle)
@@ -80,18 +89,19 @@ internal fun VehicleLeg.description(ctx:Context):String {
     }
     LaunchedEffect(Unit) { while(true) { tick=now(); delay(750) } }
     val here=fix?.takeIf { it.usable(tick) }
-    val near=here!=null && here.point.distance(vehicle.board.point)<=85
     val info=vehicle.description(ctx)
     BigTitle(vehicle.board.name)
     Body(info)
     if(!confirm) Announce(info,prefs)
     Body(stringResource(R.string.g_check))
     if(Instant.now().epochSecond>vehicle.departure) Body(stringResource(R.string.bus_late),color=tactile)
-    if(here==null) {
+    val allowed=trip.canConfirmBoard(here?.point,manual)
+    if(trip.stationConfirmed) {
+        Body(stringResource(if(allowed) R.string.g_checked else R.string.g_far_transfer),color=tactile)
+    } else if(here==null) {
         Body(stringResource(R.string.g_no_fix))
         Zone(stringResource(R.string.g_manual),min=72.dp) { manual=true }
-    } else if(!near) Body(stringResource(R.string.bus_board_gps),color=tactile)
-    val allowed=near || here==null && manual
+    } else if(!allowed) Body(stringResource(R.string.bus_board_gps),color=tactile)
     fun begin() {
         val riding=trip.copy(leg=Leg.RIDE)
         if(RideService.begin(ctx,riding)) change(riding) else warning=true
