@@ -8,7 +8,7 @@ import kotlin.math.*
 import kotlin.test.Test
 
 /**
- * Compares the current warning area with the 0.9.5 one on private scan recordings.
+ * Runs the warning area on private scan recordings, "old" without [LongFloor] and "new" with it.
  * ADIM_SCAN=<.../scan folders separated by ;> [ADIM_FLOOR=1] ./gradlew :core:test --tests '*ScanReplayTest*'. Skipped without the variable.
  */
 class ScanReplayTest {
@@ -28,21 +28,23 @@ class ScanReplayTest {
         val w=80; val h=(w*my/mx).roundToInt()
         val k=Calibration(w/2/mx,w/2/mx,w/2f,h/2f)
         val out=StringBuilder("fov %.0f x %.0f, %dx%d\n".format(Math.toDegrees(2*atan(mx).toDouble()),Math.toDegrees(2*atan(my).toDouble()),w,h))
-        val floor=FloorGuard()
+        val floor=FloorGuard(); val long=LongFloor()
         for((kind,c) in clouds) {
-            if(kind=="raw") floor.update(c)
+            if(kind=="raw") floor.update(c) else long.update(c)
             val b=ByteBuffer.allocate(w*h*2).order(ByteOrder.LITTLE_ENDIAN)
             for(p in c.points) { val (x,y,z)=camera(p,c.view)
                 val u=(k.cx+x*k.fx).toInt().coerceIn(0,w-1); val v=(k.cy-y*k.fy).toInt().coerceIn(0,h-1)
                 b.putShort((v*w+u)*2,(z*1000).toInt().toShort()) }
             val plane=Plane(b,w*2,2)
-            val g=floor.at(c.view,c.stamp)
+            val known=floor.at(c.view,c.stamp)
+            val g=known ?: long.at(c.view,c.stamp)
             val conf=if(kind=="raw") Plane(ByteBuffer.wrap(ByteArray(w*h) { -1 }),w,1) else null
-            val old=DepthProjector.near(w,h,plane,conf,k,c.view,g)
+            val old=DepthProjector.near(w,h,plane,conf,k,c.view,known,solid=known?.let { f -> { p -> floor.solid(f,c.view.origin,p,c.stamp) } })
             val new=DepthProjector.near(w,h,plane,conf,k,c.view,g,solid=g?.let { f -> { p -> floor.solid(f,c.view.origin,p,c.stamp) } })
             val hit=new.near>=NearGuard.share(kind=="full",g!=null)
-            out.append("%6.2f %-4s %s tilt %2.0f valid %.2f old %.2f new %.2f close %.2f stop %.2f reach %.1f cell %d floor %s\n".format((c.stamp-start)/1e9,kind,if(hit) "NEAR" else "-   ",
-                Math.toDegrees(acos(c.view.horizon.coerceAtMost(1f)).toDouble()),old.valid,old.near,new.near,new.close,new.stop,new.reach ?: 0f,new.cell,g!=null))
+            val before=old.near>=NearGuard.share(kind=="full",known!=null)
+            out.append("%6.2f %-4s %s tilt %2.0f valid %.2f old %.2f new %.2f close %.2f stop %.2f reach %.1f cell %d floor %s%s%s\n".format((c.stamp-start)/1e9,kind,if(hit) "NEAR" else "-   ",
+                Math.toDegrees(acos(c.view.horizon.coerceAtMost(1f)).toDouble()),old.valid,old.near,new.near,new.close,new.stop,new.reach ?: 0f,new.cell,if(known!=null) "known" else if(g!=null) "LONG" else "none",if(before && !hit) " DROPPED" else "",if(before && old.stop>=NearGuard.share(kind=="full",known!=null) && !(hit && new.stop>=NearGuard.share(kind=="full",g!=null))) " STOP_LOST" else ""))
         }
         File(dir.parentFile,"replay.txt").writeText(out.toString())
     }

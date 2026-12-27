@@ -48,6 +48,16 @@ ADR 0022'nin "bip ve 'Dur' nesne modelini okumaz" kuralını yalnız insan için
 - Yakında insan varken nesne modeli zamanın en çok yarısında çalışır (0.12.0'da üçte ikisiydi). Zemin modeli bu sürümde
   saniyede 3,4 tahmine inmişti (0.11.0: 4,1–5,7); neden ayrıştırılmadı. `events.csv` artık kameralı yürüyüşü işaretler.
 
+## Ek: 0.12.2 (27 Aralık, zemine çalan bip)
+
+- 0.12.1 denemesinde sandalye 3–4 m uzaktayken bip başladı ve 40 sn sürdü. Bipi veren noktaların hepsi yerdeki düz yüzeydeydi.
+  Zemin kameradan yalnız 0,82–0,90 m aşağıda ölçüldü; `FloorGuard` 0,9 m altını masa sayıp reddeder. Olası neden ARCore'un
+  başta mesafeleri yaklaşık üçte bir kısa ölçmesidir.
+- `LongFloor`: Ham derinlik zemini doğrulamamışken, yürüyüş şeridinde kesintisiz 2 m düz giden, altında başka yüzey görünmeyen
+  ve kameradan en az 0,6 m aşağıdaki yüzey zemin sayılır. Üç bakış gerekir, tek çelişki bitirir, 1,5 sn sonra düşer.
+- Uyarı mesafesi kısalmadı. Bu yüzeyden 15 cm yükselen her şey uyarmayı sürdürür. Kalan risk: 2 m'den uzun, zemini
+  görünmeyen alçak bir yüzey (ör. platform) zemin sanılabilir.
+
 ## Sınırlar
 
 - Kareler tek semtten ve tek yağmurlu günden. PP daha önce aynı karelerle seçildiği için karşılaştırma onun lehine olabilir.
