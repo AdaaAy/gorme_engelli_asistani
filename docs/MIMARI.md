@@ -51,19 +51,27 @@ flowchart TD
 
 ## SANPO modelleri
 
-Android 0.9 varsayılan olarak [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli eğitim klasörlerindeki dört dosyayı aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
+Güncel Adım Lab üç zemin modelini 512 × 288 RGB girdiyle çalıştırır.
+Aşağıdaki dosyaları `app/src/main/assets/models` klasörüne koyun. Model dosyalarını Git’e eklemeyin.
 
-| Kimlik | SANPO_sonuclar altındaki eğitim dosyası | Yerel dosya | Android |
+| Kimlik | GitHub sürümü ve paket | Hazırlık | Android |
 |---|---|---|---|
-| PID | ana_v21/balanced_b8_ilk/epoch_05.pt | .tools/sanpo_mobile/pid05.pt | pidnet-sanpo-e05.onnx |
-| PP | pp_tiny_v1/ana_b8_ilk/epoch_03.pt | .tools/sanpo_mobile/pp03.pt | pp-sanpo-e03.onnx, PP-1.onnx ve PP-2.onnx |
+| PID | [pidnet-vistas57-v1](https://github.com/AdaaAy/gorme_engelli_asistani/releases/tag/pidnet-vistas57-v1), `pidnet-vistas57-sanpo05.zip` | Dönüştürme gerekmez | PID.onnx → pidnet-vistas57-sanpo05.onnx |
 | YOLO | `yolo-vistas62-v1` sürümü, yolo-vistas62-sanpo07-mixed10.zip | Dönüştürme gerekmez | YOLO.onnx → yolo-vistas62-sanpo07-mixed10.onnx, YOLO-1.onnx ve YOLO-2.onnx |
-| SWIFT | hizli_v1/SwiftNet-R18/epoch_10.pt | .tools/sanpo_mobile/swift10.pt | swift-sanpo-e10.onnx |
 | PPV | `pp-models-v1` sürümü, pp-vistas50-sanpo09-portrait10.zip | Dönüştürme gerekmez | PP.onnx → pp-vistas50-sanpo09-portrait10.onnx, PP-1.onnx → PPV-1.onnx, PP-2.onnx → PPV-2.onnx |
 
-PPV, 0.9.14 ile canlı uyarı yolunun modelidir, ağırlığı 0.9.20 ile yenilendi; YOLO karşılaştırma ekranlarında kalır. Üç dosya zipten çıkarılıp yeni adlarıyla `app/src/main/assets/models` klasörüne konur. Zipteki PP-1 ve PP-2 eski PP dosyalarının üzerine yazılmamalıdır. Derleme özetleri denetler. Vistas ağırlığının kullanım koşulları henüz netleşmediği için bu APK dağıtılmaz.
+PIDNet-S, Vistas 57 + SANPO 5 sürümüdür. Dikey 7 ek eğitimi yoktur.
+Paketteki `reference/PID.bin` ve `reference/PID_portrait.bin` maskelerini
+`app/src/androidTest/assets/reference/` altına aynı adlarla koyun. Eski dosyaları
+saklayacaksanız önce proje dışında yedekleyin. Eski `pidnet-sanpo-e05.onnx` APK dışında kalır.
+Derleme, yeni ağırlığın SHA-256 özetini denetler.
 
-[Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle dokuz segmentasyon grafiğinin SHA-256 özetini doğrular.
+Canlı yürüyüş PPV kullanır. PID ve YOLO araştırma ve karşılaştırma içindir.
+[ADR 0023](adr/0023-yuruyen-insan-ve-kamerali-yuruyus.md) PIDNet 57 + 5 ölçümünü verir.
+Eski PIDNet SANPO 5 için aynı sokak noktalarında yayımlanmış bir sonuç yoktur.
+Vistas ağırlıklarının kullanım koşulları netleşene kadar APK dağıtılmaz.
+
+Eski SANPO deneylerinde kullanılan [dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle dokuz segmentasyon grafiğinin SHA-256 özetini doğrular.
 
 Girdi NCHW, 1 × 3 × 288 × 512, float32. Piksel önce 255’e bölünür, ardından ortalama (0,485 / 0,456 / 0,406) ve standart sapma (0,229 / 0,224 / 0,225) kullanılır. Görüntü en-boy oranını korur. Dolgu RGB (114, 114, 114). 3:4 portre görüntüde 216 × 288 piksel içerik ve her yanda 148 piksel dolgu bulunur. Bu, uzaktaki küçük nesnelerde ayrıntı kaybına yol açabilir. Çıkış INT32, 1 × 288 × 512. Dolgu çıkarılır ve maske uzun kenarı 256 piksele getirilir. [Eğitim modülü](../sanpo_colab/sem_models.py) YOLO için normalizasyonu grafiğin içinde geri alır. SwiftNet, normalize edilmiş tensöre üstten ve alttan 48 sıfır satırı ekler ve skor haritasının üst ve altından 12 satır çıkarır. Ölçekler arasında ortak ağırlıkları korumak için SwiftNet aktarımında sabit katlama kapalıdır.
 
@@ -82,13 +90,13 @@ Mimarileri kurmak için kullanılan başlangıç ağırlıkları ve SwiftNet kay
 
 Yalnızca 2 olumlu kaldırım kanıtıdır. Yaya geçidi ve merdiven tahminleri engel ve zemin denetimine eklenir. Özel sınıfların eksikliği geçiş onayı sağlamaz. [Karar kodu](../core/src/main/kotlin/dev/adim/core/Navigator.kt) ile [eşleme](../core/src/main/kotlin/dev/adim/core/Surfaces.kt) birlikte sınanır.
 
-Kayıtlardaki kimlikler PID, PP, YOLO, SWIFT ve PPV (0.9.13). PPV ve YOLO kimlikleri 0.9.20 ile yeni ağırlıkları gösterir; eski kayıtlar models.json özetiyle ayrılır. Yeni oturumlarda çalışma motoru SANPO turunu, models.json dosyası ağırlık özetini taşır. Şema 5 tekrarlarında meta.json, beklenen modelleri ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
+Güncel kayıtların kimlikleri PID, YOLO ve PPV’dir. PID kimliği aynı kaldığından eski ve yeni PIDNet ölçümlerini `models.json` içindeki ağırlık özetiyle ayırın. Şema 5 tekrarlarında meta.json, beklenen modelleri ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
 
 [0.9 deneyleri](ADIM-09.md) ayrı bir SwiftNet giriş boyutu ve işlem motoru seçimi ekler. [swift_mobile.py](../tools/swift_mobile.py) aynı E10 ağırlıklarından 256 × 256 grafiğini üretir. Ağın üç ölçeği de korunur. Girdi 128’in katı olduğu için ek satır dolgusu gerekmez. Deney açıldığında maske özgün en boy oranına dönüştürülür ve kullanılan dosyanın özeti kaydedilir. Dört model tekrarında bu deney devre dışıdır.
 
 [Diagnostics](../core/src/main/kotlin/dev/adim/core/Diagnostics.kt) zamanlama, filtre ve eşzamanlı kapsama istatistiklerini tutar. İşlenmiş derinlikten bir nokta bulutu oluşturulmaz. Karar zincirine sadece mevcut filtrelerden geçen ham veriler gider. Varsayılan Raw Depth ve ayrıca seçilen tek kamera deneyinin yolları ayrıdır. ZIP ve USB raporları sürüm 6 ile diagnostics.csv ve bench.csv tablolarını destekler.
 
-İsteğe bağlı NNAPI hızlandırmasında PIDNet ve SwiftNet tek aşamalı, PP ve YOLO iki aşamalı NNAPI dener. Başlatma ya da tahmin hatasında CPU yoluna dönülür. LiteRT tabanlı eski PIDNet bu sürümde paketlenmez. Hazır modellerin ve 0.5 ölçümlerinin belgeleri tarihsel referanstır. [Yeniden üretme](../README.md#yeniden-üretme).
+İsteğe bağlı NNAPI hızlandırmasında PIDNet tek aşamalı, PPV ve YOLO iki aşamalı NNAPI dener. Başlatma ya da tahmin hatasında CPU yoluna dönülür. LiteRT tabanlı eski PIDNet bu sürümde paketlenmez. Hazır modellerin ve 0.5 ölçümlerinin belgeleri tarihsel referanstır. [Yeniden üretme](../README.md#yeniden-üretme).
 
 ## İlk katkı
 

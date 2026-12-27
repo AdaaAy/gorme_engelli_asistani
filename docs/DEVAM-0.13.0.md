@@ -20,6 +20,9 @@ karşılaştırma **Geliştirici araçları** altındadır.
 
 - Model dosyaları depoda yoktur, `app/src/main/assets/models` içine konur. Beklenen adlar ve özetler `app/build.gradle.kts`
   içindeki `checkModels` görevindedir.
+- Güncel `main` için [PIDNet 57 + 5 paketinden](https://github.com/AdaaAy/gorme_engelli_asistani/releases/download/pidnet-vistas57-v1/pidnet-vistas57-sanpo05.zip)
+  `PID.onnx` dosyasını `pidnet-vistas57-sanpo05.onnx` adıyla bu klasöre koyun.
+  [Referans maskelerini de güncelleyin](MIMARI.md#sanpo-modelleri).
 - `yolo26n-320.onnx` artık zorunludur: eksikse derleme durur. Önceden nesne adları ve insan bipi sessizce kapalı kalıyordu.
 - Tablettekinin üstüne kurmak için APK aynı debug anahtarıyla imzalanmalıdır. Uygulama kaldırılırsa kayıtlar silinir.
 

@@ -34,7 +34,7 @@ class PackagedModelsTest {
 
     @Test fun retiredWeightsAreExcludedFromApk() {
         val assets=InstrumentationRegistry.getInstrumentation().targetContext.assets
-        val retired=setOf("PP-1.onnx","PP-2.onnx","pp-sanpo-e03.onnx","swift-sanpo-e10.onnx","swift-e10-256.onnx")
+        val retired=setOf("PP-1.onnx","PP-2.onnx","pp-sanpo-e03.onnx","swift-sanpo-e10.onnx","swift-e10-256.onnx","pidnet-sanpo-e05.onnx")
         assertTrue(requireNotNull(assets.list("models")).none { it in retired })
     }
 

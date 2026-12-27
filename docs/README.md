@@ -18,7 +18,7 @@ semantik model + derinlik + GPS + ses prototipi** olarak değişti. Ayrı nesne
 modeli/V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
 Tek canlı model 0.9.20 ile PP Vistas SANPO 9 + dikey 10'dur; gerekçe ve sınırlar
 [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md) ve [ADR 0019](adr/0019-yeni-zemin-modelleri.md) içindedir.
-Geliştirici araçlarında PIDNet-S SANPO 5, YOLO26n-sem Vistas 62 + SANPO 7 + karma 10
+Geliştirici araçlarında PIDNet-S Vistas 57 + SANPO 5, YOLO26n-sem Vistas 62 + SANPO 7 + karma 10
 ve PP Vistas 50 + SANPO 9 + dikey 10 karşılaştırılır. Eski PP SANPO 3 ve SwiftNet
 (256 × 256 sürümü dahil) APK'ya eklenmez. Bu modellerden biri seçiliyse araştırma
 modeli PP Vistas'a döner. Önceki deney kayıtları ve model dosyaları korunur.
