@@ -32,7 +32,9 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0022 | [Yürürken nesne adları: ad YOLO'dan, uzaklık ARCore'dan](0022-sesli-nesne-adlari.md) | Kabul edildi; bip kuralı 0023 ile değişti |
 | 0023 | [Yürüyen insan için bip ve kameralı yürüyüş](0023-yuruyen-insan-ve-kamerali-yuruyus.md) | Kabul edildi; tablette kısa denendi |
 | 0024 | [Ses seçimi ve açılış sorusu](0024-ses-secimi-ve-acilis-sorusu.md) | Kabul edildi; tablette kısa denendi |
-| 0025 | [İzmir otobüs yolculuğu](0025-eshot-deneyi.md) | Yalnız deney dalında, saha denemesi bekliyor |
+| 0025 | [Yazı okuma ekranı](0025-yazi-okuma-ekrani.md) | Denemede; tablet denemesi bekliyor |
+| 0026 | [İzmir otobüs yolculuğu](0026-eshot-deneyi.md) | Deney dalında, saha denemesi bekliyor |
+| 0027 | [Google Routes ve yürüyerek aktarma](0027-google-transit.md) | Deney dalında, saha denemesi bekliyor |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Nesne modeli ad söyler (ADR 0022) ve yürüyen insan için bip ekler (ADR 0023),
 uyarı kararına girmez. Ana ürünün harita

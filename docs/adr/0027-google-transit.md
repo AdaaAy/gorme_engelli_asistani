@@ -1,16 +1,23 @@
 # Adım Rota • isteğe bağlı Google Routes deneyi
 
-Bu çalışma yalnız `deney/adim-google-transit` dalındadır. [Adım ESHOT](0025-eshot-deneyi.md) sürümünden ayrılır.
+Bu çalışma yalnız `deney/adim-google-transit` dalındadır. [Adım ESHOT](0026-eshot-deneyi.md) sürümünden ayrılır.
 Uygulama adı **Adım Rota**, kimliği `dev.adim.lab.transit`. Ana ürünün kapsamı değişmez.
 
 ## İlk deneme
 
-1. ESHOT dalındaki aynı modelleri ve `app/src/main/assets/eshot.gtfs` tarifesini kullan. Bu dosyalar Git dışında kalır.
+1. Ana uygulamadaki [model dosyalarını](../MIMARI.md#sanpo-modelleri) kullanarak bu dalın **debug** sürümünü derle. Google Routes denemesi için yerel tarife gerekmez. Yerel ESHOT, otomatik yedek veya Buca provası için [tarifeyi hazırla](0026-eshot-deneyi.md) ve `app/src/main/assets/eshot.gtfs` eklendikten sonra yeniden derle. Modeller ve tarife Git dışında kalır.
 2. Kişisel test için [Maps Demo Key](https://developers.google.com/maps/demo-key) kullanılabilir. Canlı sorgu için anahtarın Routes erişimi gerekir. Kaynak dosyaya, sürüm paketine veya komut satırına anahtar ekleme.
 3. Windows'ta `Google-Kontrol.cmd` iki halka açık İzmir noktası çiftiyle yaya ve toplu taşıma sorgularını sınar. Ağ isteği için önce `GOOGLE_API_KEY` aranır. Yoksa `Google-Anahtar.cmd` ile mevcut Windows kullanıcısı için şifrelenmiş dosya kullanılabilir. Dosya `%LOCALAPPDATA%\AdimRoutes\demo.dpapi` konumundadır. Deneme bitince dosyayı silebilirsin. Kontrol, yanıt içeriğini yazdırmadan durum kodu ve adım sayılarını verir. Geçerli yanıt Android tarafının saha doğrulaması anlamına gelmez.
 4. USB ile tek test telefonu bağlıyken `Google-USB.cmd` çalıştır. USB hata ayıklama izni, Python 3 ve `local.properties` içinde Android SDK konumu gerekir. Araç yalnız bilgisayarın yerel adresini dinler. Her açılışta yeni bir kod üretir. Pencereyi açık tut. Ctrl+C ile durdur. Kesintiyle kapanırsa eski USB bağlantısını temizlemek için telefonu çıkarıp yeniden bağla.
 5. Adım Rota'nın debug sürümünde **Ayarlar → Rota sağlayıcısı** bölümünde **Otomatik** veya **Google Routes** seç. 10 haneli USB kodunu girip **Bu oturumda kullan** düğmesine dokun. Bilgisayarsız deneme için yalnız kendi test cihazında demo anahtarını aynı alana girebilirsin. Bu seçenek anahtarı geçici olarak cihaz belleğine alıp doğrudan Google'a gönderir. Testten sonra **Bağlantı bilgisini sil** düğmesine dokun. Sağlayıcı tercihi kaydedilir, kod veya anahtar tercihlere kaydedilmez.
 6. Hedefi seç. Yürüyüş 500 metreyi aşarsa toplu taşıma önerisi çıkar. Yürüyüş alınamazsa yalnız kuş uçuşu mesafe 500 metreyi aştığında önerilir. **Hayır, yürü** geçerli yaya rotasını korur. İlk planı sesle veya listeden seçip onayla. Örnek Buca yolculuğu her zaman yerel ESHOT provasını kullanır.
+
+### ARCore cihazında kontrol
+
+- Önce normal yürüyüşü, **Yazı oku** ekranını ve toplu taşımayı reddederek yaya tarifini dene. Kameranın her geçişten sonra tekrar açıldığını kontrol et.
+- Refakatçiyle, iki aktarmalı bir Google rotasında ilk, ara ve son yürüyüşlerde **Engel uyarısıyla yürü** seçeneğini dene. **Yalnız GPS ile izle** seçeneğinde kamera ve engel uyarısı yoktur. Kameralı yürüyüşü bitirince doğru yolculuk adımına dönüldüğünü kontrol et.
+- Biniş, iniş, peron teyidi ve iptal işlemlerini ayrı ayrı dene. GPS kaybında, eksik istasyon bağlantısında veya ağ kesildiğinde hatalı varış ya da kendi kendine biniş olmamalı. Telefon kilitliyken bildirim ve durdurmayı kontrol et.
+- Ana ürüne taşımadan önce deney kimliği, Google erişimi, izinler ve varsayılan rota sağlayıcısını ayrıca değerlendir.
 
 ## Çalışma şekli
 

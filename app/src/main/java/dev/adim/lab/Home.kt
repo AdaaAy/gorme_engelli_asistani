@@ -22,7 +22,7 @@ import dev.adim.core.Model
 internal enum class Screen(val title:String) {
     HOME("Ana ekran"), HISTORY("Sonuçlar"), SETTINGS("Ayarlar"), WELCOME("Sesler ve tutuş"), END("Yürüyüş bitti"), PLAN("Rota deneyi"),
     ROUTE("Hedefe git"), AUDIO("Yön sesi"), STUDY("Kişisel ses deneyi"),
-    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma"), VOICE("Ses seç")
+    TOOLS("Geliştirici araçları"), EXPERIMENT("İşlem deneyleri"), WALK("Rota ve tarama denemesi"), RECEIPT("Sonuç"), OBJECTS("İnsan ve araç tanıma"), VOICE("Ses seç"), READ("Yazı oku")
 }
 
 /** A row of the settings and of the developer tools: the whole width is the button. */
@@ -79,21 +79,21 @@ internal enum class Screen(val title:String) {
     }
 }
 
-/** Three areas fill the screen: walk, go somewhere, settings. */
-@Composable internal fun Home(ar:ArStatus,problem:String?,walk:()->Unit,route:()->Unit,settings:()->Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+/** Four areas fill the screen: walk, go somewhere, read, settings. Reading needs no depth, so every device has it. */
+@Composable internal fun Home(ar:ArStatus,problem:String?,walk:()->Unit,route:()->Unit,read:()->Unit,settings:()->Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val h=maxHeight
     val works=ar!=ArStatus.CAMERA
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         problem?.let { Body(it,Modifier.padding(horizontal=24.dp,vertical=16.dp).semantics { liveRegion=LiveRegionMode.Polite },MaterialTheme.colorScheme.error) }
         if(works) {
-            Column(Modifier.fillMaxWidth().background(tactile).clickable(role=Role.Button,onClick=walk).heightIn(min=h*.6f)
+            Column(Modifier.fillMaxWidth().background(tactile).clickable(role=Role.Button,onClick=walk).heightIn(min=h*.49f)
                 .padding(horizontal=24.dp).padding(bottom=20.dp)) {
-                Tile(Pattern.BARS,ink,Modifier.fillMaxWidth().height(h*.27f))
+                Tile(Pattern.BARS,ink,Modifier.fillMaxWidth().height(h*.2f))
                 Spacer(Modifier.height(10.dp))
                 Word(stringResource(R.string.walk),ink,max=130)
                 Text(stringResource(R.string.walk_note),color=ink,fontSize=22.sp,lineHeight=29.sp,fontWeight=Bold)
             }
-            Zone(stringResource(R.string.go_to),min=h*.2f,note=stringResource(R.string.go_to_note),
+            Zone(stringResource(R.string.go_to),min=h*.17f,note=stringResource(R.string.go_to_note),
                 mark={ Tile(Pattern.BARS,tactile,Modifier.fillMaxSize()) },go=route)
             Line()
         } else {
@@ -106,7 +106,9 @@ internal enum class Screen(val title:String) {
             Zone(stringResource(R.string.bus_gps),filled=true,note=stringResource(R.string.bus_no_ar),go=route)
             Line()
         }
-        Zone(stringResource(R.string.settings),min=h*.2f-3.dp,go=settings)
+        Zone(stringResource(R.string.read),min=h*.17f,note=stringResource(R.string.read_note),go=read)
+        Line()
+        Zone(stringResource(R.string.settings),min=h*.17f-6.dp,go=settings)
     }
 }
 
