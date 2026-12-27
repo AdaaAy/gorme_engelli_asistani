@@ -22,7 +22,6 @@ internal data class Preferences(
     val width: Int = 56,
     val speech: Boolean = true,
     val vibration: Boolean = true,
-    val smallSwift:Boolean=false,
     /** The introduction with the limits was accepted. */
     val welcomed:Boolean=false,
     /** Show marks and measurements of the observer instead of the walking screen. */
@@ -33,7 +32,6 @@ internal data class Preferences(
     /** Ask by voice on the home screen whether to start. */
     val ask:Boolean=true
 ) {
-    val compact get()=model==Model.SWIFT && smallSwift
     val corridor get()=Settings(bodyWidth=width/100f)
     val feedback get()=Feedback(speech,true,vibration,rate)
     fun save(ctx:Context) {
@@ -42,7 +40,7 @@ internal data class Preferences(
             putInt("width",width)
             putBoolean("speech",speech)
             putBoolean("vibration",vibration)
-            putBoolean("smallSwift",smallSwift)
+            remove("smallSwift")
             putBoolean("welcomed",welcomed)
             putBoolean("observer",observer)
             putBoolean("names",names)
@@ -55,7 +53,7 @@ internal data class Preferences(
             val p=ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE)
             return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.LIVE,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
-                p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false),
+                p.getBoolean("speech",true),p.getBoolean("vibration",true),
                 p.getBoolean("welcomed",false),p.getBoolean("observer",false),
                 p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f,p.getBoolean("ask",true))
         }

@@ -32,7 +32,13 @@ class PackagedModelsTest {
         }
     }
 
-    @Test fun allFourGraphsAndNativeLibraries() {
+    @Test fun retiredWeightsAreExcludedFromApk() {
+        val assets=InstrumentationRegistry.getInstrumentation().targetContext.assets
+        val retired=setOf("PP-1.onnx","PP-2.onnx","pp-sanpo-e03.onnx","swift-sanpo-e10.onnx","swift-e10-256.onnx")
+        assertTrue(requireNotNull(assets.list("models")).none { it in retired })
+    }
+
+    @Test fun packagedGraphsAndNativeLibraries() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Bitmap.createBitmap(384,512,Bitmap.Config.ARGB_8888)
         source.eraseColor(0xff787878.toInt())

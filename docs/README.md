@@ -18,6 +18,10 @@ semantik model + derinlik + GPS + ses prototipi** olarak değişti. Ayrı nesne
 modeli/V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
 Tek canlı model 0.9.20 ile PP Vistas SANPO 9 + dikey 10'dur; gerekçe ve sınırlar
 [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md) ve [ADR 0019](adr/0019-yeni-zemin-modelleri.md) içindedir.
+Geliştirici araçlarında PIDNet-S SANPO 5, YOLO26n-sem Vistas 62 + SANPO 7 + karma 10
+ve PP Vistas 50 + SANPO 9 + dikey 10 karşılaştırılır. Eski PP SANPO 3 ve SwiftNet
+(256 × 256 sürümü dahil) APK'ya eklenmez. Bu modellerden biri seçiliyse araştırma
+modeli PP Vistas'a döner. Önceki deney kayıtları ve model dosyaları korunur.
 Ana düğme 0.9.15 ile bip ve "Dur" uyarısını kullanır ([ADR 0015](adr/0015-ana-dugmede-bip-ve-dur.md));
 zemin cümleleri 0.9.16 ile aynı derinliği kullanır, 0.9.17 ile yol uyarısı kaldırımdan alçak zemini de sayar ([ADR 0016](adr/0016-zemin-uyarisi-ayni-derinlik.md)).
 0.11.0 yürürken nesne adlarını söyler; ad YOLO26n'den, uzaklık ARCore'dan gelir, tablette denendi

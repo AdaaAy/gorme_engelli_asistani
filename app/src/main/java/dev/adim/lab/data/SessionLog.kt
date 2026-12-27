@@ -179,9 +179,9 @@ class SessionLog(ctx: Context, source: String, clip: Clip?, val save: Boolean, v
 
     fun summary(text:String) = enqueue { File(dir,"summary.txt").writeText(text) }
 
-    fun fingerprint(models: List<Model>, extras:Map<String,String> = emptyMap(), compact:Boolean=false, openModel:(String)->InputStream) = enqueue {
+    fun fingerprint(models: List<Model>, extras:Map<String,String> = emptyMap(), openModel:(String)->InputStream) = enqueue {
         val hashes = JSONObject()
-        for ((name,file) in models.associate { it.name to if(compact && it==Model.SWIFT) dev.adim.lab.model.SMALL_SWIFT else it.asset } + extras) {
+        for ((name,file) in models.associate { it.name to it.asset } + extras) {
             val digest = MessageDigest.getInstance("SHA-256")
             openModel(file).use {
                 val block = ByteArray(65536)
