@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">Adım</string>
     <string name="prototype_stop_scan">Bekle. Tableti yavaşça yana kaydır.</string>
     <string name="prototype_live_description">PP Vistas · SANPO 9 + dikey 10. Segmentasyon ve derinlik ölçümü. Kaçınma yönleri kapalıdır.</string>
     <string name="prototype_model">Zemin: PP Vistas · Nesne: YOLO26n</string>
