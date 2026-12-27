@@ -186,7 +186,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         private const val LEFT_BY=.2f
         /** The beeps carry the warning, so the sentence is one word. */
         const val STOP="Dur"
-        const val PREPARING="Bekle. Tableti yavaşça yana kaydır"
+        const val PREPARING="Bekle. Telefonu yavaşça yana kaydır"
         fun share(processed:Boolean,floor:Boolean)=if(!processed) RAW_SHARE else if(floor) CORRIDOR_SHARE else FULL_SHARE
         const val VALID_SHARE=.5f
         const val MEASURED_SHARE=.02f

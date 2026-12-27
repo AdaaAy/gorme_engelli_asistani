@@ -17,7 +17,7 @@ data class ScanResult(val left:Sector,val centre:Sector,val right:Sector,val gro
     val message get()=when {
         open.isNotEmpty() -> open.joinToString(" ve ") { when(it) { Side.LEFT -> "Sol"; Side.CENTRE -> "Orta"; Side.RIGHT -> "Sağ" } }
             .plus(" taraf açık görünüyor")
-        !ground -> "Zemin seçilemedi. Tableti biraz aşağı eğ."
+        !ground -> "Zemin seçilemedi. Telefonu biraz aşağı eğ."
         more!=null -> if(more==Side.LEFT) "Daha çok sola çevir" else "Daha çok sağa çevir"
         listOf(left,centre,right).none { it==Sector.UNKNOWN || it==Sector.OPEN } -> "Açık taraf bulamadım"
         else -> "Belirsiz. Zemin yeterince ölçülemedi."

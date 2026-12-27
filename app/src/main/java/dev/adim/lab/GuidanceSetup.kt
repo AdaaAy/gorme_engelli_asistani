@@ -90,7 +90,7 @@ import kotlin.math.roundToInt
         var ask by remember { mutableStateOf(false) }
         MenuLink("Engel uyarısı denemesi","Park sensörü gibi yaklaştıkça sıklaşan bip verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
-            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")},
+            text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Görüntü kaydedilmez, derinlik noktaları telefonda kalır.")},
             confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
     }
@@ -98,7 +98,7 @@ import kotlin.math.roundToInt
         var ask by remember { mutableStateOf(false) }
         MenuLink("Derinlik karşılaştırması","ARCore ve tek kamera derinliğini aynı anda ölçer. Uyarıyı yalnız ARCore verir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Derinlik karşılaştırması")},
-            text={Text("Masaya ve duvara 2 metre, 1,5 metre ve 1 metrede dur. Tableti yavaşça sağa sola kaydır ve ekrandaki düğmeyle mesafeyi işaretle. Görüntü kaydedilmez, derinlik noktaları tablette kalır. Gören bir gözlemciyle dene. Uyarı gelmemesi yolun boş olduğunu göstermez.",
+            text={Text("Masaya ve duvara 2 metre, 1,5 metre ve 1 metrede dur. Telefonu yavaşça sağa sola kaydır ve ekrandaki düğmeyle mesafeyi işaretle. Görüntü kaydedilmez, derinlik noktaları telefonda kalır. Gören bir gözlemciyle dene. Uyarı gelmemesi yolun boş olduğunu göstermez.",
                 modifier=Modifier.verticalScroll(rememberScrollState()))},
             confirmButton={Button(onClick={ask=false; pair()}) { Text("Ölçümü başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
@@ -117,7 +117,7 @@ import kotlin.math.roundToInt
             Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
             Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
             if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
-            if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")
+            if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları telefonda kalır.")
             if(!mono) {
                 Text("Derinlik desteği başlangıçta kontrol edilir.")
                 val ctx=LocalContext.current
