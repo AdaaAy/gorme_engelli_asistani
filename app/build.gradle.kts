@@ -26,7 +26,12 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
-    androidResources { noCompress += listOf("onnx") }
+    androidResources {
+        noCompress += listOf("onnx")
+        // Older workspaces can keep the retired weights without packaging them.
+        ignoreAssetsPatterns.addAll(listOf("swift-e10-256.onnx", "swift-sanpo-e10.onnx",
+            "PP-1.onnx", "PP-2.onnx", "pp-sanpo-e03.onnx"))
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -44,15 +49,10 @@ val checkModels by tasks.registering {
     val trained = mapOf(
         // Without it object names and the warning for walking people would be missing without a word.
         "yolo26n-320.onnx" to "bf4242a3d7b9a0a684f172d51db1328906e1341c420bf3803db80a1f4ffa5e88",
-        "swift-e10-256.onnx" to "2e0fcf546340a5b2e11a609adea8c18ea9c94c34b9203a3bc679532b20fc4cea",
         "pidnet-sanpo-e05.onnx" to "1522ee189c8f9ca059f172c094108d28a6b96ddd25d1b65728d438b50a2748d8",
-        "PP-1.onnx" to "5c233460fcd72a9714f1458227761752c808b03fd519a3973cff853199555f3f",
-        "PP-2.onnx" to "f8c79a1f4b3cac2ec3a16d789ceb91242d346b9d8c9667c803bbc1a19a84ede6",
-        "pp-sanpo-e03.onnx" to "24f53a7007565befc24712213e4f78279aa8ce0db85317ab4b63593423b76943",
         "PPV-1.onnx" to "2b9d089f4450d3524022055dcca7dc3465de7bfb6e312a7f626e94aa42e19db5",
         "PPV-2.onnx" to "00f6c885a393596362ae34275661b91b45fb90315430ffffeded385b325cb481",
         "pp-vistas50-sanpo09-portrait10.onnx" to "05dd870aee9f8c09b563c39633082602c3fa72c57a296854f916d459fee77df3",
-        "swift-sanpo-e10.onnx" to "aa2a25dd07d9bbe1dc355908775792339f5450c9fa3ff791c81f287590f7bc92",
         "YOLO-1.onnx" to "51f1054a85f5a45c2049d214b2a50a8a06e9725825f87510f187c52bf918fde4",
         "YOLO-2.onnx" to "b8c050f409510ebdad8e2c268fab5904cacf7c73b076eeed856b0fb6c999c0ee",
         "yolo-vistas62-sanpo07-mixed10.onnx" to "c3cbb7128ae20024e3f94fc09c1d63d40d2bbfac93e0485dc4033e293dfd21c6"

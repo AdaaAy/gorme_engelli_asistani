@@ -16,7 +16,7 @@ data class FieldOptions(val feedback:Feedback=Feedback(), val settings:Settings=
                         val guiding:Boolean=false,val route:FootRoute?=null,
                         val profile:SoundProfile=SoundProfile(),val reroute:Boolean=false,
                         val monocular:Boolean=false,val outdoor:Boolean=false,
-                        val compareDepth:Boolean=false,val compact:Boolean=false,
+                        val compareDepth:Boolean=false,
                         val runtime:dev.adim.lab.model.RuntimeMode=dev.adim.lab.model.RuntimeMode.CPU,
                         val previewAR:Boolean=false,val speedTest:Boolean=false,
                         val nearTest:Boolean=false,val scanTest:Boolean=false,val pairDepth:Boolean=false,

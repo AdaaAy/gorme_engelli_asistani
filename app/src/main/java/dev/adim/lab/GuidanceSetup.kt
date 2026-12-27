@@ -71,11 +71,11 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable internal fun ToolsPage(p:Preferences,observer:(Boolean)->Unit,go:(Screen)->Unit,compare:()->Unit,camera:()->Unit,objects:Boolean,calibrated:Boolean,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,observer:(Boolean)->Unit,go:(Screen)->Unit,compare:()->Unit,camera:()->Unit,objects:Boolean,calibrated:Boolean,pick:(Model)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
     MenuLink("Sonuçlar","Geçmiş ölçümler, analiz ve ZIP raporu") { go(Screen.HISTORY) }
     Switcher("Gözlemci ekranı","Yürürken işaret düğmelerini ve ölçümleri gösterir.",p.observer,observer)
     MenuLink("Canlı kamerayı aç","Yol ve kaldırım tahmini. Engel uyarısı yok.",camera)
-    MenuLink("Modelleri karşılaştır","Tek kayıtta beş model, 30 saniye",compare)
+    MenuLink("Modelleri karşılaştır",stringResource(R.string.compare_summary),compare)
     if(objects) MenuLink("İnsan ve araç tanıma","Kamerada kutu içinde gösterir. Uyarı vermez.") { go(Screen.OBJECTS) }
     if(near!=null) MenuLink("Rota deneyi","GPX dosyası veya adresle rota izle.") { go(Screen.PLAN) }
     MenuLink("Yön sesini ayarla",stringResource(R.string.prototype_direction_sound)) { go(Screen.AUDIO) }
@@ -83,7 +83,6 @@ import kotlin.math.roundToInt
     Column(Modifier.padding(horizontal=24.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
         ModelPicker(p.model,pick)
-        if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
     }
     MenuLink("Telefon hız testi","Araştırma modelini CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
     if(depthCheck!=null) MenuLink("AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)

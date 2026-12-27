@@ -34,10 +34,6 @@ import dev.adim.lab.model.RuntimeMode
     Text(note+if(mode==RuntimeMode.HALF) " Düşük hassasiyet tahmini değiştirebilir." else "",fontSize=14.sp)
 }
 
-@Composable internal fun SwiftOption(enabled:Boolean,update:(Boolean)->Unit) {
-    Toggle("SwiftNet · 256 × 256","Aynı ağırlıklarla daha az işlem. Tahmin değişebilir. Beş model karşılaştırması tam boyutta kalır.",enabled,update)
-}
-
 @Composable internal fun DiagnosticsPanel(ui:Ui) {
     val d=ui.diagnostics ?: return
     val colors=MaterialTheme.colorScheme

@@ -196,7 +196,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     }
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,objects,if(ar==ArStatus.CAMERA) null else ({walk(true)}),::go)
                     page==Screen.VOICE -> VoicePage(prefs.rate)
-                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
+                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
@@ -312,7 +312,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         Text("${ui.title} · ${ui.written?.takeLast(6)}",color=colors.onSurfaceVariant)
         when {
             ui.replay && ui.results.size<Model.entries.size -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
-            ui.replay && ui.rgbOnly -> Text("Beş model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
+            ui.replay && ui.rgbOnly -> Text(stringResource(R.string.compare_rgb_done))
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
             ui.benchmark -> if(ui.review==null) Text("Hız testi tamamlanmadı.") else Unit

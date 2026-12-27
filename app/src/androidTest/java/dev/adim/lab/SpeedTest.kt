@@ -25,17 +25,16 @@ class SpeedTest {
         }
         val power=context.getSystemService(PowerManager::class.java)
         fun thermal()=if(android.os.Build.VERSION.SDK_INT>=29) power.currentThermalStatus else -1
-        val cases=Model.entries.map { it to false } + (Model.SWIFT to true)
         val modes=args.getString("profile")?.let { listOf(RuntimeMode.valueOf(it)) } ?: RuntimeMode.entries
-        for((m,compact) in cases) {
+        for(m in Model.entries) {
             if(args.getString("model")?.let { it!=m.name }==true) continue
-            val reference=Engine(context,m,false,RuntimeMode.CPU,compact).use { runner ->
+            val reference=Engine(context,m,false,RuntimeMode.CPU).use { runner ->
                 frames.map { runner.run(it).mask.data.copyOf() }
             }
             for(mode in modes) {
-                val name=m.name+if(compact) "256" else ""
+                val name=m.name
                 if(thermal()>=3) error("Thermal limit")
-                Engine(context,m,false,mode,compact).use { runner ->
+                Engine(context,m,false,mode).use { runner ->
                     repeat(3) { runner.run(frames[it%2]) }
                     var agreement=1.0
                     val times=List(20) { i ->

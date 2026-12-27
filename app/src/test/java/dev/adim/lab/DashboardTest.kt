@@ -204,18 +204,27 @@ class DashboardTest {
         ui.onNodeWithText("Hepsi kapalı · Kaydet ve yeniden tara").performClick()
         ui.runOnIdle { check(marks==listOf("truth:LEFT+RIGHT","truth:NONE")) }
     }
+    @Test fun retiredModelsFallBackToLiveWithoutResettingOtherPreferences() {
+        val settings=ui.activity.getSharedPreferences("navigation",0)
+        for (id in listOf("PP","SWIFT")) {
+            settings.edit().putString("model",id).putBoolean("smallSwift",true).putBoolean("speech",false).commit()
+            val prefs=Preferences.load(ui.activity)
+            check(prefs.model==Model.PPV && !prefs.speech)
+            prefs.save(ui.activity)
+            check(!settings.contains("smallSwift"))
+        }
+    }
     @Test fun researchModelNeverReachesLiveScreens() {
         val starts=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
         ui.onNodeWithText("PP · Vistas").performScrollTo().performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SwiftNet · 256 × 256").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Yürü").performClick()
-        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.LIVE,Model.LIVE) && starts.none { it.second.compact }) }
+        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.LIVE,Model.LIVE)) }
     }
     /** Nothing can start before the limits were accepted. Later one tap is enough. */
     @Test fun firstLaunchAsksOnceAndThenOneTapStarts() {
@@ -511,11 +520,13 @@ class DashboardTest {
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
         ui.onNodeWithText("PP · Vistas").assertExists().performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists().performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
+        ui.onNodeWithText("PP-MobileSeg-Tiny").assertDoesNotExist()
+        ui.onNodeWithText("SwiftNet-R18").assertDoesNotExist()
+        ui.onNodeWithText("YOLO26n-sem").performClick()
+        ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("SANPO · 5. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
-        ui.onNodeWithText("Beş modeli karşılaştır").assertIsNotEnabled()
+        ui.onNodeWithText("Üç modeli karşılaştır").assertIsNotEnabled()
     }
 }

@@ -111,9 +111,9 @@ internal enum class Screen(val title:String) {
 @Composable internal fun CaptureDialog(ar:ArStatus,cancel:()->Unit,start:(Boolean)->Unit) {
     // Freeze the choice while consent is on screen, even if AR availability changes.
     var depth by remember { mutableStateOf(ar==ArStatus.READY) }
-    AlertDialog(onDismissRequest=cancel,title={Text("Beş modeli karşılaştır")},
+    AlertDialog(onDismissRequest=cancel,title={Text(stringResource(R.string.compare_models_button))},
         text={ Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("30 saniye kaydet. Beş model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
+            Text(stringResource(R.string.compare_instructions))
             if(ar==ArStatus.CAMERA) Text("Yalnız kamera kullanılacak. Derinlik ölçülmez.",color=MaterialTheme.colorScheme.primary)
             else Toggle("Derinliği de kaydet","ARCore ile kamera pozu ve 3B noktalar eklenir. Derinlik desteği açılışta kontrol edilir.",depth) { depth=it }
             Text("En fazla 90 fotoğraf ve seçilen ölçümler sen silene kadar telefonda kalır. Yüz ve plaka içermeyen izinli bir alan seç. Kayıt sırasında engel uyarısı yoktur.",fontSize=14.sp)

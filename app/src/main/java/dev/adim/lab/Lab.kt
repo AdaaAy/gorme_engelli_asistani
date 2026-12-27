@@ -108,7 +108,6 @@ class Lab(private val activity: ComponentActivity,
 
     fun start(model: Model?, ar: Boolean, gpu: Boolean, save: Boolean, clip: Clip? = null, options:FieldOptions=FieldOptions()) {
         if (active != null || ui.value.saving || !foreground) return
-        require(!options.compact || (model==Model.SWIFT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && (!options.guiding || options.nearTest) && !options.accessible))
         require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (model==null || (options.scanTest || options.guiding) && model==Model.LIVE)))
         require(!options.scanTest || options.nearTest && !options.guiding)
@@ -116,7 +115,7 @@ class Lab(private val activity: ComponentActivity,
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
         val objects=options.guiding && options.nearTest && finder!=null
         val naming=options.names && objects
-        val title = if (options.compact) "SwiftNet-R18 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
+        val title = if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
             accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,stage=options.guiding && options.previewAR,nearTest=options.nearTest,names=naming,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
@@ -338,7 +337,6 @@ class Lab(private val activity: ComponentActivity,
                 val tested=requireNotNull(model)
                 val extras=buildMap {
                     if(tested.split) for(i in 1..2) put("${tested.name}-$i","${tested.name}-$i.onnx")
-                    if(tested==Model.SWIFT) put("SWIFT256",SMALL_SWIFT)
                 }
                 log.fingerprint(models,extras,openModel=modelAsset)
                 log.row("bench","model,width,requested,engine,n,p50_ms,p95_ms,agreement,thermal,state")
@@ -359,7 +357,7 @@ class Lab(private val activity: ComponentActivity,
                 if(mode.nn && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
-            log.fingerprint(models,extras,options.compact,modelAsset)
+            log.fingerprint(models,extras,modelAsset)
             if(meter!=null) log.row("diagnostics",DepthMeter.header)
             if(depthTest) {
                 log.row("rejected",RejectedDepth.HEADER)
@@ -379,7 +377,7 @@ class Lab(private val activity: ComponentActivity,
                 },0,50,TimeUnit.MILLISECONDS)
                 if(options.route!=null) sampler.scheduleWithFixedDelay({ if(alive.get()) m.route() },500,250,TimeUnit.MILLISECONDS)
             }
-            log.row("events","${now()},runtime_${mode.name}_swift256_${options.compact}_compare_${options.compareDepth}")
+            log.row("events","${now()},runtime_${mode.name}_compare_${options.compareDepth}")
             if(options.guiding) log.row("events","${now()},stage_${options.previewAR}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
@@ -417,10 +415,7 @@ class Lab(private val activity: ComponentActivity,
                 try {
                     if (!alive.get()) return@execute
                     if (clip != null) { replay(clip); return@execute }
-                    engine = model?.let {
-                        if(options.compact) Engine(activity,it,false,mode,true)
-                        else predictor(it,mode)
-                    }
+                    engine = model?.let { predictor(it,mode) }
                     show { it.copy(engine=engine?.backend ?: "Referans") }
                     busy.set(false)
                     if (!ar) main.post {

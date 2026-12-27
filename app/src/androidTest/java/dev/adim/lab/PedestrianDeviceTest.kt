@@ -57,8 +57,7 @@ class PedestrianDeviceTest {
     }
 
     @Test fun fixedSceneRgbCandidates() {
-        measure(Model.LIVE,false)
-        measure(Model.PP,false)
+        for (model in Model.entries) measure(model,false)
     }
 
     @Test fun selectedModelWithArCoreDiagnostics() = measure(Model.LIVE,true)
