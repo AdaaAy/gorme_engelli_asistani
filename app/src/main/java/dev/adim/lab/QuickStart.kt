@@ -121,10 +121,11 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     if(!ui.running && !exporting) when(page) {
         Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
         Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME); asked=false })) }; return }
+        Screen.READ -> { Roomy { ReadPage(prefs.rate) { go(Screen.HOME) } }; return }
         Screen.HOME -> {
             // Once for each opening of the app. Without depth there is no walk to offer.
             if(prefs.ask && prefs.speech && !asked && ar==ArStatus.READY) AskWalk(prefs.rate,{ asked=true }) { walk(false) }
-            Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return
+            Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)},{go(Screen.READ)}) { go(Screen.SETTINGS) } }; return
         }
         else -> Unit
     }
