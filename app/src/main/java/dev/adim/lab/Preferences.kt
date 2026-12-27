@@ -16,17 +16,15 @@ import kotlinx.coroutines.launch
 internal val widthsCm = listOf(46,56,66,76)
 
 internal data class Preferences(
-    val model: Model = Model.LIVE,
+    val model: Model = Model.INITIAL,
     val width: Int = 56,
     val speech: Boolean = true,
     val vibration: Boolean = true,
-    val smallSwift:Boolean=false,
     /** The introduction with the limits was accepted. */
     val welcomed:Boolean=false,
     /** Show marks and measurements of the observer instead of the walking screen. */
     val observer:Boolean=false
 ) {
-    val compact get()=model==Model.SWIFT && smallSwift
     val corridor get()=Settings(bodyWidth=width/100f)
     val feedback get()=Feedback(speech,true,vibration)
     fun save(ctx:Context) {
@@ -35,7 +33,8 @@ internal data class Preferences(
             putInt("width",width)
             putBoolean("speech",speech)
             putBoolean("vibration",vibration)
-            putBoolean("smallSwift",smallSwift)
+            remove("smallSwift")
+            remove("smallEvit")
             putBoolean("welcomed",welcomed)
             putBoolean("observer",observer)
         }
@@ -43,9 +42,9 @@ internal data class Preferences(
     companion object {
         fun load(ctx:Context):Preferences {
             val p=ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE)
-            return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.LIVE,
+            return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.INITIAL,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
-                p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallSwift",false),
+                p.getBoolean("speech",true),p.getBoolean("vibration",true),
                 p.getBoolean("welcomed",false),p.getBoolean("observer",false))
         }
     }

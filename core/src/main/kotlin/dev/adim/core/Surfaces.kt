@@ -7,8 +7,6 @@ enum class Model(val title:String, val asset:String, val epoch:Int, val split:Bo
                  /** Extra passes with portrait crops after SANPO. */ val portrait:Int=0) {
     PID("PIDNet-S", "pidnet-sanpo-e05.onnx", 5),
     YOLO("YOLO26n-sem", "yolo-vistas62-sanpo07-mixed10.onnx", 7, split=true, portrait=10),
-    PP("PP-MobileSeg-Tiny", "pp-sanpo-e03.onnx", 3, split=true),
-    SWIFT("SwiftNet-R18", "swift-sanpo-e10.onnx", 10),
     /** Vistas ön eğitimli PP. Canlı model (ADR 0014); ağırlık 0.9.20 ile yenilendi (ADR 0019). */
     PPV("PP · Vistas", "pp-vistas50-sanpo09-portrait10.onnx", 9, split=true, portrait=10);
 
@@ -18,8 +16,8 @@ enum class Model(val title:String, val asset:String, val epoch:Int, val split:Bo
     val description get() = "SANPO · $trained · $input × $inputHeight"
     fun surface(id:Int):Byte = Surface.fromSanpo(id)
     companion object {
-        /** Tek canlı prototip modeli; diğer modeller karşılaştırma deneyinde korunur. */
-        val LIVE = PPV
+        /** Initial selection only. Every live session uses the current user preference. */
+        val INITIAL = PPV
     }
 }
 

@@ -29,6 +29,7 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0019 | [Canlı zemin modeli PP Vistas 50 + SANPO 9 + Dikey 10](0019-yeni-zemin-modelleri.md) | Kabul edildi; tablette deneme bekliyor |
 | 0020 | [Zemin görülmediğinde, ses kısıkken ve Türkçe ses yokken verilen işaretler](0020-gorememe-ve-ses-uyarilari.md) | Kabul edildi; tablette deneme bekliyor |
 | 0021 | [Kullanıcı arayüzü: kılavuz taşı](0021-kilavuz-tasi-arayuzu.md) | Kabul edildi; kullanıcı denemesi bekliyor |
+| 0022 | [Adım Lab 3 ve ortak zemin modeli seçimi](0022-uc-model-kilavuz-tasi.md) | Deney dalında |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Ayrı nesne tespit
 modeli seçimi/entegrasyonu ADR 0012 gereğince askıdadır. Ana ürünün harita

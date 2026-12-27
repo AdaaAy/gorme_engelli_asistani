@@ -45,21 +45,20 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable internal fun ToolsPage(p:Preferences,observer:(Boolean)->Unit,go:(Screen)->Unit,compare:()->Unit,camera:()->Unit,objects:Boolean,calibrated:Boolean,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
+@Composable internal fun ToolsPage(p:Preferences,observer:(Boolean)->Unit,go:(Screen)->Unit,compare:()->Unit,camera:()->Unit,objects:Boolean,calibrated:Boolean,pick:(Model)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
     MenuLink("Sonuçlar","Geçmiş ölçümler, analiz ve ZIP raporu") { go(Screen.HISTORY) }
     Switcher("Gözlemci ekranı","Yürürken işaret düğmelerini ve ölçümleri gösterir.",p.observer,observer)
     MenuLink("Canlı kamerayı aç","Yol ve kaldırım tahmini. Engel uyarısı yok.",camera)
-    MenuLink("Modelleri karşılaştır","Tek kayıtta beş model, 30 saniye",compare)
+    MenuLink("Modelleri karşılaştır",stringResource(R.string.compare_hint),compare)
     if(objects) MenuLink("İnsan ve araç tanıma","Kamerada kutu içinde gösterir. Uyarı vermez.") { go(Screen.OBJECTS) }
     if(near!=null) MenuLink("Rota deneyi","GPX dosyası veya adresle rota izle.") { go(Screen.PLAN) }
     MenuLink("Yön sesini ayarla",stringResource(R.string.prototype_direction_sound)) { go(Screen.AUDIO) }
     if(calibrated) MenuLink("Kişisel ses deneyi","Sana uygun sesleri karşılaştır.") { go(Screen.STUDY) }
     Column(Modifier.padding(horizontal=24.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
+        Text(stringResource(R.string.prototype_model,p.model.title,p.model.trained),color=MaterialTheme.colorScheme.primary)
         ModelPicker(p.model,pick)
-        if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
     }
-    MenuLink("Telefon hız testi","Araştırma modelini CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
+    MenuLink("Telefon hız testi",stringResource(R.string.benchmark_hint),go=speed)
     if(depthCheck!=null) MenuLink("AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
         var ask by remember { mutableStateOf(false) }
@@ -85,11 +84,11 @@ import kotlin.math.roundToInt
     MenuLink("İşlem deneyleri","Hızlandırmayı veya tek kameradan derinlik tahminini dene.",go=experiment)
 }
 
-@Composable internal fun StartConfirmation(ar:ArStatus,mono:Boolean=false,
+@Composable internal fun StartConfirmation(ar:ArStatus,model:Model,mono:Boolean=false,
                                          ready:Boolean=true,cancel:()->Unit,accept:()->Unit) {
     AlertDialog(onDismissRequest=cancel,title={Text(if(mono) "Derinlik ölçümü" else "Gözetimli yönlendirme")},
         text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
+            Text(stringResource(R.string.prototype_model,model.title,model.trained),color=MaterialTheme.colorScheme.primary,fontWeight=Bold)
             Text(if(mono) "Bu deneyde ok, çift ton ve dönüş anonsu kapalı." else stringResource(R.string.prototype_safety))
             if(ar==ArStatus.INSTALL) Text("Google Play AR hizmeti kurulmalı veya güncellenmeli.")
             if(!mono) Text("Yaklaşık 1,5 metrede bip başlar, 1 metrede \"Dur\" denir. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")
@@ -118,15 +117,15 @@ import kotlin.math.roundToInt
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var confirm by remember { mutableStateOf(false) }
     val ready=!gps || route!=null
-    if(confirm) StartConfirmation(ar,mono,ready,{confirm=false}) {
+    if(confirm) StartConfirmation(ar,p.model,mono,ready,{confirm=false}) {
         confirm=false
-        if(ready) live(Model.LIVE,true,false,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor).copy(runtime=runtime))
+        if(ready) live(p.model,true,false,false,p.guidance(ctx,route.takeIf { gps },reroute,mono,outdoor).copy(runtime=runtime))
     }
-    Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
+    Text(stringResource(R.string.prototype_model,p.model.title,p.model.trained),color=MaterialTheme.colorScheme.primary)
     Text(stringResource(R.string.prototype_safety),color=MaterialTheme.colorScheme.onSurfaceVariant)
     if(experiment) Block {
         Text("Yalnızca bu oturum için",fontWeight=Bold)
-        RuntimePicker(runtime,Model.LIVE) { runtime=it }
+        RuntimePicker(runtime,p.model) { runtime=it }
         Toggle("Tek kameradan derinlik","AR noktalarını kullanır. Ok, yön sesi ve dönüş anonsu kapalıdır.",mono) { mono=it }
         if(mono && hasOutdoor) {
             val variants=listOf("Dış mekân · 238 × 238","Göreli derinlik · 8 bit")
@@ -159,7 +158,7 @@ import kotlin.math.roundToInt
             modifier=Modifier.verticalScroll(rememberScrollState()))},
         confirmButton={Button(enabled=ready,onClick={
             ask=false
-            live(Model.LIVE,true,false,false,FieldOptions(settings=p.corridor,route=route.takeIf { gps },
+            live(p.model,true,false,false,FieldOptions(settings=p.corridor,route=route.takeIf { gps },
                 compareDepth=true,previewAR=true,nearTest=true,scanTest=true))
         }) { Text("Gözlemciyle başlat") }},
         dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})

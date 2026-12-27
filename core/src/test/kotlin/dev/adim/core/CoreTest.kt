@@ -13,7 +13,7 @@ class CoreTest {
             assertFailsWith<IllegalArgumentException> { m.surface(8) }
             assertFailsWith<IllegalArgumentException> { m.surface(-1) }
         }
-        assertEquals(mapOf("YOLO" to 7, "SWIFT" to 10, "PP" to 3, "PID" to 5, "PPV" to 9),
+        assertEquals(mapOf("YOLO" to 7, "PID" to 5, "PPV" to 9),
             Model.entries.associate { it.name to it.epoch })
         assertEquals(listOf(Model.YOLO,Model.PPV),Model.entries.filter { it.portrait==10 && it.trained.endsWith("+ dikey 10") })
     }

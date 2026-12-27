@@ -50,19 +50,19 @@ internal enum class Screen(val title:String) {
     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
 }
 
-/** Research tools only. Live screens always use Model.LIVE (ADR 0014). */
+/** Shared selection for the next live session. */
 @Composable internal fun ModelPicker(model:Model,onPick:(Model)->Unit) {
     val c=MaterialTheme.colorScheme
     var open by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp))
             .border(1.dp,c.outline,RoundedCornerShape(4.dp))
-            .clickable(role=Role.Button,onClickLabel="Model değiştir") { open=true }
+            .clickable(role=Role.Button,onClickLabel=stringResource(R.string.choose_model)) { open=true }
             .padding(horizontal=16.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
             Icon(Icons.Rounded.Layers,null,tint=c.primary)
             Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f)) {
-                Text("Araştırma modeli",fontSize=13.sp,color=c.onSurfaceVariant)
+                Text(stringResource(R.string.active_model),fontSize=13.sp,color=c.onSurfaceVariant)
                 Text(model.title,fontWeight=Bold,fontSize=18.sp,modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
             }
             Icon(Icons.Rounded.ExpandMore,null,tint=c.primary)
@@ -71,7 +71,7 @@ internal enum class Screen(val title:String) {
             Model.entries.forEach { m ->
                 DropdownMenuItem(text={Column {
                     Text(m.title,fontWeight=Bold)
-                    Text("SANPO · ${m.trained}",fontSize=13.sp,color=c.onSurfaceVariant)
+                    Text(m.description,fontSize=13.sp,color=c.onSurfaceVariant)
                 }},onClick={open=false; onPick(m)},modifier=Modifier.heightIn(min=64.dp).semantics { selected=m==model },
                     trailingIcon={if(m==model) Icon(Icons.Rounded.Check,null,tint=c.primary)})
             }
@@ -80,10 +80,11 @@ internal enum class Screen(val title:String) {
 }
 
 /** Three areas fill the screen: walk, go somewhere, settings. */
-@Composable internal fun Home(ar:ArStatus,problem:String?,walk:()->Unit,route:()->Unit,settings:()->Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
-    val h=maxHeight
+@Composable internal fun Home(ar:ArStatus,problem:String?,model:Model,pick:(Model)->Unit,walk:()->Unit,route:()->Unit,settings:()->Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val h=(maxHeight-88.dp).coerceAtLeast(300.dp)
     val works=ar!=ArStatus.CAMERA
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp)) { ModelPicker(model,pick) }
         problem?.let { Body(it,Modifier.padding(horizontal=24.dp,vertical=16.dp).semantics { liveRegion=LiveRegionMode.Polite },MaterialTheme.colorScheme.error) }
         if(works) {
             Column(Modifier.fillMaxWidth().background(tactile).clickable(role=Role.Button,onClick=walk).heightIn(min=h*.6f)
@@ -111,9 +112,9 @@ internal enum class Screen(val title:String) {
 @Composable internal fun CaptureDialog(ar:ArStatus,cancel:()->Unit,start:(Boolean)->Unit) {
     // Freeze the choice while consent is on screen, even if AR availability changes.
     var depth by remember { mutableStateOf(ar==ArStatus.READY) }
-    AlertDialog(onDismissRequest=cancel,title={Text("Beş modeli karşılaştır")},
+    AlertDialog(onDismissRequest=cancel,title={Text(stringResource(R.string.compare_models))},
         text={ Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("30 saniye kaydet. Beş model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.")
+            Text(stringResource(R.string.compare_intro))
             if(ar==ArStatus.CAMERA) Text("Yalnız kamera kullanılacak. Derinlik ölçülmez.",color=MaterialTheme.colorScheme.primary)
             else Toggle("Derinliği de kaydet","ARCore ile kamera pozu ve 3B noktalar eklenir. Derinlik desteği açılışta kontrol edilir.",depth) { depth=it }
             Text("En fazla 90 fotoğraf ve seçilen ölçümler sen silene kadar telefonda kalır. Yüz ve plaka içermeyen izinli bir alan seç. Kayıt sırasında engel uyarısı yoktur.",fontSize=14.sp)

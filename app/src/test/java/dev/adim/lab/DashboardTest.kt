@@ -67,7 +67,7 @@ class DashboardTest {
         tools()
         ui.onNodeWithText("Kişisel ses deneyi").assertDoesNotExist()
         ui.onNodeWithText("İşlem deneyleri").performScrollTo().performClick()
-        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 9 + dikey 10").assertExists()
+        ui.onNodeWithText("Canlı model · PP · Vistas · 9. tur + dikey 10").assertExists()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
             ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
@@ -204,18 +204,17 @@ class DashboardTest {
         ui.onNodeWithText("Hepsi kapalı · Kaydet ve yeniden tara").performClick()
         ui.runOnIdle { check(marks==listOf("truth:LEFT+RIGHT","truth:NONE")) }
     }
-    @Test fun researchModelNeverReachesLiveScreens() {
+    @Test fun selectedModelReachesFieldAndWalk() {
         val starts=mutableListOf<Pair<Model?,FieldOptions>>()
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
         ui.onNodeWithText("PP · Vistas").performScrollTo().performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SwiftNet · 256 × 256").performScrollTo().assertIsOff().performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithText("Yürü").performClick()
-        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.LIVE,Model.LIVE) && starts.none { it.second.compact }) }
+        ui.runOnIdle { check(starts.map { it.first }==listOf(Model.PID,Model.PID)) }
     }
     /** Nothing can start before the limits were accepted. Later one tap is enough. */
     @Test fun firstLaunchAsksOnceAndThenOneTapStarts() {
@@ -236,7 +235,7 @@ class DashboardTest {
         ui.onNodeWithText("Sessizlik, yolun boş olduğunu göstermez",substring=true).assertExists()
         capture("home")
         ui.onNodeWithText("Yürü").performClick()
-        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.LIVE)
+        ui.runOnIdle { check(start?.guiding==true && start?.route==null && selected==Model.INITIAL)
             check(start!!.run { nearTest && compareDepth && !scanTest && !monocular && runtime==dev.adim.lab.model.RuntimeMode.XNN && feedback.speech && feedback.tones }) }
         ui.onNodeWithText("Hedefe git").performClick()
         ui.onNodeWithText("Konuma izin ver").assertExists()
@@ -319,6 +318,31 @@ class DashboardTest {
         ui.onNodeWithText("Ölçüyorum").assertExists()
     }
 
+    @Test fun homeSelectionControlsWalkAndCamera() {
+        val starts=mutableListOf<Model?>()
+        simulated(ArStatus.READY) { m,_,_,_,_ -> starts.add(m) }
+        check(Model.entries.toSet()==setOf(Model.PPV,Model.PID,Model.YOLO))
+        ui.onNodeWithText(Model.PPV.title).performClick()
+        ui.onNodeWithText(Model.YOLO.title).performClick()
+        ui.onNodeWithText("Yürü").performClick()
+        tools()
+        ui.onNodeWithText("Canlı kamerayı aç").performScrollTo().performClick()
+        ui.runOnIdle { check(starts==listOf(Model.YOLO,Model.YOLO)) }
+    }
+
+    @Test fun removedModelsDefaultToPPAndKeepOtherPreferences() {
+        val prefs=ui.activity.getSharedPreferences("navigation",0)
+        for (name in listOf("SWIFT","EVIT")) {
+            prefs.edit().putString("model",name).putInt("width",66).putBoolean("speech",false).commit()
+            val migrated=Preferences.load(ui.activity)
+            check(migrated==Preferences(Model.PPV,66,speech=false,welcomed=true))
+        }
+        for(m in Model.entries) {
+            Preferences(m,welcomed=true).save(ui.activity)
+            check(Preferences.load(ui.activity).model==m)
+        }
+    }
+
     @Test fun sharedModelWidthAndFeedbackReachFieldAndPersist() {
         ui.onNodeWithText("Ayarlar").performClick()
         ui.onNodeWithText("Türkçe konuşma").performScrollTo().performClick()
@@ -326,7 +350,7 @@ class DashboardTest {
         ui.onNodeWithContentDescription("66 santimetre").performClick().assertIsSelected()
         ui.onNodeWithText("Geliştirici araçları").performScrollTo().performClick()
         ui.onNodeWithText("Saha ayarları").performScrollTo().performClick()
-        ui.onNodeWithText("PP · Vistas · SANPO · 9. tur + dikey 10 · 512 × 288").assertExists()
+        ui.onNodeWithText("PP · Vistas").assertExists()
         ui.onNodeWithText("Geçiş genişliği · 94 cm").performScrollTo().assertExists()
         ui.onNodeWithText("Türkçe ses").performScrollTo().assertIsOff()
         check(Preferences.load(ui.activity)==Preferences(Model.PPV,66,speech=false,welcomed=true))
@@ -395,7 +419,7 @@ class DashboardTest {
         ui.onNodeWithText("Modelleri karşılaştır").performScrollTo().performClick()
         ui.onNodeWithText("Derinliği de kaydet").assertDoesNotExist()
         ui.onNodeWithText("Kaydı başlat").performClick()
-        ui.runOnIdle { check(starts==listOf(Model.LIVE to false,null to true)) }
+        ui.runOnIdle { check(starts==listOf(Model.INITIAL to false,null to true)) }
     }
 
     @Test fun comparisonLivesInTheToolsAndRequiresConsent() {
@@ -403,7 +427,7 @@ class DashboardTest {
         simulated(ArStatus.READY) { _,_,_,_,_-> launched=true }
         ui.onNodeWithText("Yürü").assertIsDisplayed()
         ui.onNodeWithText("Modelleri karşılaştır").assertDoesNotExist()
-        ui.onNodeWithText("PP",substring=true).assertDoesNotExist()
+        ui.onNodeWithText(Model.PPV.title).assertExists()
         tools()
         ui.onNodeWithText("Modelleri karşılaştır").performScrollTo().performClick()
         ui.onNodeWithText("Derinliği de kaydet").assertIsOn().performClick().assertIsOff()
@@ -456,11 +480,11 @@ class DashboardTest {
         }
         out.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG,100,it) }
         ui.onNodeWithText("PP · Vistas").assertExists().performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").performClick()
-        ui.onNodeWithText("PP-MobileSeg-Tiny").assertExists().performClick()
-        ui.onNodeWithText("SwiftNet-R18").performClick()
-        ui.onNodeWithText("SANPO · 10. tur · 512 × 288").assertExists()
+        ui.onNodeWithText("YOLO26n-sem").performClick()
+        ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
+        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("SANPO · 5. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
-        ui.onNodeWithText("Beş modeli karşılaştır").assertIsNotEnabled()
+        ui.onNodeWithText("Üç modeli karşılaştır").assertIsNotEnabled()
     }
 }

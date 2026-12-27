@@ -61,8 +61,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         })
     }
     // The limits were accepted in the introduction, so one tap starts.
-    fun walk() { lab.clearMessage(); live(Model.LIVE,true,false,false,prefs.guidance(context)) }
-    fun camera()=live(Model.LIVE,false,false,false,FieldOptions())
+    fun walk() { lab.clearMessage(); live(prefs.model,true,false,false,prefs.guidance(context)) }
+    fun camera()=live(prefs.model,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
     val saveZip = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -112,12 +112,12 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         ask=false
         live(null,depth,false,true,FieldOptions(quickCapture=true))
     }
-    // These screens are for the person who walks. Nothing technical may appear on them.
+    // The selected model is visible before starting, never over the walking screen.
     if(ui.running && plain) { Roomy { WalkScreen(ui) { lab.stop() } }; return }
     if(!ui.running && !exporting) when(page) {
         Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
         Screen.WELCOME -> { Roomy { Welcome(prefs.speech,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME) })) }; return }
-        Screen.HOME -> { Roomy { Home(ar,ui.error,::walk,{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return }
+        Screen.HOME -> { Roomy { Home(ar,ui.error,prefs.model,{ save(prefs.copy(model=it)) },::walk,{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return }
         else -> Unit
     }
     val full=!active && page in listOf(Screen.SETTINGS,Screen.TOOLS,Screen.ROUTE)
@@ -187,18 +187,18 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                         TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana ekrana dön") }
                     }
                     page==Screen.SETTINGS -> SettingsPage(prefs,save,::go)
-                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
+                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true,pairDepth=true))}),
                         if(ar==ArStatus.CAMERA) null else ({go(Screen.WALK)})) {
-                        live(Model.LIVE,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
+                        live(prefs.model,true,false,false,FieldOptions(prefs.feedback,prefs.corridor,accessible=true))
                     }
                     page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
                     page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)}) { path,again ->
-                        live(Model.LIVE,true,false,false,prefs.guidance(context,path,again))
+                        live(prefs.model,true,false,false,prefs.guidance(context,path,again))
                     } }
                     page==Screen.PLAN || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                 }
@@ -303,7 +303,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         Text("${ui.title} · ${ui.written?.takeLast(6)}",color=colors.onSurfaceVariant)
         when {
             ui.replay && ui.results.size<Model.entries.size -> Text("Karşılaştırma eksik. Kaydı geçmişten tekrar çalıştırın.",color=colors.tertiary)
-            ui.replay && ui.rgbOnly -> Text("Beş model karşılaştırıldı. Yalnız kamera kaydı kullanıldı.")
+            ui.replay && ui.rgbOnly -> Text(stringResource(R.string.compare_done))
             ui.replay && ui.results.all { it.geometry==0 } -> Text("Derinlik kaydı yok. Yalnızca görüntü işlendi.",color=colors.tertiary)
             ui.replay && ui.results.any { it.matched==0 } -> Text("En az bir model derinlikle eşleşmedi.",color=colors.tertiary)
             ui.benchmark -> if(ui.review==null) Text("Hız testi tamamlanmadı.") else Unit

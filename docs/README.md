@@ -7,6 +7,10 @@ numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 
 ## Güncel durum
 
+[Adım Lab 3](adr/0022-uc-model-kilavuz-tasi.md) inceleme dalında kılavuz taşı arayüzü ve üç zemin modeli birleştirildi. 0.10.0-local3 sürümünde PP Vistas, YOLO26n-sem ve PIDNet-S seçilebilir. [Paket ve cihaz denetimi](../benchmark/results/adim-lab-3-0.10.0.md).
+
+## Ana sürümün geçmişi
+
 [Ana sayfadaki durum ve eksik listesi](../README.md)
 güncel özeti verir. Adım Lab tabanı, tablet kayıtları ve tek model prototipi
 #33 → #34 → #36 sırasıyla `main` dalına alındı. Önceki kapsam dışı PR
