@@ -15,7 +15,7 @@ Güncel kod `main` dalındadır. **Prototip bağımsız ve güvenli yürüyüş 
 - Eksik semantik kanıt belirsizlik olarak ele alınıyor. Doğrulanmamış derinlikten **kaçınma yönü, geçiş önerisi, mesafe ve çarpışmaya kalan süre** üretilmesi uygulama çıkışında kapalı; nitel kritik uyarılar korunuyor.
 - GPS, derinlik karesi beklemeden güncelleniyor. Kodda kritik uyarı konuşması rota konuşmasına öncelikli.
 - Yürürken nesne adlarını **YOLO26n** söyler ve yakındaki insan için bip ekler ([ADR 0022](docs/adr/0022-sesli-nesne-adlari.md), [ADR 0023](docs/adr/0023-yuruyen-insan-ve-kamerali-yuruyus.md)). V3 entegrasyonu durduruldu; ana `android/` uygulaması korunuyor.
-- Açılışta "Yürüyüş başlasın mı?" sorulur, Türkçe ses seçilebilir ([ADR 0024](docs/adr/0024-ses-secimi-ve-acilis-sorusu.md)).
+- Açılışta sesle hangi modun istendiği sorulur ([ADR 0026](docs/adr/0026-acilista-mod-sorusu.md)), Türkçe ses seçilebilir ([ADR 0024](docs/adr/0024-ses-secimi-ve-acilis-sorusu.md)).
 
 
 Ekip için başlangıç noktası: [0.13.0 devam notu](docs/DEVAM-0.13.0.md).

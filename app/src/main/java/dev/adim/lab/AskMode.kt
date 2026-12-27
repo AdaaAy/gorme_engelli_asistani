@@ -15,7 +15,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
-import dev.adim.core.answer
+import dev.adim.core.Choice
+import dev.adim.core.choice
 
 /** Listens for one short answer. */
 private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
@@ -39,36 +40,37 @@ private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
 }
 
 /**
- * Asks on the home screen whether to start, and starts on a plain yes. It asks twice at most and then stays quiet,
- * so touching works as before. It never listens during a walk. [finished] is called once nothing more will be asked.
+ * Asks on the home screen which mode is wanted, and opens the one that is named. It asks twice at most and then stays
+ * quiet, so touching works as before. It never listens during a walk. [finished] is called once nothing more will be asked.
  */
-@Composable internal fun AskWalk(rate:Float,finished:()->Unit,start:()->Unit) {
+@Composable internal fun AskMode(rate:Float,finished:()->Unit,open:(Choice)->Unit) {
     val ctx=LocalContext.current
     if(!remember { SpeechRecognizer.isRecognitionAvailable(ctx) }) return
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) allowed=true else finished() }
     if(!allowed) { LaunchedEffect(Unit) { permission.launch(Manifest.permission.RECORD_AUDIO) }; return }
-    val question=stringResource(R.string.ask_walk)
+    val question=stringResource(R.string.ask_mode)
     val again=stringResource(R.string.ask_again)
-    val starting=stringResource(R.string.ask_starting)
+    val names=mapOf(Choice.WALK to stringResource(R.string.ask_starting),Choice.ROUTE to stringResource(R.string.ask_route),
+        Choice.READ to stringResource(R.string.ask_read))
     val not=stringResource(R.string.ask_not)
     LifecycleResumeEffect(Unit) {
         var ear:Ear?=null
         var reader:Reader?=null
         var after:(()->Unit)?=null
         var tries=0
-        var open=true
+        var alive=true
         fun say(text:String,then:()->Unit) { after=then; reader?.say(text) }
-        fun listen() { if(open) ear?.listen() }
-        reader=Reader(ctx,rate,done={ if(open) after?.also { after=null }?.invoke() })
+        fun listen() { if(alive) ear?.listen() }
+        reader=Reader(ctx,rate,done={ if(alive) after?.also { after=null }?.invoke() })
         ear=Ear(ctx) { heard ->
-            if(open) when(answer(heard)) {
-                true -> say(starting) { finished(); start() }
-                false -> say(not,finished)
+            if(alive) when(val picked=choice(heard)) {
+                Choice.NONE -> say(not,finished)
                 null -> if(++tries<2) say(again,::listen) else finished()
+                else -> say(names.getValue(picked)) { finished(); open(picked) }
             }
         }
         say(question,::listen)
-        onPauseOrDispose { open=false; ear?.close(); reader?.close() }
+        onPauseOrDispose { alive=false; ear?.close(); reader?.close() }
     }
 }

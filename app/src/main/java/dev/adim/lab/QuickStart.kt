@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.adim.core.Choice
 import dev.adim.core.SoundProfile
 import dev.adim.lab.feedback.loadProfile
 import dev.adim.lab.feedback.storeProfile
@@ -123,8 +124,13 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME); asked=false })) }; return }
         Screen.READ -> { Roomy { ReadPage(prefs.rate) { go(Screen.HOME) } }; return }
         Screen.HOME -> {
-            // Once for each opening of the app. Without depth there is no walk to offer.
-            if(prefs.ask && prefs.speech && !asked && ar==ArStatus.READY) AskWalk(prefs.rate,{ asked=true }) { walk(false) }
+            // Once for each opening of the app. Without depth the walk and the route cannot be offered, so nothing is asked.
+            if(prefs.ask && prefs.speech && !asked && ar==ArStatus.READY) AskMode(prefs.rate,{ asked=true }) { when(it) {
+                Choice.WALK -> walk(false)
+                Choice.ROUTE -> go(Screen.ROUTE)
+                Choice.READ -> go(Screen.READ)
+                Choice.NONE -> {}
+            } }
             Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)},{go(Screen.READ)}) { go(Screen.SETTINGS) } }; return
         }
         else -> Unit
