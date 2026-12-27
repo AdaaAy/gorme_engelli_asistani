@@ -67,7 +67,7 @@ class DashboardTest {
         tools()
         ui.onNodeWithText("Kişisel ses deneyi").assertDoesNotExist()
         ui.onNodeWithText("İşlem deneyleri").performScrollTo().performClick()
-        ui.onNodeWithText("Canlı model: PP Vistas · SANPO 9 + dikey 10").assertExists()
+        ui.onNodeWithText("Zemin: PP Vistas · Nesne: YOLO26n").assertExists()
         ui.onNodeWithText("Tek kameradan derinlik").performScrollTo().assertIsOff().performClick()
         if(ui.activity.assets.list("models")?.contains("outdoor-238.onnx")==true)
             ui.onNodeWithText("Dış mekân · 238 × 238").performScrollTo().assertExists()
