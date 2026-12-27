@@ -113,7 +113,7 @@
     <string name="key_road">Taşıt yolu</string>
     <string name="rate_sample">Hemen önünde insan var.</string>
     <string name="compare_frames">Aynı kareler, üç model</string>
-    <string name="compare_models_note">PIDNet 5, YOLO 62 + 7 + karma 10 ve PP Vistas 50 + 9 + dikey 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.</string>
+    <string name="compare_models_note">PIDNet 57 + 5, YOLO 62 + 7 + karma 10 ve PP Vistas 50 + 9 + dikey 10 sırayla CPU üzerinde çalışır. Isınma için üç ek geçiş yapılır.</string>
     <string name="compare_models_button">Üç modeli karşılaştır</string>
     <string name="compare_instructions">30 saniye kaydet. Üç model aynı görüntüleri sırayla işler. Sonuçlar çıkana kadar uygulamayı açık tut.</string>
     <string name="compare_summary">Tek kayıtta üç model, 30 saniye</string>

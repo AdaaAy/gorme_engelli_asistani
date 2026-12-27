@@ -219,7 +219,7 @@ class DashboardTest {
         simulated(ArStatus.READY) { m,_,_,_,o -> starts.add(m to o) }
         tools()
         ui.onNodeWithText("PP · Vistas").performScrollTo().performClick()
-        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("PIDNet-S · Vistas 57").performClick()
         ui.onNodeWithText("Saha testini başlat").performScrollTo().performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
         ui.onNodeWithContentDescription("Geri").performClick()
@@ -524,7 +524,7 @@ class DashboardTest {
         ui.onNodeWithText("SwiftNet-R18").assertDoesNotExist()
         ui.onNodeWithText("YOLO26n-sem").performClick()
         ui.onNodeWithText("YOLO26n-sem").assertExists().performClick()
-        ui.onNodeWithText("PIDNet-S").performClick()
+        ui.onNodeWithText("PIDNet-S · Vistas 57").performClick()
         ui.onNodeWithText("SANPO · 5. tur · 512 × 288").assertExists()
         ui.onNodeWithText("Karşılaştır").performClick()
         ui.onNodeWithText("Üç modeli karşılaştır").assertIsNotEnabled()
