@@ -1,4 +1,4 @@
-"""Package the three YOLO26n-sem Vistas 62 checkpoints without changing app assets."""
+"""Package the three YOLO26n-sem Vistas 41 checkpoints without changing app assets."""
 import json
 import shutil
 import zipfile
@@ -11,16 +11,16 @@ from torch import nn
 import export_sanpo as app
 from package_pp_vistas import Native, TO_SANPO, VISTAS, ToSanpo, agreement
 
-BASE = Path("reports/yolo_vistas_sanpo")
-OUT = Path("reports/yolo-vistas62-v1")
+BASELINE = Path("reports/vistas_portrait_57_41/baseline.json")
+OUT = Path("reports/yolo-vistas41-v1")
 ARCH = "YOLO26n-sem"
 STAGES = [
-    ("yolo-vistas62", Path("reports/yolo_vistas/city_75/epoch_62.pt"), 62,
-     "a4f625f2b72c7b9539c1bf6861bd7e130d98b7dab685320a5c54cee29451b1b5"),
-    ("yolo-vistas62-sanpo07", BASE/"pilot_62_66_v1/vistas_62/epoch_07.pt", 7,
-     "53a8d290d41531a3f5306c4b668e477e4a6cbe76b527b2b8e86021ca07137c50"),
-    ("yolo-vistas62-sanpo07-mixed10", BASE/"portrait_62_66_v1/vistas_62/extra_10.pt", 17,
-     "e46b2767566fced97716df0ed15e8ec68af3b2ab1d67328692f4fc8b4952ebd8"),
+    ("yolo-vistas41", Path("reports/yolo_vistas/semantic_p4_60/epoch_41.pt"), 41,
+     "c6a48338dce0545b683ede13e820af3340e2daf4d64a7a872e6e1a5f4ed59514"),
+    ("yolo-vistas41-sanpo03", Path("reports/sanpo_57_41_long25/yolo41/epoch_03.pt"), 3,
+     "7e3a58093dec15f276a12ef063f100ff72a3a177bd8392ddeb8543be0b5f885d"),
+    ("yolo-vistas41-sanpo03-portrait07", Path("reports/sanpo_portrait_v2_57_41/yolo41/epoch_07.pt"), 7,
+     "f7dcf7ed39660b9a144b410d31bc092145c09fa675d947201344c03d9a322145"),
 ]
 
 
@@ -51,30 +51,35 @@ def load_net(ck, stage):
     else:
         if (cfg["classes"] != app.CLASSES or cfg["manifest"] != app.MANIFEST
                 or cfg["architecture"] != ARCH or cfg["size"] != list(app.SIZE)
-                or cfg["initial_sha"] != STAGES[stage-1][3] or cfg["source_epoch"] != 62):
+                or cfg["initial_sha"] != STAGES[stage-1][3] or cfg["source_epoch"] != 41):
             raise ValueError(cfg)
+        if stage == 2 and (cfg["stage"] != "portrait_v2" or cfg["parent_epoch"] != 3
+                           or cfg["parent_sha"] != STAGES[1][3]):
+            raise ValueError("Unexpected portrait parent")
         net.load_state_dict(ck["model"], strict=True)
     for values, expected in [(net.mean, app.MEAN), (net.std, app.STD)]:
         torch.testing.assert_close(values.flatten(), torch.tensor(expected))
     return net.eval()
 
 
-def validation(stage, path, digest):
-    data = json.loads((BASE/"compare_stages_01/comparison.json").read_bytes())
-    result = dict(frames=data["frames"], sessions=data["sessions"], crop_digest=data["crop_digest"])
-    if stage == 0:
-        row = data["results"]["Mapillary 62"]
-        if row["sha256"] != digest or row["lut"] != TO_SANPO:
-            raise ValueError("Invalid Vistas reference")
-        result["portrait"] = row["metrics"]
-    else:
-        val = json.loads(path.with_name("val_07.json" if stage == 1 else "val_10.json").read_bytes())
-        if val["portrait"]["sha256"] != digest:
-            raise ValueError("Invalid SANPO reference")
-        keys = ("road_to_sidewalk", "sidewalk_precision", "sidewalk_recall", "mIoU")
-        for view in ("portrait", "landscape"):
-            result[view] = {k: val[view][k] for k in keys}
-    return result
+def validation(stage, ck):
+    data = json.loads(BASELINE.read_bytes())
+    base = data["results"]["yolo41"]
+    if (data["split"] != "val" or data["lut"] != TO_SANPO or data["classes"] != app.CLASSES
+            or base["sha256"] != STAGES[0][3] or data["frames"] != 1870 or data["sessions"] != 23):
+        raise ValueError("Unexpected Vistas reference")
+    if stage and ck["config"]["crop_digest"] != data["crop_digest"]:
+        raise ValueError("Different validation crops")
+    m = np.asarray((ck if stage else base)["confusion"], dtype=np.int64)
+    if not np.array_equal(m.sum(1), np.asarray(base["confusion"]).sum(1)):
+        raise ValueError("Different validation pixels")
+    scores = dict(road_to_sidewalk=m[1, 2]/m[1].sum(), sidewalk_precision=m[2, 2]/m[:, 2].sum(),
+                  sidewalk_recall=m[2, 2]/m[2].sum(),
+                  mIoU=(m.diagonal()/(m.sum(0)+m.sum(1)-m.diagonal())).mean())
+    saved = ck["metrics"] if stage else base
+    np.testing.assert_allclose(list(scores.values()), [saved[k] for k in scores], atol=1e-9)
+    return dict(split="val", frames=data["frames"], sessions=data["sessions"],
+                crop_digest=data["crop_digest"], portrait=scores, confusion=m.tolist())
 
 
 @torch.inference_mode()
@@ -83,8 +88,9 @@ def package(stage):
     if app.digest(path) != digest:
         raise ValueError(path)
     ck = torch.load(path, map_location="cpu", weights_only=True)
-    if ck["metrics"]["epoch"] != epoch:
+    if (ck["metrics"] if stage else ck)["epoch"] != epoch:
         raise ValueError("Unexpected epoch")
+    val = validation(stage, ck)
     net = load_net(ck, stage)
     pure = stage == 0
     folder = OUT/name
@@ -120,12 +126,14 @@ def package(stage):
     if len(tests) != 8 or len(list((folder/"reference").glob("*.bin"))) != 2:
         raise ValueError("Expected four images in two orientations")
     shutil.copyfile(path, folder/"model.pt")
+    if app.digest(folder/"model.pt") != digest:
+        raise ValueError("Checkpoint copy mismatch")
     dist = distribution("ultralytics")
     license_file = next(f for f in dist.files if f.name == "LICENSE" and ".dist-info" in str(f))
     shutil.copyfile(license_file.locate(), folder/"Ultralytics-LICENSE.txt")
     files = sorted(p for p in folder.rglob("*") if p.is_file())
-    info = dict(name=name, source=path.name, config=ck["config"], metrics=ck["metrics"],
-                validation=validation(stage, path, digest), tests=tests,
+    info = dict(name=name, architecture=ARCH, source=path.as_posix(), stage_epoch=epoch,
+                config=ck["config"], metrics=ck["metrics"], validation=val, tests=tests,
                 status="Experimental. Simulated portrait. No on-device validation.",
                 ultralytics=dist.version, torch=str(torch.__version__),
                 app=dict(input_shape=[1, 3, 288, 512], mean=app.MEAN, std=app.STD, classes=app.CLASSES,
