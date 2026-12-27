@@ -159,9 +159,6 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
     private var lastFullStamp=0L
     private var lastScan=0L
     private val floor=FloorGuard()
-    private val long=LongFloor()
-    /** The floor that may be ignored: measured by raw depth, or else shown over a long stretch by smoothed depth. */
-    private fun ground(view:View,t:Long)=floor.at(view,t) ?: long.at(view,t)
     private var lastRaw:Cloud?=null
     private val thread = Thread(::read, "adim-raw-depth").apply { start() }
 
@@ -333,15 +330,15 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                 }
                 lastFullStamp=z.timestamp
                 sink.meter?.smooth(start,DepthProjector.fullCoverage(z.width,z.height,z.planes[0].plane()),z.timestamp)
-                val scan=if(sink.nearTest && start-lastScan>=200_000_000L)
-                    DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view) else null
-                scan?.let(long::update)
-                val ground=ground(view,z.timestamp)
+                val ground=floor.at(view,z.timestamp)
                 if(sink.nearTest) sink.near(true,frame.timestamp,z.timestamp,
                     DepthProjector.near(z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view,
                         ground,sink.nearRadius,ground?.let { g -> { p -> floor.solid(g,view.origin,p,z.timestamp) } }))
                 // Processed depth may only block a side, so five frames a second are enough.
-                if(scan!=null) { lastScan=start; sink.scan(scan,true) }
+                if(sink.nearTest && start-lastScan>=200_000_000L) {
+                    lastScan=start
+                    sink.scan(DepthProjector.decode(z.timestamp,z.width,z.height,z.planes[0].plane(),null,calibration(frame,z),view),true)
+                }
                 if(sink.depthTest) sink.centre(DepthProjector.centre(z.width,z.height,z.planes[0].plane())
                     .csv(start,"FULL",null,frame.timestamp,z.timestamp))
             }
@@ -383,7 +380,7 @@ class DepthSource(private val ctx: Context, private val sink: Sink) : Closeable 
                     if(sink.nearTest) {
                         floor.update(data)
                         sink.near(false,frame.timestamp,z.timestamp,DepthProjector.near(z.width,z.height,z.planes[0].plane(),
-                            conf.planes[0].plane(),k,view,ground(view,z.timestamp),sink.nearRadius))
+                            conf.planes[0].plane(),k,view,floor.at(view,z.timestamp),sink.nearRadius))
                     }
                     if(sink.depthTest) {
                         val d=z.planes[0].plane()
