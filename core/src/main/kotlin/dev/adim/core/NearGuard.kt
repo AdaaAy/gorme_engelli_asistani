@@ -108,14 +108,34 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
     var gap=pace(1.5f)
         private set
 
+    /** Loudness of the next beep, 1 is full. */
+    var level=1f
+        private set
+    /** The user moves away from what is near. The beeps then get slower and quieter, but never silent. */
+    var leaving=false
+        private set
+    private val path=ArrayDeque<Pair<Long,Float>>()
+    private fun follow(t:Long,reach:Float?) {
+        if(reach==null) { path.clear(); leaving=false; return }
+        path.addLast(t to reach)
+        while(t-path.first().first>TREND) path.removeFirst()
+        val nearest=path.minOf { it.second }
+        // Standing still after a step back is no longer leaving, because the old near value drops out.
+        leaving=reach>=LEFT_FROM && reach-nearest>=LEFT_BY
+    }
+
     /** One beep is due. The pace follows the nearest distance of the last half second. */
     @Synchronized fun pulse(t:Long):Boolean {
-        if(state!=NearState.NEAR) return false
-        val reach=(raw+full).filter { t-it.t<=RAW_WINDOW }.mapNotNull { it.reach }.plus(listOfNotNull(personReach.takeIf { someone(t) })).minOrNull() ?: 1.5f
-        val pause=pace(reach)*1_000_000L
+        if(state!=NearState.NEAR) { follow(t,null); return false }
+        val seen=(raw+full).filter { t-it.t<=RAW_WINDOW }.mapNotNull { it.reach }.plus(listOfNotNull(personReach.takeIf { someone(t) })).minOrNull()
+        follow(t,seen)
+        val reach=seen ?: 1.5f
+        val wait=if(leaving) (pace(reach)*3/2).coerceAtMost(SLOWEST) else pace(reach)
+        val pause=wait*1_000_000L
         if(pulsedAt?.let { t-it<pause }==true) return false
         pulsedAt=t
-        gap=pace(reach)
+        gap=wait
+        level=loudness(reach,leaving)
         return true
     }
 
@@ -156,8 +176,14 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         const val RAW_SHARE=.10f
         /** Only obstacles inside the corridor remain once the floor is known, so less of a cell is enough. */
         const val CORRIDOR_SHARE=.12f
-        /** Milliseconds between beeps: 500 at 1.5 m, 120 at 0.6 m and closer. */
-        fun pace(reach:Float)=(120+((reach-.6f)/.9f).coerceIn(0f,1f)*380).toLong()
+        /** Milliseconds between beeps: 120 at 0.6 m and closer, 500 at 1.5 m, and on to 900 at 1.8 m where they end. */
+        fun pace(reach:Float)=(120+((reach-.6f)/.9f).coerceIn(0f,1f)*380+((reach-1.5f)/.3f).coerceIn(0f,1f)*400).toLong()
+        const val SLOWEST=1_000L
+        /** Full up to one metre. Farther away or on the way back it is quieter, but still clearly heard. */
+        fun loudness(reach:Float,leaving:Boolean)=(1f-((reach-1f)/.8f).coerceIn(0f,1f)*.4f)*if(leaving) .7f else 1f
+        private const val TREND=1_500_000_000L
+        private const val LEFT_FROM=.9f
+        private const val LEFT_BY=.2f
         /** The beeps carry the warning, so the sentence is one word. */
         const val STOP="Dur"
         const val PREPARING="Bekle. Tableti yavaşça yana kaydır"

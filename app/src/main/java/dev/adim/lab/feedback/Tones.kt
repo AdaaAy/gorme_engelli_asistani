@@ -63,13 +63,13 @@ class Tones(private val profile:SoundProfile):Closeable {
     }
     fun prepare() { for(code in listOf(1000,730,450,TICK,END,READY,LOST,0,-1,-2,-3)) bank.getOrPut(code) { build(code) } }
     @Suppress("DEPRECATION")
-    fun play(code:Int,angle:Int) {
+    fun play(code:Int,angle:Int,level:Float=1f) {
         stop()
         val key=if(code==0) -profile.bucket(angle) else code
         val player=bank.getOrPut(key) { build(key) }
         val (left,right)=profile.gains(angle)
         check(player.reloadStaticData()==AudioTrack.SUCCESS)
-        check(player.setStereoVolume(left,right)==AudioTrack.SUCCESS)
+        check(player.setStereoVolume(left*level,right*level)==AudioTrack.SUCCESS)
         player.play()
         playing=player
     }

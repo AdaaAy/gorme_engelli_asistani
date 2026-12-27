@@ -49,7 +49,7 @@ internal fun tag(s:Spot)=s.thing.title+(s.measured?.let { " · "+String.format(L
             if(image==null) Body(stringResource(R.string.camera_opening)) else {
                 val measure=rememberTextMeasurer()
                 val style=TextStyle(color=ink,fontSize=20.sp,fontWeight=Bold)
-                Box(Modifier.aspectRatio(image.width.toFloat()/image.height).drawWithContent { drawContent(); for(s in ui.spots.sortedByDescending { it.range ?: 99f }) box(s,measure,style) }) {
+                Box(Modifier.aspectRatio(image.width.toFloat()/image.height).drawWithContent { drawContent(); for(s in ui.spots.sortedByDescending { it.range ?: 99f }) box(s,shift(ui,s),measure,style) }) {
                     Image(image.asImageBitmap(),stringResource(R.string.camera_picture),Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
                     ui.overlay?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds) }
                 }
@@ -75,10 +75,18 @@ internal fun tag(s:Spot)=s.thing.title+(s.measured?.let { " · "+String.format(L
     Box(Modifier.size(16.dp).background(color)); Text(label,color=Color.White,fontSize=18.sp)
 }
 
-private fun DrawScope.box(s:Spot,measure:TextMeasurer,style:TextStyle) {
+/** The boxes belong to an older picture. The camera's own movement since then is known, so they follow it. */
+internal fun shift(ui:Ui,s:Spot):Offset {
+    val from=ui.spotsLens ?: return Offset.Zero
+    val to=ui.liveLens ?: return Offset.Zero
+    val f=s.box
+    return from.moved((f.left+f.right)/2,(f.top+f.bottom)/2,s.range ?: 3f,to)?.let { Offset(it.first,it.second) } ?: Offset.Zero
+}
+
+private fun DrawScope.box(s:Spot,by:Offset,measure:TextMeasurer,style:TextStyle) {
     val f=s.box
     val color=if(s.thing==Thing.PERSON) tactile else Color.White
-    val at=Offset(f.left*size.width,f.top*size.height)
+    val at=Offset((f.left+by.x)*size.width,(f.top+by.y)*size.height)
     drawRect(color,at,Size((f.right-f.left)*size.width,(f.bottom-f.top)*size.height),style=Stroke(4.dp.toPx()))
     val text=measure.measure(tag(s),style)
     val pad=6.dp.toPx()

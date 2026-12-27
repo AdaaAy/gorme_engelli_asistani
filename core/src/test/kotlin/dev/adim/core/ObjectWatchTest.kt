@@ -34,6 +34,13 @@ class ObjectWatchTest {
             assertEquals(.3f,at.first,.001f); assertEquals(.7f,at.second,.001f)
         }
     }
+    @Test fun aBoxFollowsTheCamera() {
+        val l=lens()
+        val still=assertNotNull(l.moved(.5f,.5f,2f,l)); assertEquals(0f,still.first,.001f); assertEquals(0f,still.second,.001f)
+        // A step to the right moves the thing to the left, a near one more.
+        val near=assertNotNull(l.moved(.5f,.5f,2f,lens(x=.2f))); assertEquals(-.2f*500/2/480,near.first,.001f)
+        assertNull(l.moved(.5f,.5f,2f,lens(session=2)))
+    }
     @Test fun oneOrTwoPicturesNameNothing() {
         val w=ObjectWatch()
         assertTrue(walk(w,8) { i -> (if(i<2) listOf(box(Thing.PERSON,3f)) else emptyList()) to lens() }.isEmpty())

@@ -309,7 +309,7 @@ class Signals(
 
 
     /** Parking sensor beep. It cuts every sentence that is not about what is near. */
-    fun tick(time:Long) {
+    fun tick(time:Long,level:Float=1f) {
         if(closed) return
         main.post {
             if(closed || now()-time>250_000_000L) return@post
@@ -317,7 +317,7 @@ class Signals(
             // A sentence about missing depth is out of date once something is near.
             // Which thing it is and what the user asked for are heard together with the beeps.
             else if(tts?.isSpeaking==true && saying !in listOf("what","answer","close")) { tts?.stop(); sounding=null }
-            if(prefs.tones) runCatching { tones.play(Tones.TICK,0); record("${now()},tick_request,$time") }
+            if(prefs.tones) runCatching { tones.play(Tones.TICK,0,level); record("${now()},tick_request,$time") }
                 .onFailure { record("${now()},tick_error,$time") }
             if(prefs.vibration && vibrator.hasVibrator()) runCatching {
                 vibrator.vibrate(VibrationEffect.createOneShot(30,VibrationEffect.DEFAULT_AMPLITUDE))

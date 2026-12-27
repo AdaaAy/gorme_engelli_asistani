@@ -1,6 +1,6 @@
 # 0023 — Yürüyen insan için bip, "sol önünde / sağ önünde" ve kameralı yürüyüş
 
-Tarih: 27 Aralık 2026. Durum: kabul edildi (ekip kararı); tablette denenmedi.
+Tarih: 27 Aralık 2026. Durum: kabul edildi (ekip kararı); 0.12.0 tablette kısa denendi, 0.12.1 denenmedi.
 ADR 0022'nin "bip ve 'Dur' nesne modelini okumaz" kuralını yalnız insan için değiştirir.
 
 ## Bağlam
@@ -20,7 +20,7 @@ ADR 0022'nin "bip ve 'Dur' nesne modelini okumaz" kuralını yalnız insan için
 - Şeritte yaklaşan insan 6 m'den itibaren "Dikkat, karşıdan insan yaklaşıyor" ile haber verilir. Derinliğin göremediği
   yakın insan için "Dikkat, önünde insan var" denir. İkisi derinlik yokken de söylenir ve kısa bir tonla başlar.
 - Boydan tahminin 1,5 katından uzak ölçüm insanda atılır, çünkü büyük olasılıkla arkadaki duvardır.
-- İnsan 4 m'den yakınken nesne modeli daha sık çalışır (zamanın en çok üçte ikisi, cihaz ısınmadıkça).
+- İnsan 4 m'den yakınken nesne modeli daha sık çalışır (cihaz ısınmadıkça; sınır için 0.12.1 ekine bakın).
 - "Nesne adları" kapalı olsa da model çalışır ve insan için bip verir. Model durursa bunun sonucu söylenir.
 - **Yan:** Şeritte ortadan 20 cm'den fazla kayan nesne "sol önünde" veya "sağ önünde" diye söylenir. Bip çalarken yakın
   nesnenin adı ve yanı bir kez bipin altında söylenir. "Çevremi anlat" bip sırasında da yanıt verir. Kaçınma yönü verilmez.
@@ -37,6 +37,16 @@ ADR 0022'nin "bip ve 'Dur' nesne modelini okumaz" kuralını yalnız insan için
 | YOLO 41 + 3 + dikey 7 | 9/100 | 62/100 | 66/78 | 23 ms |
 | PIDNet 57 + 5 | 5/100 | 83/100 | 68/78 | 62 ms |
 | PIDNet 57 + 5 + dikey 7 | 7/100 | 78/100 | 70/78 | 62 ms |
+
+## Ek: 0.12.1 (27 Aralık, ilk 0.12.0 denemesinden sonra)
+
+- Denemede yürüyen kişiye bip 1,65 m'de, "Dur" 1,20 m'de geldi (boydan tahmin).
+- **Uzaklaşma:** Bip aralığı 1,5 m'den sonra da uzar (1,8 m'de 900 ms) ve ses 1 m'den sonra kısılır. Son 1,5 saniyede en
+  yakın mesafe en az 20 cm arttıysa bip daha da seyrekleşir ve kısılır, ama yakın bir şey varken susmaz ve en az %42 sesle
+  çalar. "Dur" kuralı değişmedi.
+- **Kutu kayması:** Kutular, bulundukları görüntüden beri kameranın yaptığı hareket kadar kaydırılır.
+- Yakında insan varken nesne modeli zamanın en çok yarısında çalışır (0.12.0'da üçte ikisiydi). Zemin modeli bu sürümde
+  saniyede 3,4 tahmine inmişti (0.11.0: 4,1–5,7); neden ayrıştırılmadı. `events.csv` artık kameralı yürüyüşü işaretler.
 
 ## Sınırlar
 

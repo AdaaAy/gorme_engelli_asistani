@@ -48,7 +48,9 @@ data class Ui(
     /** Objects are named in this session, and the sentence said last. */
     val names:Boolean=false,val named:String?=null,
     /** The camera view of the walk, with the objects that are also named. */
-    val stage:Boolean=false,val spots:List<Spot> = emptyList()
+    val stage:Boolean=false,val spots:List<Spot> = emptyList(),
+    /** Where the camera was for the boxes and for the picture shown now. */
+    val spotsLens:Lens?=null,val liveLens:Lens?=null
 )
 
 private fun Mask.overlay(): Bitmap {
@@ -369,7 +371,7 @@ class Lab(private val activity: ComponentActivity,
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
                     { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } },
                     { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } },
-                    { q -> show { it.copy(quiet=q) } },{ pace -> show { it.copy(nearPace=pace) } },{ loss -> show { it.copy(loss=loss) } },{ text -> show { it.copy(named=text) } },{ s -> show { it.copy(spots=s) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
+                    { q -> show { it.copy(quiet=q) } },{ pace -> show { it.copy(nearPace=pace) } },{ loss -> show { it.copy(loss=loss) } },{ text -> show { it.copy(named=text) } },{ s,l -> show { it.copy(spots=s,spotsLens=l) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -378,6 +380,7 @@ class Lab(private val activity: ComponentActivity,
                 if(options.route!=null) sampler.scheduleWithFixedDelay({ if(alive.get()) m.route() },500,250,TimeUnit.MILLISECONDS)
             }
             log.row("events","${now()},runtime_${mode.name}_swift256_${options.compact}_compare_${options.compareDepth}")
+            if(options.guiding) log.row("events","${now()},stage_${options.previewAR}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
             if(models.isNotEmpty())
@@ -503,7 +506,7 @@ class Lab(private val activity: ComponentActivity,
                 show { it.copy(image=f.rgb, liveFrame=null, measuredAt=f.captured ?: f.arrival) }
                 return
             }
-            if(options.previewAR) show { it.copy(liveFrame=f.rgb) }
+            if(options.previewAR) show { it.copy(liveFrame=f.rgb,liveLens=f.lens) }
             if (f.arrival-lastSubmitted<period) return
             if (!busy.compareAndSet(false,true)) { dropped.incrementAndGet(); return }
             lastSubmitted=f.arrival

@@ -17,7 +17,7 @@ import java.io.Closeable
  */
 internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val showPace:(Long)->Unit,private val showLoss:(Loss?)->Unit,private val showNamed:(String?)->Unit,private val showSpots:(List<Spot>)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val showPace:(Long)->Unit,private val showLoss:(Loss?)->Unit,private val showNamed:(String?)->Unit,private val showSpots:(List<Spot>,Lens?)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
@@ -72,7 +72,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     fun tracking(ok:Boolean) {
         guard.tracking(ok)
         semantic=null
-        things?.let { it.clear(); if(options.previewAR) showSpots(emptyList()) }
+        things?.let { it.clear(); if(options.previewAR) showSpots(emptyList(),null) }
         surface?.clear()
         if(surface!=null) shown(null)
         if(scan!=null) { scan.clear(); publish(null) }
@@ -124,7 +124,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
         val someone=spots.mapNotNull { it.inTheWay }.minOrNull()
         guard.person(t,someone)
         log.row("objects","$t,$frame,$took,${found.size},${ObjectWatch.note(spots)}")
-        if(options.previewAR) showSpots(spots)
+        if(options.previewAR) showSpots(spots,lens)
         // Somebody is within a few steps, so the next look must come sooner.
         return someone!=null && someone<HURRY
     }
@@ -204,7 +204,7 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
             show(state,stop)
             if(guard.started) ready()
         }
-        if(guard.pulse(t)) { voice.warned(t); signals.tick(t); if(guard.gap!=pace) { pace=guard.gap; showPace(pace) } }
+        if(guard.pulse(t)) { voice.warned(t); signals.tick(t,guard.level); if(guard.gap!=pace) { pace=guard.gap; showPace(pace) } }
         if(tilt.low!=tooLow) {
             tooLow=tilt.low
             log.row("events","$t,tilt_${if(tooLow) "LOW" else "OK"}")

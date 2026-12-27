@@ -49,6 +49,12 @@ data class Lens(val view: View, val k: Calibration, val width: Int, val height: 
         val (u,v) = when(rotation) { 90 -> y to 1-x; 180 -> 1-x to 1-y; 270 -> 1-y to x; else -> x to y }
         return view.world((u*width-k.cx)/k.fx,(k.cy-v*height)/k.fy,1f)
     }
+    /** How far a thing at [x],[y], [depth] metres away, has moved in the picture of [now]. Null when it left or the session changed. */
+    fun moved(x:Float,y:Float,depth:Float,now:Lens):Pair<Float,Float>? {
+        if(now.view.session!=view.session) return null
+        val p=world(x,y); val o=view.origin
+        return now.place(Point(o.x+(p.x-o.x)*depth,o.y+(p.y-o.y)*depth,o.z+(p.z-o.z)*depth))?.let { it.first-x to it.second-y }
+    }
     fun label(p: Point, mask: Mask): Int {
         val (x,y) = place(p) ?: return 0
         val i = (x*mask.width).toInt().coerceIn(0,mask.width-1)
