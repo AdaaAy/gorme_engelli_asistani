@@ -4,17 +4,17 @@ Görme engelli kullanıcılar için geliştirilen Android toplu taşıma asistan
 Güncel iş, yürürken engel uyarısı ve GPS rota tarifidir. Bu akış henüz uçtan uca doğrulanmadı.
 ESHOT'a özel hat numarası okuma, ESHOT verisi ve 619 durak takibi [kapsam dışıdır](docs/adr/0013-eshot-kapsam-disi.md).
 
-**İnceleme sürümü · Adım Lab 4 (0.9.21-local4)**
+**İnceleme sürümü · Adım Lab 3 (0.10.0-local3)**
 
-Bu dal, 0.9.20 üzerinde dört zemin modelini aynı yürüyüş ve GPS akışında denemek için hazırlandı. [Değişiklikler, kurulum ve kontrol listesi](docs/adr/0020-dort-model-deneyi.md). **Prototip bağımsız yürüyüş için doğrulanmadı.**
+Bu dal, kılavuz taşı arayüzünde üç zemin modelini aynı yürüyüş ve GPS akışında denemek için hazırlandı. [Değişiklikler, kurulum ve kontrol listesi](docs/adr/0022-uc-model-kilavuz-tasi.md). **Prototip bağımsız yürüyüş için doğrulanmadı.**
 
 ## Bu aşamada ne geliştiriliyor?
 
-- Ana ekrandan PP Vistas, YOLO26n-sem, PIDNet-S veya EfficientViT-B1 seçilir. Her canlı oturum tek model kullanır. Karşılaştırma aynı kaydı dört modelle sırayla işler.
+- Ana ekrandan PP Vistas, YOLO26n-sem veya PIDNet-S seçilir. Her canlı oturum tek model kullanır. Karşılaştırma aynı kaydı üç modelle sırayla işler.
 - Kamera ve model işlemleri cihaz üzerinde yürütülüyor. ARCore derinliği, geometrik tehlike değerlendirmesi, GPS rota takibi ve Türkçe ses hattı mevcut.
 - Eksik semantik kanıt belirsizlik olarak ele alınıyor. Doğrulanmamış derinlikten **kaçınma yönü, geçiş önerisi, mesafe ve çarpışmaya kalan süre** üretilmesi uygulama çıkışında kapalı; nitel kritik uyarılar korunuyor.
 - GPS, derinlik karesi beklemeden güncelleniyor. Kodda kritik uyarı konuşması rota konuşmasına öncelikli.
-- Ayrı nesne modeli/V3 entegrasyonu durduruldu. Yeni uygulama veya eğitim başlatılmıyor; ana `android/` uygulaması ve önceki deneyler korunuyor.
+- İnsan ve araç tanıma yalnızca geliştirici araçlarındaki gösterim ekranında çalışır. Yeni uygulama veya eğitim başlatılmıyor; ana `android/` uygulaması ve önceki deneyler korunuyor.
 
 - **0.9.5 denemeleri** (engel uyarısı, rota ve tarama, AR derinlik testi) geliştirici araçlarında, onayla açılan ayrı ekranlardır. Deneyseldir, düzeltilmiş tarama cihazda henüz sınanmadı.
 
@@ -26,14 +26,14 @@ Kapsam ve gerekçe: [ADR 0012](docs/adr/0012-semantik-derinlik-yaya-prototipi.md
 | Alan | Mevcut kanıt | Sınır |
 |---|---|---|
 | Güncel prototip kodu | Tek canlı model, güvenlik kapısı, bağımsız GPS güncellemesi, ses önceliği ve ARCore filtre tanıları eklendi. | Yeni kodun fiziksel cihaz doğrulaması tamamlanmadı. |
-| Yerel testler | 136 çekirdek + 48 uygulama JVM testi ve 25 Python rapor testi başarılı. | Otomatik testler saha güvenliğini kanıtlamaz. |
+| Yerel testler | 143 çekirdek + 59 uygulama JVM testi ve 25 Python rapor testi başarılı. | Otomatik testler saha güvenliğini kanıtlamaz. |
 | Derleme ve statik kontrol | Debug ve cihaz test APK'ları üretildi; model dosyası denetimi geçti. Lint: 0 hata, 20 uyarı. | Test APK'sının üretilmesi, cihaz testlerinin çalıştığı anlamına gelmez. |
 | Semantik model değerlendirmesi | YOLO 7 için 1.870 doğrulama karesinde mIoU %53,27; 419 stres karesinde %25,48. | Stres başarımı düşük; bu değerler engel algılama veya güvenli yürüyüş başarımı değildir. |
 | Tablette canlı temel ölçüm | Kurulu **0.7 sürümünde** YOLO: 6,51 maske/sn, toplam işlem P95 116,90 ms. | Güncel kodun performansı ve fiziksel ses uyarı gecikmesi değildir. |
 | Derinlik denemesi | 0.7 sürümünde kullanılabilir nokta sıfırdı. Nedeni bulundu: SM-X210'da güven görüntüsü farklı zaman damgası taşıyor, birebir eşitlik kuralı dolu kareleri atıyordu. Deneme ekranlarında düzeltildi ve cihazda derinlik alındı. | Normal saha ve yönlendirme modlarında eski kural sürüyor. Mesafe doğruluğu yalnız birkaç yüzeyde ölçüldü. |
 
 Ölçüm koşulları, test komutları ve sınırlar: [güncel prototip raporu](benchmark/results/semantik-yaya-prototipi-2026-12-24.md).
-[Adım Lab 4 paket denetimi](benchmark/results/adim-lab-4-0.9.21.md). Önceki model karşılaştırmaları için [SANPO sonuçları](docs/results/sanpo/dort_model.md).
+[Adım Lab 3 paket ve cihaz denetimi](benchmark/results/adim-lab-3-0.10.0.md). Önceki model karşılaştırmaları için [SANPO sonuçları](docs/results/sanpo/dort_model.md).
 
 ## Eksikler ve sıradaki işler
 

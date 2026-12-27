@@ -43,7 +43,7 @@ data class Ui(
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
     val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
-    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
+    val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val quiet:Boolean=false,val nearPace:Long?=null,val loss:Loss?=null,val cut:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint()
 )
 
@@ -99,13 +99,12 @@ class Lab(private val activity: ComponentActivity,
 
     fun start(model: Model?, ar: Boolean, gpu: Boolean, save: Boolean, clip: Clip? = null, options:FieldOptions=FieldOptions()) {
         if (active != null || ui.value.saving || !foreground) return
-        require(!options.compact || (model==Model.EVIT && clip==null))
         require(!options.compareDepth || (ar && !options.monocular && (!options.guiding || options.nearTest) && !options.accessible))
         require(!options.nearTest || (ar && options.compareDepth && clip==null && !save && (if(options.scanTest || options.guiding) model!=null else model==null)))
         require(!options.scanTest || options.nearTest && !options.guiding)
         require(!options.pairDepth || options.nearTest && !options.scanTest && model==null)
         require(!options.speedTest || (model!=null && !ar && !save && clip==null && !options.guiding))
-        val title = if (options.compact) "EfficientViT-B1 · 256" else if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
+        val title = if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
             accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,nearTest=options.nearTest,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
             guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
@@ -125,7 +124,7 @@ class Lab(private val activity: ComponentActivity,
         active = null
         val summary=run?.review()
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        ui.update { it.copy(running=false,saving=run!=null,title=label, status="Görüntü donduruldu", error=error ?: it.error,
+        ui.update { it.copy(running=false,cut=error!=null || interrupted,saving=run!=null,title=label, status="Görüntü donduruldu", error=error ?: it.error,
             depth=null,scene=null,feedback=null,quality=null,preview=null,liveFrame=null,review=summary) }
         val snapshot=ui.value
         val outcome=when {
@@ -307,7 +306,7 @@ class Lab(private val activity: ComponentActivity,
             if (!ar || clip!=null) { fail(e); return }
             disabled=true
             observer?.semantic=null
-            monitor?.semantic=null
+            monitor?.run { semantic=null; modelFailed=true }
             Log.e("AdimLab","Model disabled",e)
             log.row("events","${now()},error_semantic_${e.javaClass.simpleName}")
             show { it.copy(engine="Yalnız derinlik",overlay=null,
@@ -320,7 +319,6 @@ class Lab(private val activity: ComponentActivity,
                 val tested=requireNotNull(model)
                 val extras=buildMap {
                     if(tested.split) for(i in 1..2) put("${tested.name}-$i","${tested.name}-$i.onnx")
-                    if(tested==Model.EVIT) put("EVIT256",SMALL_EVIT)
                 }
                 log.fingerprint(models,extras,openModel=modelAsset)
                 log.row("bench","model,width,requested,engine,n,p50_ms,p95_ms,agreement,thermal,state")
@@ -340,7 +338,7 @@ class Lab(private val activity: ComponentActivity,
                 if(mode.nn && model?.split==true) for(i in 1..2)
                     put("${model.name}-$i","${model.name}-$i.onnx")
             }
-            log.fingerprint(models,extras,options.compact,modelAsset)
+            log.fingerprint(models,extras,modelAsset)
             if(meter!=null) log.row("diagnostics",DepthMeter.header)
             if(depthTest) {
                 log.row("rejected",RejectedDepth.HEADER)
@@ -351,7 +349,8 @@ class Lab(private val activity: ComponentActivity,
                 if(pairDepth) log.row("pair",DepthTrial.HEADER)
                 val m=NearMonitor(activity,log,options,{ text -> show { it.copy(feedback=text) } },
                     { hint -> show { it.copy(route=hint ?: RouteHint()) } },{ r -> show { it.copy(scan=r) } },
-                    { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
+                    { show { it.copy(nearReady=true) } },{ low -> show { it.copy(tooLow=low) } },{ risk -> show { it.copy(ground=risk) } },
+                    { q -> show { it.copy(quiet=q) } },{ pace -> show { it.copy(nearPace=pace) } },{ loss -> show { it.copy(loss=loss) } }) { state,stop -> show { it.copy(near=state,nearStop=stop) } }
                 monitor=m
                 // A silent warning loop would look like a clear path, so any error ends the test visibly.
                 sampler.scheduleWithFixedDelay({
@@ -359,7 +358,7 @@ class Lab(private val activity: ComponentActivity,
                 },0,50,TimeUnit.MILLISECONDS)
                 if(options.route!=null) sampler.scheduleWithFixedDelay({ if(alive.get()) m.route() },500,250,TimeUnit.MILLISECONDS)
             }
-            log.row("events","${now()},runtime_${mode.name}_evit256_${options.compact}_compare_${options.compareDepth}")
+            log.row("events","${now()},runtime_${mode.name}_compare_${options.compareDepth}")
             log.row("events","${now()},models_"+models.joinToString("_") { it.name })
             if(monocular) log.row("mono","time_ns,features,matches,inliers,compute_ms,age_ms,state,model,fit_residual,near_m,far_m")
             if(models.isNotEmpty())
@@ -396,10 +395,7 @@ class Lab(private val activity: ComponentActivity,
                 try {
                     if (!alive.get()) return@execute
                     if (clip != null) { replay(clip); return@execute }
-                    engine = model?.let {
-                        if(options.compact) Engine(activity,it,false,mode,true)
-                        else predictor(it,mode)
-                    }
+                    engine = model?.let { predictor(it,mode) }
                     show { it.copy(engine=engine?.backend ?: "Referans") }
                     busy.set(false)
                     if (!ar) main.post {
@@ -474,6 +470,7 @@ class Lab(private val activity: ComponentActivity,
                 lastQuality=f.arrival
                 show { it.copy(quality=q,interval=period/1_000_000) }
                 log.row("quality","${f.arrival},${q.mean},${q.contrast},${q.detail},${period/1_000_000}")
+                monitor?.dark=q.dark
                 if(q.issue!=null) { observer?.semantic=null; monitor?.semantic=null }
             }
             log.record(f) { value -> show { it.copy(saved=value) } }
@@ -495,6 +492,7 @@ class Lab(private val activity: ComponentActivity,
                         val start = now()
                         val p = runner.run(f.rgb)
                         val done = now()
+                        monitor?.modelAt=done
                         val delivery = ms(done-f.arrival)
                         val age = f.captured?.let { ms(done-it) }
                         average=if (average==0.0) p.total else average*.8+p.total*.2

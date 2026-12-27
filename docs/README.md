@@ -7,7 +7,7 @@ numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 
 ## Güncel durum
 
-[Adım Lab 4 · Dört modelin canlı kullanımı ve cihaz kontrol listesi](adr/0020-dort-model-deneyi.md) — 0.9.21-local4 inceleme dalında PP Vistas, YOLO26n-sem, PIDNet-S ve EfficientViT-B1 seçilebilir. SwiftNet eski kayıtlarda kendi adıyla kalır. [Paket ve model denetimi](../benchmark/results/adim-lab-4-0.9.21.md).
+[Adım Lab 3](adr/0022-uc-model-kilavuz-tasi.md) inceleme dalında kılavuz taşı arayüzü ve üç zemin modeli birleştirildi. 0.10.0-local3 sürümünde PP Vistas, YOLO26n-sem ve PIDNet-S seçilebilir. [Paket ve cihaz denetimi](../benchmark/results/adim-lab-3-0.10.0.md).
 
 ## Ana sürümün geçmişi
 

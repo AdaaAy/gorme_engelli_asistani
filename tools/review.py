@@ -20,7 +20,8 @@ from PIL import Image
 LEGACY = ('PID','YOLO','PP')
 FOUR = (*LEGACY,'SWIFT')
 OLD_FIVE = (*FOUR,'PPV')
-CURRENT = ('PID','YOLO','EVIT','PPV')
+LOCAL_FOUR = ('PID','YOLO','EVIT','PPV')
+CURRENT = ('PID','YOLO','PPV')
 MODELS = (*OLD_FIVE,'EVIT')
 NAMES = dict(PID='PIDNet-S',YOLO='YOLO26n-sem',PP='PP-MobileSeg',SWIFT='SwiftNet-R18',PPV='PP Vistas',EVIT='EfficientViT-B1')
 SURFACE_IDS = (0,1,2,5,7,9,10,11)
@@ -137,7 +138,7 @@ def comparison_models(run):
             raise ValueError('Bilinmeyen karşılaştırma modeli')
         return tuple(named)
     if (run/'EVIT').is_dir():
-        return CURRENT
+        return LOCAL_FOUR
     if (run/'PPV').is_dir():
         return OLD_FIVE
     if info.get('schema',0)>=5 or (run/'SWIFT').is_dir():

@@ -5,6 +5,7 @@ import dev.adim.core.*
 import dev.adim.lab.data.SessionLog
 import dev.adim.lab.feedback.Feedback
 import dev.adim.lab.feedback.Signals
+import dev.adim.lab.feedback.quiet
 import dev.adim.lab.model.now
 import dev.adim.lab.route.Gps
 import java.io.Closeable
@@ -16,7 +17,7 @@ import java.io.Closeable
  */
 internal class NearMonitor(private val ctx:Context,private val log:SessionLog,private val options:FieldOptions,info:(String)->Unit,
                            private val showRoute:(RouteHint?)->Unit,private val showScan:(ScanResult?)->Unit,
-                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
+                           private val ready:()->Unit,private val showTilt:(Boolean)->Unit,private val showGround:(Risk?)->Unit,private val showQuiet:(Boolean)->Unit,private val showPace:(Long)->Unit,private val showLoss:(Loss?)->Unit,private val show:(NearState,Boolean)->Unit):Closeable {
     private val routed=options.route!=null
     // With a route the blind reminder leaves room for a turn sentence.
     private val guard=NearGuard(now(),if(routed) 8_000_000_000L else 4_000_000_000L)
@@ -27,6 +28,16 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
     private var asked=false
     private val surface=if(options.guiding) SurfaceWatch(options.settings.radius) else null
     @Volatile private var surfaceShown:Risk?=null
+    private val sight=if(options.guiding) SightVoice(now()) else null
+    /** Set by the session: the camera image is too dark, the model failed, time of its newest result. */
+    @Volatile var dark=false
+    @Volatile var modelFailed=false
+    @Volatile var modelAt=0L
+    private var loss:Loss?=null
+    private var pace=0L
+    private var low=false
+    @Volatile private var lowSaid=false
+    private var volumeAt=0L
     private val signals=Signals(ctx,if(options.guiding) options.feedback else Feedback(speech=true,tones=true,vibration=true),
         { log.row("signals",it) },info,gate={ _,_ -> true },sentenceDone=voice::finished)
     private val scan=if(options.scanTest) SideScan(options.settings.radius) else null
@@ -103,9 +114,30 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
         asked=true
         return when {
             hint -> NearGuard.PREPARING
+            options.guiding && loss==Loss.DARK -> ctx.getString(R.string.dark_blind)
             options.guiding -> ctx.getString(R.string.prototype_stop_scan)
             else -> NearState.BLIND.message
         }
+    }
+    private fun missing(s:SightVoice,t:Long,state:NearState,cue:Boolean) {
+        s.update(t,dark,modelFailed,modelAt)
+        if(s.loss!=loss) { loss=s.loss; showLoss(loss); log.row("events","$t,surface_${loss ?: "OK"}") }
+        val what=s.next(t,state) ?: return
+        if(!cue) signals.say(ctx.getString(if(what==Loss.DARK) R.string.dark_surface else R.string.surface_stopped),t,
+            // Two attempts may wait in the queue. Only one may speak.
+            { s.next(now(),guard.state)==what },"sight") { s.spoken(now(),what) }
+    }
+    /** Said once near the start. The note on the screen stays until the volume is raised. */
+    private fun volume(t:Long,state:NearState,cue:Boolean) {
+        if(volumeAt==0L || t-volumeAt>=1_000_000_000L) {
+            val first=volumeAt==0L
+            volumeAt=t
+            val q=quiet(ctx)
+            if(q!=low) { low=q; log.row("events","$t,volume_${if(q) "LOW" else "OK"}"); showQuiet(q) }
+            if(first) { if(q) signals.nudge() else lowSaid=true }
+        }
+        if(low && !lowSaid && !cue && state!=NearState.NEAR && (asked || guard.started))
+            signals.say(ctx.getString(R.string.low_volume),t,{ !lowSaid && guard.state!=NearState.NEAR },"volume") { lowSaid=true }
     }
     fun tick() {
         val t=now()
@@ -127,12 +159,14 @@ internal class NearMonitor(private val ctx:Context,private val log:SessionLog,pr
             show(state,stop)
             if(guard.started) ready()
         }
-        if(guard.pulse(t)) { voice.warned(t); signals.tick(t) }
+        if(guard.pulse(t)) { voice.warned(t); signals.tick(t); if(guard.gap!=pace) { pace=guard.gap; showPace(pace) } }
         if(tilt.low!=tooLow) {
             tooLow=tilt.low
             log.row("events","$t,tilt_${if(tooLow) "LOW" else "OK"}")
             showTilt(tooLow)
         }
+        sight?.let { missing(it,t,state,cue) }
+        if(options.guiding) volume(t,state,cue)
         // Lowest priority: it waits for silence, and any warning cuts it.
         if(!cue && tilt.due(t,state)) signals.say(TiltGuide.MESSAGE,t,{ guard.state!=NearState.NEAR },"tilt") { tilt.spoken(now()) }
         if(cue) {

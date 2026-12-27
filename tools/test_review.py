@@ -215,17 +215,17 @@ class TestReview(unittest.TestCase):
             with self.assertRaises(ValueError):
                 comparison_models(root)
 
-    def test_efficientvit_replaces_swift_only_on_current_runs(self):
-        from review import comparison_models, CURRENT, ALLOWED, OLD_FIVE
+    def test_three_models_and_legacy_reports(self):
+        from review import comparison_models, CURRENT, ALLOWED, OLD_FIVE, LOCAL_FOUR
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             (root/'PPV').mkdir()
             self.assertEqual(OLD_FIVE,comparison_models(root))
             (root/'EVIT').mkdir()
             self.assertTrue(ALLOWED.fullmatch('EVIT/0001.pgm'))
-            self.assertEqual(CURRENT,comparison_models(root))
+            self.assertEqual(LOCAL_FOUR,comparison_models(root))
             (root/'meta.json').write_text(json.dumps(dict(schema=6,comparisonModels=list(CURRENT))))
-            self.assertEqual(('PID','YOLO','EVIT','PPV'),comparison_models(root))
+            self.assertEqual(('PID','YOLO','PPV'),comparison_models(root))
 
     def test_audio_and_mono_archive(self):
         with tempfile.TemporaryDirectory() as tmp:

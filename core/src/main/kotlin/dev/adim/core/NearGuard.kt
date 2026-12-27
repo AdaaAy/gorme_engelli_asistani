@@ -82,6 +82,10 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         return true
     }
 
+    /** Milliseconds to the next beep, for the screen. */
+    var gap=pace(1.5f)
+        private set
+
     /** One beep is due. The pace follows the nearest distance of the last half second. */
     @Synchronized fun pulse(t:Long):Boolean {
         if(state!=NearState.NEAR) return false
@@ -89,6 +93,7 @@ class NearGuard(start:Long,private val blindRepeat:Long=4_000_000_000L) {
         val pause=pace(reach)*1_000_000L
         if(pulsedAt?.let { t-it<pause }==true) return false
         pulsedAt=t
+        gap=pace(reach)
         return true
     }
 

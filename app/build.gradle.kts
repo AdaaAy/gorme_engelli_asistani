@@ -16,8 +16,8 @@ android {
         applicationId = "dev.adim.lab.four"
         minSdk = 28
         targetSdk = 36
-        versionCode = 31
-        versionName = "0.9.21-local4"
+        versionCode = 34
+        versionName = "0.10.0-local3"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -42,12 +42,11 @@ tasks.withType<Test>().configureEach {
 }
 val checkModels by tasks.registering {
     val trained = mapOf(
-        "efficientvit-b1-cityscapes-256.onnx" to "d0842971f09c8b424a113417b841cb0060ec2024083b8baaafce96ce1fd251f4",
+        "yolo26n-320.onnx" to "bf4242a3d7b9a0a684f172d51db1328906e1341c420bf3803db80a1f4ffa5e88",
         "pidnet-sanpo-e05.onnx" to "1522ee189c8f9ca059f172c094108d28a6b96ddd25d1b65728d438b50a2748d8",
         "PPV-1.onnx" to "2b9d089f4450d3524022055dcca7dc3465de7bfb6e312a7f626e94aa42e19db5",
         "PPV-2.onnx" to "00f6c885a393596362ae34275661b91b45fb90315430ffffeded385b325cb481",
         "pp-vistas50-sanpo09-portrait10.onnx" to "05dd870aee9f8c09b563c39633082602c3fa72c57a296854f916d459fee77df3",
-        "efficientvit-b1-cityscapes-512.onnx" to "66eccbb1b5f8542b23591b143f44e61f5267c9dfc7ebe38b4b1fd511229902ae",
         "YOLO-1.onnx" to "51f1054a85f5a45c2049d214b2a50a8a06e9725825f87510f187c52bf918fde4",
         "YOLO-2.onnx" to "b8c050f409510ebdad8e2c268fab5904cacf7c73b076eeed856b0fb6c999c0ee",
         "yolo-vistas62-sanpo07-mixed10.onnx" to "c3cbb7128ae20024e3f94fc09c1d63d40d2bbfac93e0485dc4033e293dfd21c6"
@@ -59,7 +58,7 @@ val checkModels by tasks.registering {
         check(required.all { folder.resolve(it).length() > 0 }) {
             "Eksik model dosyası. README içindeki model hazırlığını tamamlayın."
         }
-        check(listOf("swift-sanpo-e10.onnx","swift-e10-256.onnx","pp-tiny.onnx","pidnet_s.tflite","walk8.onnx","yolo26n-sem.onnx","pp-vistas-sanpo-e07.onnx","yolo-sanpo-e07.onnx").none { folder.resolve(it).exists() }) {
+        check(listOf("efficientvit-b1-cityscapes-512.onnx","efficientvit-b1-cityscapes-256.onnx","pp-sanpo-e03.onnx","swift-sanpo-e10.onnx","swift-e10-256.onnx","pp-tiny.onnx","pidnet_s.tflite","walk8.onnx","yolo26n-sem.onnx","pp-vistas-sanpo-e07.onnx","yolo-sanpo-e07.onnx").none { folder.resolve(it).exists() }) {
             "Eski model ağırlıklarını assets/models dışına taşıyın."
         }
         for ((name,expected) in trained) {

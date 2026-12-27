@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,15 +40,17 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val bg = Color(0xff09161d)
-private val panel = Color(0xff11262e)
-private val line = Color(0xff254049)
-private val green = Color(0xff57e4bd)
-private val amber = Color(0xffffc476)
+private val bg = ink
+private val panel = Color(0xff242424)
+private val line = Color(0xff4a4a4a)
+private val green = tactile
+/** The colour of the pavement in the mask, not of the interface. */
+private val pavement = Color(0xff57e4bd)
+private val amber = Color(0xffffdd70)
 private val coral = Color(0xffff857e)
-private val muted = Color(0xffadc3cb)
-private val white = Color(0xfff0f7f9)
-private val shape = RoundedCornerShape(20.dp)
+private val muted = Color(0xffe0e0e0)
+private val white = Color.White
+private val shape = RoundedCornerShape(4.dp)
 private fun Double?.value(suffix: String="") = this?.let { String.format(Locale.US,"%.1f",it)+suffix } ?: "—"
 
 @Composable
@@ -61,12 +62,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
     var simple by remember { mutableStateOf(true) }
     var openField by remember { mutableStateOf(false) }
     if (simple) {
-        MaterialTheme(colorScheme=darkColorScheme(primary=green,onPrimary=bg,background=bg,surface=panel,
-            onSurface=white,onSurfaceVariant=muted,error=coral,tertiary=amber)) {
-            Surface(color=bg,contentColor=white) {
-                QuickStart(lab,ui,live,prefs,::update) { openField=it; simple=false }
-            }
-        }
+        AdimTheme { QuickStart(lab,ui,live,prefs,::update) { openField=it; simple=false } }
         return
     }
     var model by remember { mutableStateOf<Model?>(prefs.model) }
@@ -95,7 +91,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
     val current = clips.getOrNull(chosen)
     val scroll = rememberScrollState()
     LaunchedEffect(ui.running,compare,field) { scroll.scrollTo(0) }
-    MaterialTheme(colorScheme=darkColorScheme(primary=green, onPrimary=bg,background=bg,surface=panel,onSurface=white)) {
+    AdimTheme {
         deletion?.let { target ->
             AlertDialog(onDismissRequest={deletion=null},
                 title={Text("Görüntü ve derinlik kaydı silinsin mi?")},
@@ -186,8 +182,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                         }
                         }
                         if(!field) model?.let {
-                            Text(if(prefs.compact) "Cityscapes · 19 sınıf · 256 × 256" else it.description,color=muted,fontSize=13.sp)
-                            if(it==Model.EVIT) EvitOption(prefs.smallEvit) { small -> update(prefs.copy(smallEvit=small)) }
+                            Text(it.description,color=muted,fontSize=13.sp)
                         }
                         if (!field) Toggle("ARCore Raw Depth","Açıksa kamera görüntüsüne mesafe ölçümü ekler.",depth) { depth=it }
                         if(depth && !field) Toggle("İşlenmiş derinliği de ölç","Ham ve işlenmiş kapsama aynı oturumda ölçülür. İşlenmiş veri yön kararına girmez.",compareDepth) { compareDepth=it }
@@ -229,7 +224,7 @@ fun Dashboard(lab: Lab, live: (Model?,Boolean,Boolean,Boolean,FieldOptions)->Uni
                     FieldOptions(if(field || (depth && cues)) Feedback(speech,sound,vibration) else Feedback(),
                         Settings(bodyWidth=widths[body]),field,
                         compareDepth=!field && depth && compareDepth,
-                        compact=!field && model==Model.EVIT && prefs.compact,runtime=runtime,previewAR=depth && !field))
+                        runtime=runtime,previewAR=depth && !field))
             },enabled=ready,modifier=Modifier.fillMaxWidth().padding(top=12.dp).height(54.dp),shape=RoundedCornerShape(16.dp),
                 colors=ButtonDefaults.buttonColors(containerColor=if(ui.running) coral else green,contentColor=bg)) {
                 Icon(if(ui.running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,null)
@@ -252,7 +247,7 @@ private fun Clip.label(): String {
     val old = ui.running && !ui.replay && ui.measuredAt>0 && time-ui.measuredAt>300_000_000
     val d = ui.depth?.takeIf { time-ui.depthAt<450_000_000 }
     Box(Modifier.fillMaxWidth().height(if(ui.running) 338.dp else 216.dp).clip(shape)
-        .background(Brush.verticalGradient(listOf(panel,Color(0xff0c2026)))).border(1.dp,line,shape)) {
+        .background(panel).border(1.dp,line,shape)) {
         val image = ui.image
         if(ui.running && (ui.preview!=null || ui.liveFrame!=null)) {
             LiveImages(ui,overlay,old)
@@ -291,7 +286,7 @@ private fun Clip.label(): String {
         }
     }
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-        if (!ui.capture) { Dot("Kaldırım",green); Dot("Taşıt yolu",coral) }
+        if (!ui.capture) { Dot("Kaldırım",pavement); Dot("Taşıt yolu",coral) }
         if (ui.saved>0) Text("${ui.saved} / 90 kayıt",color=amber,fontSize=12.sp)
     }
 }
@@ -334,7 +329,7 @@ private fun Clip.label(): String {
 @Composable internal fun Toggle(title: String,hint: String,value: Boolean,change: (Boolean)->Unit) {
     Row(modifier=Modifier.toggleable(value,role=Role.Switch,onValueChange=change).heightIn(min=50.dp),
         verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end=12.dp)) {
             Text(title,fontSize=15.sp,color=white)
             Text(hint,fontSize=14.sp,color=muted)
         }

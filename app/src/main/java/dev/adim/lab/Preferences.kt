@@ -20,9 +20,11 @@ internal data class Preferences(
     val width: Int = 56,
     val speech: Boolean = true,
     val vibration: Boolean = true,
-    val smallEvit:Boolean=false
+    /** The introduction with the limits was accepted. */
+    val welcomed:Boolean=false,
+    /** Show marks and measurements of the observer instead of the walking screen. */
+    val observer:Boolean=false
 ) {
-    val compact get()=model==Model.EVIT && smallEvit
     val corridor get()=Settings(bodyWidth=width/100f)
     val feedback get()=Feedback(speech,true,vibration)
     fun save(ctx:Context) {
@@ -31,18 +33,19 @@ internal data class Preferences(
             putInt("width",width)
             putBoolean("speech",speech)
             putBoolean("vibration",vibration)
-            putBoolean("smallEvit",smallEvit)
             remove("smallSwift")
+            remove("smallEvit")
+            putBoolean("welcomed",welcomed)
+            putBoolean("observer",observer)
         }
     }
     companion object {
         fun load(ctx:Context):Preferences {
             val p=ctx.getSharedPreferences("navigation",Context.MODE_PRIVATE)
-            val saved=p.getString("model",null)
-            val selected=if(saved=="SWIFT") Model.EVIT else Model.entries.firstOrNull { it.name==saved } ?: Model.INITIAL
-            return Preferences(selected,
+            return Preferences(Model.entries.firstOrNull { it.name==p.getString("model",null) } ?: Model.INITIAL,
                 p.getInt("width",56).takeIf { it in widthsCm } ?: 56,
-                p.getBoolean("speech",true),p.getBoolean("vibration",true),p.getBoolean("smallEvit",p.getBoolean("smallSwift",false)))
+                p.getBoolean("speech",true),p.getBoolean("vibration",true),
+                p.getBoolean("welcomed",false),p.getBoolean("observer",false))
         }
     }
 }

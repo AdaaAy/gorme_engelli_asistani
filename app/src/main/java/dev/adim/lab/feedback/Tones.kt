@@ -25,24 +25,31 @@ fun storeProfile(context:Context,profile:SoundProfile) {
 }
 
 /** Static PCM on one thread. A rising pair always means a heading, a single tone is an alert,
- * three falling tones mean that the warnings have ended. */
+ * three falling tones mean that the warnings have ended. Without a voice, three rising tones mean that
+ * measuring began and two low ones that nothing can be seen. */
 class Tones(private val profile:SoundProfile):Closeable {
     private val bank=mutableMapOf<Int,AudioTrack>()
     private var playing:AudioTrack?=null
-    private fun build(key:Int):AudioTrack {
+    /** Stereo samples at 24 kHz. */
+    internal fun wave(key:Int):ShortArray {
         val code=key.coerceAtLeast(0)
+        val notes=NOTES[code]
         val pitch=profile.pitch(-key)
-        val frames=when(code) { 0 -> 4560; TICK -> 1680; END -> 14400; else -> 2880 }
+        val frames=when(code) { 0 -> 4560; TICK -> 1680; else -> notes?.let { it.size*4800 } ?: 2880 }
         val samples=ShortArray(frames*2)
         for(i in 0 until frames) {
-            val j=if(code==END) i%4800 else if (code==0 && i>=2640) i-2640 else i
-            val n=if(code==0) 1920 else if(code==END) 4800 else frames
-            val hz=if(code==END) END_HZ[i/4800] else if(code!=0) code else if(i>=2640) pitch*5/4 else pitch
+            val j=if(notes!=null) i%4800 else if (code==0 && i>=2640) i-2640 else i
+            val n=if(code==0) 1920 else if(notes!=null) 4800 else frames
+            val hz=if(notes!=null) notes[i/4800] else if(code!=0) code else if(i>=2640) pitch*5/4 else pitch
             val envelope=min(1.0,min(j,n-1-j).coerceAtLeast(0)/190.0)
             val wave=(11000*envelope*sin(2*PI*hz*j/24000)).roundToInt().toShort()
             samples[2*i]=wave
             samples[2*i+1]=wave
         }
+        return samples
+    }
+    private fun build(key:Int):AudioTrack {
+        val samples=wave(key)
         val track=AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
@@ -54,7 +61,7 @@ class Tones(private val profile:SoundProfile):Closeable {
             return track
         } catch(e:Exception) { track.release(); throw e }
     }
-    fun prepare() { for(code in listOf(1000,730,450,TICK,END,0,-1,-2,-3)) bank.getOrPut(code) { build(code) } }
+    fun prepare() { for(code in listOf(1000,730,450,TICK,END,READY,LOST,0,-1,-2,-3)) bank.getOrPut(code) { build(code) } }
     @Suppress("DEPRECATION")
     fun play(code:Int,angle:Int) {
         stop()
@@ -72,10 +79,13 @@ class Tones(private val profile:SoundProfile):Closeable {
     }
     companion object {
         const val TICK=1200
-        /** A key, not a frequency. */
+        /** Keys, not frequencies. */
         const val END=9000
+        const val READY=9001
+        const val LOST=9002
         const val END_MS=650L
-        private val END_HZ=intArrayOf(880,587,392)
+        /** Notes of 0.2 s. Zero is a pause. */
+        private val NOTES=mapOf(END to intArrayOf(880,587,392),READY to intArrayOf(392,587,880),LOST to intArrayOf(330,0,330))
     }
     override fun close() { stop(); bank.values.forEach { it.release() }; bank.clear() }
 }

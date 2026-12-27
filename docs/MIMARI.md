@@ -49,24 +49,22 @@ flowchart TD
 | Model özetini ve etiket sırasını denetle | Giriş, normalizasyon ve sınıf sırası değişiyor | Aşağıdaki eşdeğerlik ve hata incelemesini tamamla |
 | Rapor ile ham kaydı ayır | Görüntü ve pozlar kişisel bilgi taşıyabilir | [Reports](../app/src/main/java/dev/adim/lab/data/Reports.kt) ve [review.py](../tools/review.py) alanlarını birlikte kontrol et |
 
-## Adım Lab 4 zemin modelleri
+## Adım Lab 3 zemin modelleri
 
-Android 0.9 varsayılan olarak [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli eğitim klasörlerindeki dört dosyayı aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
+Android 0.10.0-local3 varsayılan olarak [eğitimdeki](../sanpo_colab/v2_model.py) 512 × 288 RGB düzenini kullanır. İzinli kaynaklardaki dosyaları aşağıdaki yerel isimlere eşleyin. Ham dosyaları, erişim belirteçlerini veya dışa aktarılan modelleri Git’e eklemeyin.
 
 | Kimlik | Ağırlık kaynağı | Yerel dosya | Android |
 |---|---|---|---|
 | PID | ana_v21/balanced_b8_ilk/epoch_05.pt | .tools/sanpo_mobile/pid05.pt | pidnet-sanpo-e05.onnx |
 | YOLO | `yolo-vistas62-v1` sürümü, yolo-vistas62-sanpo07-mixed10.zip | Dönüştürme gerekmez | YOLO.onnx → yolo-vistas62-sanpo07-mixed10.onnx, YOLO-1.onnx ve YOLO-2.onnx |
-| EVIT | [EfficientViT-B1 Cityscapes](https://github.com/mit-han-lab/efficientvit/blob/de7d7733cc0329f391b33f1f459271562ec27bd5/applications/efficientvit_seg/README.md) | .tools/b1.pt | efficientvit-b1-cityscapes-512.onnx ve efficientvit-b1-cityscapes-256.onnx |
 | PPV | `pp-models-v1` sürümü, pp-vistas50-sanpo09-portrait10.zip | Dönüştürme gerekmez | PP.onnx → pp-vistas50-sanpo09-portrait10.onnx, PP-1.onnx → PPV-1.onnx, PP-2.onnx → PPV-2.onnx |
 
-Bu dalda PPV ilk açılış seçimidir. PID, YOLO, EVIT ve PPV aynı canlı modlarda seçilebilir. Model dosyalarını temiz bir `app/src/main/assets/models` dizininde hazırlayın. [Dört modelin kurulumu ve testleri](adr/0020-dort-model-deneyi.md).
+Bu dalda PPV ilk açılış seçimidir. PID, YOLO ve PPV aynı canlı modlarda seçilebilir. Model dosyalarını temiz bir `app/src/main/assets/models` dizininde hazırlayın. [Üç modelin kurulumu ve testleri](adr/0022-uc-model-kilavuz-tasi.md).
 
-[Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle dokuz segmentasyon grafiğinin SHA-256 özetini doğrular.
+[Dönüştürücü](../tools/export_sanpo.py) dosya özetini, turu, veri listesi özetini, sınıfları, normalizasyonu ve ağ katmanlarını denetler. Kayıtlar weights_only ile açılır. PIDNet-S, 32 başlangıç kanalı ve kapalı yardımcı başlıkla çalışır. PP-MobileSeg-Tiny aynı eğitim modülünden oluşturulur. PyTorch 2.8 CPU ile opset 17’ye aktarılır. Çıktı büyütülürken önce her sınıf skoru çift doğrusal enterpolasyonla 288 × 512 çözünürlüğe getirilir, sonra sınıf seçilir. Tek parça ve iki aşamalı PP ve YOLO aynı örneklerde kontrol edilir. Gradle yedi segmentasyon grafiğinin ve ayrı insan-araç demosunun SHA-256 özetini doğrular.
 
 Girdi NCHW, 1 × 3 × 288 × 512, float32. Piksel önce 255’e bölünür, ardından ortalama (0,485 / 0,456 / 0,406) ve standart sapma (0,229 / 0,224 / 0,225) kullanılır. Görüntü en-boy oranını korur. Dolgu RGB (114, 114, 114). 3:4 portre görüntüde 216 × 288 piksel içerik ve her yanda 148 piksel dolgu bulunur. Bu, uzaktaki küçük nesnelerde ayrıntı kaybına yol açabilir. Çıkış INT32, 1 × 288 × 512. Dolgu çıkarılır ve maske uzun kenarı 256 piksele getirilir. [Eğitim modülü](../sanpo_colab/sem_models.py) YOLO için normalizasyonu grafiğin içinde geri alır.
 
-[EfficientViT dönüştürücüsü](../tools/export_efficientvit.py) aynı RGB normalizasyonunu ve çift doğrusal büyütme sonrası sınıf seçimini kullanır. [Cityscapes trainId](https://github.com/mcordts/cityscapesScripts/blob/master/cityscapesscripts/helpers/labels.py) 0, 1, 9 sırasıyla ortak 1, 2, 7 kimliğine çevrilir. Geri kalan geçerli çıktılar 0 (diğer) olur. Aşağıdaki tablo yalnızca SANPO modelleri içindir.
 
 | Eğitim etiketi | Ortak kimlik | Anlam |
 |---|---:|---|
@@ -81,13 +79,12 @@ Girdi NCHW, 1 × 3 × 288 × 512, float32. Piksel önce 255’e bölünür, ard�
 
 Yalnızca 2 olumlu kaldırım kanıtıdır. Yaya geçidi ve merdiven tahminleri engel ve zemin denetimine eklenir. Özel sınıfların eksikliği geçiş onayı sağlamaz. [Karar kodu](../core/src/main/kotlin/dev/adim/core/Navigator.kt) ile [eşleme](../core/src/main/kotlin/dev/adim/core/Surfaces.kt) birlikte sınanır.
 
-Yeni karşılaştırma kayıtlarında PID, YOLO, EVIT ve PPV bulunur. Eski kayıtlarda SWIFT ve PP de görülebilir. PPV ve YOLO kimlikleri 0.9.20 ile yeni ağırlıkları gösterir; eski kayıtlar models.json özetiyle ayrılır. Yeni oturumlarda çalışma motoru veri kümesini ve varsa SANPO turunu, models.json dosyası ağırlık özetini taşır. Şema 5 tekrarlarında meta.json, beklenen modelleri ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
+Yeni karşılaştırma kayıtlarında PID, YOLO ve PPV bulunur. Eski kayıtlarda EVIT, SWIFT ve PP de görülebilir. PPV ve YOLO kimlikleri 0.9.20 ile yeni ağırlıkları gösterir; eski kayıtlar models.json özetiyle ayrılır. Yeni oturumlarda çalışma motoru veri kümesini ve varsa SANPO turunu, models.json dosyası ağırlık özetini taşır. Şema 5 tekrarlarında meta.json, beklenen modelleri ve yalnız kamerayla kayıt bilgisini içerir. surfaces.csv her satırda modeli kaydeder. [İnceleme aracı](../tools/review.py) eski üçlü karşılaştırmaları ve WALK8 kayıtlarını da okur. Sekiz sınıftaki uyuşmazlık ile üç sınıflı etiket değerlendirmesi ayrı raporlanır.
 
-EfficientViT-B1 için 256 × 256 seçeneği aynı ağırlıkları kullanır. Küçük giriş yalnızca canlı testte ve hız ölçümünde kullanılır. Yönlendirme ve kayıt karşılaştırması 512 × 288 kalır.
 
 [Diagnostics](../core/src/main/kotlin/dev/adim/core/Diagnostics.kt) zamanlama, filtre ve eşzamanlı kapsama istatistiklerini tutar. İşlenmiş derinlikten bir nokta bulutu oluşturulmaz. Karar zincirine sadece mevcut filtrelerden geçen ham veriler gider. Varsayılan Raw Depth ve ayrıca seçilen tek kamera deneyinin yolları ayrıdır. ZIP ve USB raporları sürüm 6 ile diagnostics.csv ve bench.csv tablolarını destekler.
 
-İsteğe bağlı NNAPI hızlandırmasında PIDNet ve EfficientViT-B1 tek aşamalı, PP ve YOLO iki aşamalı NNAPI dener. Başlatma ya da tahmin hatasında CPU yoluna dönülür. LiteRT tabanlı eski PIDNet bu sürümde paketlenmez. Hazır modellerin ve 0.5 ölçümlerinin belgeleri tarihsel referanstır. [Yeniden üretme](../README.md#yeniden-üretme).
+İsteğe bağlı NNAPI hızlandırmasında PIDNet tek aşamalı, PP ve YOLO iki aşamalı NNAPI dener. Başlatma ya da tahmin hatasında CPU yoluna dönülür. LiteRT tabanlı eski PIDNet bu sürümde paketlenmez. Hazır modellerin ve 0.5 ölçümlerinin belgeleri tarihsel referanstır. [Yeniden üretme](../README.md#yeniden-üretme).
 
 ## İlk katkı
 
