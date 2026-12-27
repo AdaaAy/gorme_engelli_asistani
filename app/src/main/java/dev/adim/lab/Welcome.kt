@@ -47,7 +47,8 @@ internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=V
                 private val main=Handler(Looper.getMainLooper())
                 override fun onStart(id:String?) {}
                 override fun onDone(id:String?) { main.post(done) }
-                @Deprecated("Deprecated in Java") override fun onError(id:String?) {}
+                // An unheard sentence must not hold up what follows it.
+                @Deprecated("Deprecated in Java") override fun onError(id:String?) { main.post(done) }
             })
             waiting?.let(::now)
         }
