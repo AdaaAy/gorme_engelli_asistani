@@ -42,6 +42,8 @@ tasks.withType<Test>().configureEach {
 }
 val checkModels by tasks.registering {
     val trained = mapOf(
+        // Without it object names and the warning for walking people would be missing without a word.
+        "yolo26n-320.onnx" to "bf4242a3d7b9a0a684f172d51db1328906e1341c420bf3803db80a1f4ffa5e88",
         "swift-e10-256.onnx" to "2e0fcf546340a5b2e11a609adea8c18ea9c94c34b9203a3bc679532b20fc4cea",
         "pidnet-sanpo-e05.onnx" to "1522ee189c8f9ca059f172c094108d28a6b96ddd25d1b65728d438b50a2748d8",
         "PP-1.onnx" to "5c233460fcd72a9714f1458227761752c808b03fd519a3973cff853199555f3f",
@@ -65,10 +67,7 @@ val checkModels by tasks.registering {
         check(listOf("pp-tiny.onnx","pidnet_s.tflite","walk8.onnx","yolo26n-sem.onnx","pp-vistas-sanpo-e07.onnx","yolo-sanpo-e07.onnx").none { folder.resolve(it).exists() }) {
             "Eski model ağırlıklarını assets/models dışına taşıyın."
         }
-        // The demo screen is left out of a build without its model. A present file must be the right one.
-        val demo = "yolo26n-320.onnx" to "bf4242a3d7b9a0a684f172d51db1328906e1341c420bf3803db80a1f4ffa5e88"
-        val extra = if (folder.resolve(demo.first).exists()) mapOf(demo) else emptyMap()
-        for ((name,expected) in trained+extra) {
+        for ((name,expected) in trained) {
             val sha = MessageDigest.getInstance("SHA-256")
             folder.resolve(name).inputStream().buffered().use { input ->
                 val data = ByteArray(65536)
@@ -79,7 +78,7 @@ val checkModels by tasks.registering {
                 }
             }
             check(sha.digest().joinToString("") { "%02x".format(it.toInt() and 255) } == expected) {
-                "SANPO ağırlığı eşleşmedi · $name"
+                "Model ağırlığı eşleşmedi · $name"
             }
         }
     }
