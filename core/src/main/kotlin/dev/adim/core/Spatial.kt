@@ -31,18 +31,32 @@ class View(matrix: FloatArray, val session: Int) {
 
 /** Reproject a measured point into the CPU image that actually produced the mask. */
 data class Lens(val view: View, val k: Calibration, val width: Int, val height: Int, val rotation: Int) {
-    fun label(p: Point, mask: Mask): Int {
+    /** Where a measured point falls in the upright picture, as shares of its width and height. Null outside. */
+    fun place(p: Point): Pair<Float,Float>? {
         val a = view
         val dx=p.x-a[12]
         val dy=p.y-a[13]
         val dz=p.z-a[14]
         val depth = -(dx*a[8]+dy*a[9]+dz*a[10])
-        if (depth < .15f) return 0
+        if (depth < .15f) return null
         val u = (k.cx + k.fx*(dx*a[0]+dy*a[1]+dz*a[2])/depth)/width
         val v = (k.cy - k.fy*(dx*a[4]+dy*a[5]+dz*a[6])/depth)/height
-        if (u !in 0f..<1f || v !in 0f..<1f) return 0
-        val x = when(rotation) { 90 -> 1-v; 180 -> 1-u; 270 -> v; else -> u }
-        val y = when(rotation) { 90 -> u; 180 -> 1-v; 270 -> 1-u; else -> v }
+        if (u !in 0f..<1f || v !in 0f..<1f) return null
+        return when(rotation) { 90 -> 1-v to u; 180 -> 1-u to 1-v; 270 -> v to 1-u; else -> u to v }
+    }
+    /** Inverse of [place]: the world point one metre along the camera axis. */
+    fun world(x: Float, y: Float): Point {
+        val (u,v) = when(rotation) { 90 -> y to 1-x; 180 -> 1-x to 1-y; 270 -> 1-y to x; else -> x to y }
+        return view.world((u*width-k.cx)/k.fx,(k.cy-v*height)/k.fy,1f)
+    }
+    /** How far a thing at [x],[y], [depth] metres away, has moved in the picture of [now]. Null when it left or the session changed. */
+    fun moved(x:Float,y:Float,depth:Float,now:Lens):Pair<Float,Float>? {
+        if(now.view.session!=view.session) return null
+        val p=world(x,y); val o=view.origin
+        return now.place(Point(o.x+(p.x-o.x)*depth,o.y+(p.y-o.y)*depth,o.z+(p.z-o.z)*depth))?.let { it.first-x to it.second-y }
+    }
+    fun label(p: Point, mask: Mask): Int {
+        val (x,y) = place(p) ?: return 0
         val i = (x*mask.width).toInt().coerceIn(0,mask.width-1)
         val j = (y*mask.height).toInt().coerceIn(0,mask.height-1)
         return mask.data[j*mask.width+i].toInt()

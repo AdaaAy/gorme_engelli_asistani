@@ -20,6 +20,9 @@ Tek canlı model 0.9.20 ile PP Vistas SANPO 9 + dikey 10'dur; gerekçe ve sını
 [ADR 0014](adr/0014-canli-zemin-modeli-pp-vistas.md) ve [ADR 0019](adr/0019-yeni-zemin-modelleri.md) içindedir.
 Ana düğme 0.9.15 ile bip ve "Dur" uyarısını kullanır ([ADR 0015](adr/0015-ana-dugmede-bip-ve-dur.md));
 zemin cümleleri 0.9.16 ile aynı derinliği kullanır, 0.9.17 ile yol uyarısı kaldırımdan alçak zemini de sayar ([ADR 0016](adr/0016-zemin-uyarisi-ayni-derinlik.md)).
+0.11.0 yürürken nesne adlarını söyler; ad YOLO26n'den, uzaklık ARCore'dan gelir, tablette denendi
+([ADR 0022](adr/0022-sesli-nesne-adlari.md)). 0.12.0 yürüyen insan için bip, "sol önünde / sağ önünde" ve kameralı yürüyüş ekler, 0.12.1 uzaklaşırken bipi seyrekleştirip kısar
+([ADR 0023](adr/0023-yuruyen-insan-ve-kamerali-yuruyus.md)); tablette deneme bekliyor.
 Kaçınma yönleri ve mesafe anonsu fiziksel doğrulama tamamlanana kadar kapalıdır.
 GPS güncellemesi derinlikten ayrıldı; ARCore filtre tanıları eklendi.
 [Testler ve cihaz sınırları](../benchmark/results/semantik-yaya-prototipi-2026-12-24.md).

@@ -53,7 +53,7 @@ internal data class Look(val image:Bitmap,val found:List<Found>,val hz:Float?)
  */
 internal class ObjectDemo(ctx:Context,owner:LifecycleOwner,private val show:(Look)->Unit,private val failed:(Throwable)->Unit,
                           finder:()->Finder={ ObjectFinder(ctx) },
-                          camera:(Sink)->Closeable={ RgbSource(ctx,owner,it) }) : Closeable {
+                          camera:(Sink)->Closeable={ RgbSource(ctx,owner,it,upright=true) }) : Closeable {
     private val alive=AtomicBoolean(true)
     // Loaded with the first frame, on the camera thread.
     private val model=lazy(finder)
@@ -112,14 +112,14 @@ internal class ObjectDemo(ctx:Context,owner:LifecycleOwner,private val show:(Loo
     if(look==null) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Kamera açılıyor…"); return }
     Text(Objects.summary(look.found),fontWeight=Bold,fontSize=20.sp,lineHeight=26.sp)
     val measure=rememberTextMeasurer()
-    val style=TextStyle(color=Color(0xff09161d),fontSize=15.sp,fontWeight=Bold)
+    val style=TextStyle(color=ink,fontSize=15.sp,fontWeight=Bold)
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
         Image(look.image.asImageBitmap(),"Kamera görüntüsü ve tanınan nesnelerin kutuları",contentScale=ContentScale.FillBounds,
             modifier=Modifier.heightIn(max=640.dp).aspectRatio(look.image.width.toFloat()/look.image.height)
-                .clip(RoundedCornerShape(18.dp)).background(c.surface).drawWithContent {
+                .clip(RoundedCornerShape(4.dp)).background(c.surface).drawWithContent {
                     drawContent()
                     for(f in look.found.asReversed()) {
-                        val color=if(f.thing==Thing.PERSON) Color(0xffffc476) else Color(0xff57e4bd)
+                        val color=if(f.thing==Thing.PERSON) tactile else Color.White
                         val at=Offset(f.left*size.width,f.top*size.height)
                         drawRect(color,at,Size((f.right-f.left)*size.width,(f.bottom-f.top)*size.height),style=Stroke(3.dp.toPx()))
                         val text=measure.measure("${f.thing.title} %${(f.score*100).toInt()}",style)

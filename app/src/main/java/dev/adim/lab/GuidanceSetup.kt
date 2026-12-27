@@ -1,8 +1,8 @@
 package dev.adim.lab
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,38 +19,77 @@ import dev.adim.lab.feedback.*
 import dev.adim.lab.route.RouteSetup
 import kotlin.math.roundToInt
 
-@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,profile:SoundProfile,
-                                     go:(Screen)->Unit) {
-    val c=MaterialTheme.colorScheme
-    MenuLink(Icons.Rounded.GraphicEq,"Yön sesini ayarla",
-        stringResource(R.string.prototype_direction_sound)) { go(Screen.AUDIO) }
-    if(profile.calibrated) MenuLink(Icons.Rounded.Headphones,"Kişisel ses deneyi","İsteğe bağlı · Sana uygun sesleri karşılaştır.") { go(Screen.STUDY) }
-    Block {
-        Text("Uyarılar",fontWeight=Bold,fontSize=18.sp)
-        Toggle("Türkçe konuşma","Engel ve rota bilgilerini seslendir.",p.speech) { save(p.copy(speech=it)) }
-        Toggle("Titreşim","Yakın engellerde titreşimle uyar.",p.vibration) { save(p.copy(vibration=it)) }
+@Composable internal fun SettingsPage(p:Preferences,save:(Preferences)->Unit,objects:Boolean,stage:(()->Unit)?,go:(Screen)->Unit) {
+    val vibrates=LocalContext.current.let { ctx -> remember { ctx.getSystemService(android.os.Vibrator::class.java)?.hasVibrator()==true } }
+    Column {
+        if(stage!=null) MenuLink(stringResource(R.string.stage),stringResource(R.string.stage_note),stage)
+        Switcher(stringResource(R.string.set_speech),stringResource(R.string.set_speech_note),p.speech) { save(p.copy(speech=it)) }
+        if(objects) Switcher(stringResource(R.string.set_names),stringResource(R.string.set_names_note),p.names) { save(p.copy(names=it)) }
+        val ctx=LocalContext.current
+        val reader=remember { mutableStateOf<Reader?>(null) }
+        DisposableEffect(Unit) { onDispose { reader.value?.close() } }
+        Column(Modifier.padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.set_rate),fontWeight=Bold,fontSize=24.sp,lineHeight=30.sp,modifier=Modifier.semantics { heading() })
+            val sample=stringResource(R.string.rate_sample)
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                for((r,name) in rates) {
+                    val on=r==p.rate
+                    Box(Modifier.weight(1f).heightIn(min=80.dp).background(if(on) tactile else ink).border(3.dp,tactile)
+                        .selectable(on,role=Role.RadioButton) {
+                            save(p.copy(rate=r))
+                            // The new speed is heard at once.
+                            reader.value?.close()
+                            reader.value=Reader(ctx,r).also { it.say(sample) }
+                        },contentAlignment=Alignment.Center) {
+                        Text(stringResource(name),color=if(on) ink else tactile,fontWeight=Bold,fontSize=22.sp)
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+        MenuLink(stringResource(R.string.voice_pick),stringResource(R.string.voice_pick_note)) { go(Screen.VOICE) }
+        Switcher(stringResource(R.string.set_ask),stringResource(R.string.set_ask_note),p.ask) { save(p.copy(ask=it)) }
+        Switcher(stringResource(R.string.set_vibration),stringResource(if(vibrates) R.string.set_vibration_note else R.string.set_vibration_none),p.vibration) { save(p.copy(vibration=it)) }
+        Column(Modifier.padding(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.set_width),fontWeight=Bold,fontSize=24.sp,lineHeight=30.sp,modifier=Modifier.semantics { heading() })
+            Text(stringResource(R.string.set_width_note),fontSize=20.sp,lineHeight=26.sp)
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                for(w in widthsCm) {
+                    val on=w==p.width
+                    val label=stringResource(R.string.cm,w)
+                    Box(Modifier.weight(1f).heightIn(min=80.dp).background(if(on) tactile else ink).border(3.dp,tactile)
+                        .selectable(on,role=Role.RadioButton) { save(p.copy(width=w)) }.semantics { contentDescription=label },contentAlignment=Alignment.Center) {
+                        Text("$w",Modifier.clearAndSetSemantics {},color=if(on) ink else tactile,fontWeight=Bold,fontSize=26.sp)
+                    }
+                }
+            }
+        }
+        HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+        MenuLink(stringResource(R.string.set_intro),stringResource(R.string.set_intro_note)) { go(Screen.WELCOME) }
+        MenuLink("Geliştirici araçları",stringResource(R.string.set_tools_note)) { go(Screen.TOOLS) }
+        Text("Adım ${BuildConfig.VERSION_NAME}",Modifier.padding(24.dp),fontSize=20.sp)
     }
-    Block {
-        Text("Geçiş genişliği",fontWeight=Bold,fontSize=18.sp)
-        Text("Omuz genişliğini seç. Uygulama her iki yana 14 cm ekler.",color=c.onSurfaceVariant,fontSize=15.sp)
-        val options=widthsCm.map { "Omuz genişliği · $it cm" }
-        Choice(options[widthsCm.indexOf(p.width)],options) { save(p.copy(width=widthsCm[it])) }
-        Text("Hesaplanan genişlik ${p.width+28} cm",color=c.primary,
-            modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
-    }
-    MenuLink(Icons.Rounded.Tune,"Geliştirici araçları","Saha testi, canlı görüntü ve işlem deneyleri") { go(Screen.TOOLS) }
-    Text("Tercihler bu telefonda saklanır.  Adım ${BuildConfig.VERSION_NAME}",fontSize=13.sp,color=c.onSurfaceVariant)
 }
 
-@Composable internal fun ToolsPage(p:Preferences,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
-    Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
-    ModelPicker(p.model,pick)
-    if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
-    MenuLink(Icons.Rounded.Speed,"Telefon hız testi","Araştırma modelini CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
-    if(depthCheck!=null) MenuLink(Icons.Rounded.Radar,"AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
+@Composable internal fun ToolsPage(p:Preferences,observer:(Boolean)->Unit,go:(Screen)->Unit,compare:()->Unit,camera:()->Unit,objects:Boolean,calibrated:Boolean,pick:(Model)->Unit,small:(Boolean)->Unit,advanced:(Boolean)->Unit,experiment:()->Unit,speed:()->Unit,depthCheck:(()->Unit)?,near:(()->Unit)?,pair:(()->Unit)?,walk:(()->Unit)?,field:()->Unit) {
+    MenuLink("Sonuçlar","Geçmiş ölçümler, analiz ve ZIP raporu") { go(Screen.HISTORY) }
+    Switcher("Gözlemci ekranı","Yürürken işaret düğmelerini ve ölçümleri gösterir.",p.observer,observer)
+    MenuLink("Canlı kamerayı aç","Yol ve kaldırım tahmini. Engel uyarısı yok.",camera)
+    MenuLink("Modelleri karşılaştır","Tek kayıtta beş model, 30 saniye",compare)
+    if(objects) MenuLink("İnsan ve araç tanıma","Kamerada kutu içinde gösterir. Uyarı vermez.") { go(Screen.OBJECTS) }
+    if(near!=null) MenuLink("Rota deneyi","GPX dosyası veya adresle rota izle.") { go(Screen.PLAN) }
+    MenuLink("Yön sesini ayarla",stringResource(R.string.prototype_direction_sound)) { go(Screen.AUDIO) }
+    if(calibrated) MenuLink("Kişisel ses deneyi","Sana uygun sesleri karşılaştır.") { go(Screen.STUDY) }
+    Column(Modifier.padding(horizontal=24.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.prototype_model),color=MaterialTheme.colorScheme.primary)
+        ModelPicker(p.model,pick)
+        if(p.model==Model.SWIFT) Block { SwiftOption(p.smallSwift,small) }
+    }
+    MenuLink("Telefon hız testi","Araştırma modelini CPU, XNNPACK ve NNAPI ile ölç. Kamera açılmaz.",go=speed)
+    if(depthCheck!=null) MenuLink("AR derinlik testi","Ham ve işlenmiş veriyi karşılaştır. Model, ses ve fotoğraf kaydı kapalı.",go=depthCheck)
     if(near!=null) {
         var ask by remember { mutableStateOf(false) }
-        MenuLink(Icons.Rounded.Radar,"Engel uyarısı denemesi","Park sensörü gibi yaklaştıkça sıklaşan bip verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
+        MenuLink("Engel uyarısı denemesi","Park sensörü gibi yaklaştıkça sıklaşan bip verir, 1 metrede \"Dur\" der. Deneyseldir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Engel uyarısı denemesi")},
             text={Text("Gören bir gözlemciyle, boş ve trafiğe kapalı bir alanda dene. Uygulama engelleri kaçırabilir. Uyarı gelmemesi yolun boş olduğunu göstermez. Görüntü kaydedilmez, derinlik noktaları tablette kalır.")},
             confirmButton={Button(onClick={ask=false; near()}) { Text("Gözlemciyle başlat") }},
@@ -58,18 +97,18 @@ import kotlin.math.roundToInt
     }
     if(pair!=null) {
         var ask by remember { mutableStateOf(false) }
-        MenuLink(Icons.Rounded.Radar,"Derinlik karşılaştırması","ARCore ve tek kamera derinliğini aynı anda ölçer. Uyarıyı yalnız ARCore verir.") { ask=true }
+        MenuLink("Derinlik karşılaştırması","ARCore ve tek kamera derinliğini aynı anda ölçer. Uyarıyı yalnız ARCore verir.") { ask=true }
         if(ask) AlertDialog(onDismissRequest={ask=false},title={Text("Derinlik karşılaştırması")},
             text={Text("Masaya ve duvara 2 metre, 1,5 metre ve 1 metrede dur. Tableti yavaşça sağa sola kaydır ve ekrandaki düğmeyle mesafeyi işaretle. Görüntü kaydedilmez, derinlik noktaları tablette kalır. Gören bir gözlemciyle dene. Uyarı gelmemesi yolun boş olduğunu göstermez.",
                 modifier=Modifier.verticalScroll(rememberScrollState()))},
             confirmButton={Button(onClick={ask=false; pair()}) { Text("Ölçümü başlat") }},
             dismissButton={TextButton(onClick={ask=false}) { Text("Vazgeç") }})
     }
-    if(walk!=null) MenuLink(Icons.Rounded.Route,"Rota ve tarama denemesi","Dönüşleri ve yakın engeli sesle bildirir. Açık tarafı yalnız ekranda gözlemciye gösterir.",go=walk)
-    MenuLink(Icons.Rounded.Radar,"Saha testini başlat","Sadece engel uyarısı. Ses tehlikenin geldiği tarafı bildirir. ARCore gerekir.",go=field)
-    MenuLink(Icons.Rounded.Tune,"Saha ayarları","Ses, titreşim ve hızlandırma seçenekleri.") { advanced(true) }
-    MenuLink(Icons.Rounded.Videocam,"Canlı test ve kayıtlar","Kamera, derinlik, gözlemci işaretleri, kayıtları oynatma ve silme.") { advanced(false) }
-    MenuLink(Icons.Rounded.Memory,"İşlem deneyleri","Hızlandırmayı veya tek kameradan derinlik tahminini dene.",go=experiment)
+    if(walk!=null) MenuLink("Rota ve tarama denemesi","Dönüşleri ve yakın engeli sesle bildirir. Açık tarafı yalnız ekranda gözlemciye gösterir.",go=walk)
+    MenuLink("Saha testini başlat","Sadece engel uyarısı. Ses tehlikenin geldiği tarafı bildirir. ARCore gerekir.",go=field)
+    MenuLink("Saha ayarları","Ses, titreşim ve hızlandırma seçenekleri.") { advanced(true) }
+    MenuLink("Canlı test ve kayıtlar","Kamera, derinlik, gözlemci işaretleri, kayıtları oynatma ve silme.") { advanced(false) }
+    MenuLink("İşlem deneyleri","Hızlandırmayı veya tek kameradan derinlik tahminini dene.",go=experiment)
 }
 
 @Composable internal fun StartConfirmation(ar:ArStatus,mono:Boolean=false,

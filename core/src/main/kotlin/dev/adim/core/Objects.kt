@@ -1,14 +1,21 @@
 package dev.adim.core
 
-/** Classes of the demo screen, by COCO id. Everything else the model knows is left out. */
-enum class Thing(val id:Int,val title:String) {
-    PERSON(0,"insan"), CAR(2,"otomobil"), BUS(5,"otobüs"), TRUCK(7,"kamyon"), MOTORCYCLE(3,"motosiklet"), BICYCLE(1,"bisiklet")
+/**
+ * Classes that are named, by COCO id. Everything else the model knows is left out. The stop sign is left out on
+ * purpose: its Turkish name contains the word "dur". [tall] and [broad] are usual sizes in metres.
+ * [warns] is false for what is only mentioned when the user asks.
+ */
+enum class Thing(val id:Int,val title:String,val tall:Float,val broad:Float?=null,val vehicle:Boolean=false,val warns:Boolean=true) {
+    PERSON(0,"insan",1.7f,.5f), CAR(2,"araba",1.5f,1.8f,vehicle=true), BUS(5,"otobüs",3f,2.5f,vehicle=true),
+    TRUCK(7,"kamyon",2.8f,2.3f,vehicle=true), MOTORCYCLE(3,"motosiklet",1.2f,vehicle=true), BICYCLE(1,"bisiklet",1.05f,vehicle=true),
+    DOG(16,"köpek",.55f), BENCH(13,"bank",.85f,1.5f), CHAIR(56,"sandalye",.9f,.5f), PLANT(58,"saksı",.7f,.5f),
+    HYDRANT(10,"yangın musluğu",.75f,.3f), LIGHT(9,"trafik ışığı",.9f,warns=false)
 }
 
-/** Box edges are shares of the camera image, 0 to 1. No distance is known. */
+/** Box edges are shares of the camera image, 0 to 1. The model knows no distance. */
 data class Found(val thing:Thing,val score:Float,val left:Float,val top:Float,val right:Float,val bottom:Float)
 
-/** Shown on the demo screen only. It has no path to a warning, a beep or speech. */
+/** Reads the object model. Used by the demo screen and, through [ObjectWatch], by the spoken names. */
 object Objects {
     const val SIDE=320
     const val ROW=6

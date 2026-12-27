@@ -19,7 +19,11 @@ data class FieldOptions(val feedback:Feedback=Feedback(), val settings:Settings=
                         val compareDepth:Boolean=false,val compact:Boolean=false,
                         val runtime:dev.adim.lab.model.RuntimeMode=dev.adim.lab.model.RuntimeMode.CPU,
                         val previewAR:Boolean=false,val speedTest:Boolean=false,
-                        val nearTest:Boolean=false,val scanTest:Boolean=false,val pairDepth:Boolean=false)
+                        val nearTest:Boolean=false,val scanTest:Boolean=false,val pairDepth:Boolean=false,
+                        /** Say the names of objects while walking. Needs the object model. */
+                        val names:Boolean=false,
+                        /** Set by the session: the object model runs. People who walk also raise the beeps. */
+                        val objects:Boolean=false)
 
 /** Owns all decisions. Only one writer at a time, independent of neural inference. */
 internal class Observation(

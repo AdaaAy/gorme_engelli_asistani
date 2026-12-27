@@ -279,4 +279,52 @@ class NearGuardTest {
         assertEquals(NearState.BLIND,g.state)
         assertTrue(g.started)
     }
+
+    @Test fun aWalkingPersonIsWarnedAboutAlthoughDepthLooksThrough() {
+        // Sizes of a tablet record in which depth read four metres until the end (27 December, 394f2d).
+        val looks=listOf(4.05f,3.42f,2.71f,1.89f,1.34f,1.10f,.80f,.61f)
+        val g=NearGuard(0)
+        g.tracking(true)
+        g.feed(0,1500,far)
+        assertEquals(NearState.WATCH,g.state)
+        val states=looks.mapIndexed { i,m -> val t=1500+i*500; g.person(t*ms,m); g.feed(t,t+500,far); g.state to g.stop }
+        assertEquals(NearState.WATCH,states[3].first)
+        assertEquals(NearState.NEAR to false,states[4])
+        assertTrue(states.drop(5).all { it==NearState.NEAR to true })
+        // Gone: the warning ends only after a while, with depth in order.
+        g.person(5500*ms,null)
+        g.feed(5500,6100,far); assertEquals(NearState.NEAR,g.state)
+        g.feed(6100,8000,far); assertEquals(NearState.WATCH,g.state)
+    }
+    @Test fun onePictureOfAPersonWarnsOfNothingAndNobodyEndsNoWarning() {
+        val g=NearGuard(0)
+        g.tracking(true)
+        g.feed(0,1500,far)
+        g.person(1500*ms,1f); g.person(2000*ms,null); g.person(2500*ms,1f)
+        assertEquals(NearState.WATCH,g.state)
+        g.feed(2500,3500,near); assertEquals(NearState.NEAR,g.state)
+        g.person(3500*ms,null); g.person(3600*ms,null)
+        assertEquals(NearState.NEAR,g.state)
+    }
+
+    @Test fun movingAwayMakesTheBeepsSlowerAndQuieterButNotSilent() {
+        fun at(m:Float)=NearView(1f,if(m<=1.5f) .5f else 0f,if(m<=1.8f) .6f else 0f,4,true,if(m<=1f) .5f else 0f,m)
+        fun run(way:(Int)->Float):List<Triple<Long,Boolean,Float>> {
+            val g=NearGuard(0); g.tracking(true)
+            val out=ArrayList<Triple<Long,Boolean,Float>>()
+            for(t in 0..8000 step 40) { g.sample(t*ms,false,measured); g.sample(t*ms,true,at(way(t))); g.tick(t*ms); if(g.pulse(t*ms)) out+=Triple(g.gap,g.leaving,g.level) }
+            return out
+        }
+        // Two seconds close, then back at 0.4 m/s to 1.7 m.
+        val back=run { t -> if(t<2000) .7f else minOf(1.7f,.7f+(t-2000)*.0004f) }
+        assertEquals(NearGuard.pace(.7f),back[5].first); assertEquals(1f,back[5].third)
+        val leaving=back.filter { it.second }
+        assertTrue(leaving.isNotEmpty() && leaving.last().first>=700,back.toString())
+        assertTrue(back.all { it.third>=.4f && it.first<=NearGuard.SLOWEST })
+        // Standing still there: no longer leaving, still beeping.
+        assertFalse(back.last().second)
+        // Coming closer or standing with noise is never "leaving".
+        assertTrue(run { t -> maxOf(.6f,1.5f-t*.0003f) }.none { it.second })
+        assertTrue(run { t -> 1.2f+if(t/200%2==0) .06f else -.06f }.none { it.second })
+    }
 }

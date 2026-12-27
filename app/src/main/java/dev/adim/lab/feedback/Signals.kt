@@ -9,7 +9,8 @@ import dev.adim.core.*
 import dev.adim.lab.model.now
 import java.io.Closeable
 
-data class Feedback(val speech:Boolean=false,val tones:Boolean=false,val vibration:Boolean=false) {
+/** [rate] is the speed of speech, 1 is the normal speed of the device. */
+data class Feedback(val speech:Boolean=false,val tones:Boolean=false,val vibration:Boolean=false,val rate:Float=1f) {
     val enabled get() = speech || tones || vibration
 }
 
@@ -18,6 +19,18 @@ internal fun quiet(context:Context):Boolean {
     val audio=context.getSystemService(AudioManager::class.java) ?: return false
     val max=audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
     return !audio.isVolumeFixed && max>0 && audio.getStreamVolume(AudioManager.STREAM_MUSIC)*10<max*4
+}
+
+/** The best installed Turkish voice that works offline. */
+internal fun turkish(engine:TextToSpeech,picked:String="")=offlineTurkish(engine).let { all -> all.firstOrNull { it.name==picked } ?: all.maxByOrNull { it.quality } }
+
+/** A name is worth less than any other sentence. An answer the user asked for only gives way to surface warnings. */
+internal fun cuts(next:String,speaking:String?)=when(speaking) {
+    "object" -> next!="object"
+    "answer" -> next=="ground" || next=="sight" || next=="close"
+    // Somebody in the way is worth more than a note about the model, the tablet or the volume.
+    "sight","tilt","volume" -> next=="close"
+    else -> false
 }
 
 /** A trial warning brings its own sentence. The generic one must not replace it. */
@@ -77,10 +90,13 @@ class Signals(
     @Volatile private var closed=false
     @Volatile private var current:Alert?=null
     private var sounding:Alert?=null
+    /** Tag of the low priority sentence that was requested last. */
+    private var saying:String?=null
     /** The session is over and its last message is still on the way. */
     @Volatile private var ending=false
     private var wake:PowerManager.WakeLock?=null
     private val finish=Runnable { release() }
+    private val picked=VoiceChoice.load(context).name
     private val shakeAgain=Runnable { if(ending) shake() }
     init {
         // A new session has its own voice. The last message of the previous one is out of date.
@@ -89,7 +105,7 @@ class Signals(
         if(prefs.tones) runCatching { tones.prepare() }.onFailure { info("Ses hazırlığı başarısız") }
         if (prefs.vibration && !vibrator.hasVibrator()) info("Titreşim desteklenmiyor")
         if (prefs.speech) {
-            tts=TextToSpeech(context.applicationContext) { status ->
+            tts=speechEngine(context) { status ->
                 main.post {
                     if (!closed) setup(status)
                     else if(ending) { setup(status); farewell() }
@@ -102,12 +118,10 @@ class Signals(
         val engine=tts ?: return
         var first:String?=null
         if (status==TextToSpeech.SUCCESS) {
-            val voice=engine.voices.orEmpty().firstOrNull {
-                it.locale.language=="tr" && !it.isNetworkConnectionRequired &&
-                    TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
-            }
+            val voice=turkish(engine,picked)
             if (voice!=null && engine.setVoice(voice)==TextToSpeech.SUCCESS) {
                 speaker=true
+                engine.setSpeechRate(prefs.rate)
                 // The first trial sentence is offered before the voice is ready. Say it now.
                 current?.takeIf { gate!=null && previousSpoken==null && it.risk==Risk.STALE && !closed }?.let {
                     previousSpoken=it.message; spokenAt=now()
@@ -138,16 +152,48 @@ class Signals(
             else "Türkçe çevrimdışı ses bulunamadı")
     }
 
-    /** Low priority speech. It never cuts anything, and the next warning flushes it. */
+    /** Low priority speech. It cuts nothing but a name, and the next warning flushes it. */
     fun say(text:String,time:Long,allowed:()->Boolean,tag:String="route",started:()->Unit) {
         if(closed || !prefs.speech) return
         main.post {
-            if(closed || !speaker || now()-time>250_000_000L || tts?.isSpeaking==true || !allowed()) return@post
+            if(closed || !speaker || now()-time>250_000_000L || !allowed()) return@post
+            val busy=tts?.isSpeaking==true
+            if(busy && !cuts(tag,saying)) return@post
+            saying=tag
+            // Heard before the first word.
+            if(tag=="close") attention(time)
             // Before speak, so a fast completion callback cannot arrive first.
             started()
-            val code=tts?.speak(text,TextToSpeech.QUEUE_ADD,null,"$tag-$time")
+            val code=tts?.speak(text,if(busy) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,"$tag-$time")
             if(code!=TextToSpeech.SUCCESS && tag=="route") sentenceDone()
             record("${now()},${tag}_request_$code,$tag-$time")
+        }
+    }
+
+    /** The user asked, so this cuts ordinary sentences. It never cuts "Dur", and the next warning cuts it. */
+    fun answer(text:String,time:Long,allowed:()->Boolean) {
+        if(closed || !prefs.speech) return
+        main.post {
+            if(closed || !speaker || !allowed() || sounding?.risk==Risk.URGENT && tts?.isSpeaking==true) return@post
+            saying="answer"
+            val code=tts?.speak(text,TextToSpeech.QUEUE_FLUSH,null,"answer-$time")
+            record("${now()},answer_request_$code,answer-$time")
+        }
+    }
+
+    private fun attention(time:Long) {
+        if(prefs.tones) runCatching { tones.play(730,0); record("${now()},close_tone_request,$time") }.onFailure { record("${now()},close_tone_error,$time") }
+        if(prefs.vibration && vibrator.hasVibrator()) runCatching { vibrator.vibrate(VibrationEffect.createOneShot(100,VibrationEffect.DEFAULT_AMPLITUDE)) }
+    }
+
+    /** Two low tones instead of the sentence about missing depth. A warning that still runs is out of date and ends. */
+    fun lost(time:Long) {
+        if(closed) return
+        main.post {
+            if(closed || now()-time>250_000_000L) return@post
+            if(sounding?.risk==Risk.URGENT) silence()
+            if(prefs.tones || voiceless) runCatching { tones.play(Tones.LOST,0); record("${now()},lost_request,$time") }
+                .onFailure { record("${now()},lost_error,$time") }
         }
     }
 
@@ -252,6 +298,7 @@ class Signals(
             if (prefs.speech && speaker && message.isNotBlank() && (previousSpoken!=message || time-spokenAt>3_000_000_000L)) {
                 spokenAt=time
                 previousSpoken=message
+                saying=null
                 val code=tts?.speak(message,TextToSpeech.QUEUE_FLUSH,null,id)
                 record("${now()},tts_request_${code},$id")
             }
@@ -260,15 +307,16 @@ class Signals(
     }
 
 
-    /** Parking sensor beep. It cuts every sentence except the short spoken stop. */
-    fun tick(time:Long) {
+    /** Parking sensor beep. It cuts every sentence that is not about what is near. */
+    fun tick(time:Long,level:Float=1f) {
         if(closed) return
         main.post {
             if(closed || now()-time>250_000_000L) return@post
             if(sounding?.risk==Risk.URGENT) { if(tts?.isSpeaking==true && now()-urgentAt<700_000_000L) return@post }
             // A sentence about missing depth is out of date once something is near.
-            else if(tts?.isSpeaking==true) { tts?.stop(); sounding=null }
-            if(prefs.tones) runCatching { tones.play(Tones.TICK,0); record("${now()},tick_request,$time") }
+            // Which thing it is and what the user asked for are heard together with the beeps.
+            else if(tts?.isSpeaking==true && saying !in listOf("what","answer","close")) { tts?.stop(); sounding=null }
+            if(prefs.tones) runCatching { tones.play(Tones.TICK,0,level); record("${now()},tick_request,$time") }
                 .onFailure { record("${now()},tick_error,$time") }
             if(prefs.vibration && vibrator.hasVibrator()) runCatching {
                 vibrator.vibrate(VibrationEffect.createOneShot(30,VibrationEffect.DEFAULT_AMPLITUDE))

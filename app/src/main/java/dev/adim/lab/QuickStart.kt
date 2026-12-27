@@ -20,10 +20,13 @@ import dev.adim.lab.feedback.loadProfile
 import dev.adim.lab.feedback.storeProfile
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight.Companion.Bold
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.adim.core.Model
@@ -43,24 +46,26 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var ask by rememberSaveable { mutableStateOf(false) }
-    var page by rememberSaveable { mutableStateOf(Screen.HOME) }
-    var confirm by remember { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf(if(prefs.welcomed) Screen.HOME else Screen.WELCOME) }
     var proposed by remember { mutableStateOf<SoundProfile?>(null) }
-    var audioOrigin by remember { mutableStateOf(Screen.SETTINGS) }
+    // Whoever touches anything has found the way without the question.
+    var asked by rememberSaveable { mutableStateOf(false) }
     fun go(target:Screen) {
+        asked=true
         lab.clearMessage()
-        if(target==Screen.AUDIO) audioOrigin=page
         page=target
     }
     fun back() {
         if(page==Screen.AUDIO) proposed=null
         go(when(page) {
-            Screen.AUDIO -> audioOrigin
-            Screen.STUDY,Screen.TOOLS -> Screen.SETTINGS
-            Screen.EXPERIMENT,Screen.WALK -> Screen.TOOLS
+            Screen.TOOLS,Screen.WELCOME,Screen.VOICE -> Screen.SETTINGS
+            Screen.AUDIO,Screen.STUDY,Screen.EXPERIMENT,Screen.WALK,Screen.PLAN,Screen.OBJECTS,Screen.HISTORY,Screen.RECEIPT -> Screen.TOOLS
             else -> Screen.HOME
         })
     }
+    // The limits were accepted in the introduction, so one tap starts.
+    var staged by rememberSaveable { mutableStateOf(false) }
+    fun walk(stage:Boolean=staged) { asked=true; staged=stage; lab.clearMessage(); live(Model.LIVE,true,false,false,prefs.guidance(context).copy(previewAR=stage)) }
     fun camera()=live(Model.LIVE,false,false,false,FieldOptions())
     var exportId by rememberSaveable { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
@@ -92,44 +97,45 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     val completed by completedRuns.collectAsState()
     val active=ui.running || ui.saving || exporting
     val objects=remember { context.hasObjectModel() }
-    val top=page in listOf(Screen.HOME,Screen.HISTORY,Screen.SETTINGS)
+    val plain=ui.guiding && !prefs.observer && ui.monoStatus==null
     val profile=remember(page,ui.running,ui.saving,completed) { loadProfile(context) }
     var last by remember { mutableStateOf(ui.written) }
     LaunchedEffect(ui.running,ui.written) {
         if(ui.running) {
-            page=Screen.HOME
-            confirm=false
+            page=if(plain) Screen.END else Screen.TOOLS
             last=null
-        } else if(ui.written!=null && ui.written!=last) {
+        } else if(!plain && ui.written!=null && ui.written!=last) {
             last=ui.written
             page=Screen.RECEIPT
         }
     }
-    BackHandler(enabled=active || page!=Screen.HOME) {
+    BackHandler(enabled=active || page!=Screen.HOME && (page!=Screen.WELCOME || prefs.welcomed)) {
         if(ui.running) lab.stop() else if(!active) back()
     }
     if(ask) CaptureDialog(ar,{ask=false}) { depth ->
         ask=false
         live(null,depth,false,true,FieldOptions(quickCapture=true))
     }
-    if(confirm && ar==ArStatus.CAMERA) AlertDialog(onDismissRequest={confirm=false},
-        title={Text("Bu telefonda yalnız kamera kullanılabilir")},
-        text={Text("Yönlendirme ve hedef takibi için ARCore ve derinlik desteği gerekir. Canlı kamerada modelin yol ve kaldırım tahminlerini görebilirsin.")},
-        confirmButton={TextButton(onClick={confirm=false; camera()}) { Text("Kamerayı aç") }},
-        dismissButton={TextButton(onClick={confirm=false}) { Text("Kapat") }})
-    else if(confirm) StartConfirmation(ar,cancel={confirm=false}) {
-        confirm=false
-        live(Model.LIVE,true,false,false,prefs.guidance(context))
+    // These screens are for the person who walks. Nothing technical may appear on them.
+    if(ui.running && plain) { Roomy { if(ui.stage) StageScreen(ui) { lab.stop() } else WalkScreen(ui,lab::describe) { lab.stop() } }; return }
+    if(!ui.running && !exporting) when(page) {
+        Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
+        Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME); asked=false })) }; return }
+        Screen.HOME -> {
+            // Once for each opening of the app. Without depth there is no walk to offer.
+            if(prefs.ask && prefs.speech && !asked && ar==ArStatus.READY) AskWalk(prefs.rate,{ asked=true }) { walk(false) }
+            Roomy { Home(ar,ui.error,{walk(false)},{go(Screen.ROUTE)}) { go(Screen.SETTINGS) } }; return
+        }
+        else -> Unit
     }
-    Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp).heightIn(min=48.dp),
+    val full=!active && page in listOf(Screen.SETTINGS,Screen.TOOLS,Screen.ROUTE,Screen.VOICE)
+    val d=LocalDensity.current
+    val large=full && LocalConfiguration.current.screenWidthDp>=600
+    CompositionLocalProvider(LocalDensity provides if(large) Density(d.density*1.35f,d.fontScale) else d) { Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal=if(full) 12.dp else 18.dp,vertical=10.dp).heightIn(min=64.dp),
             verticalAlignment=Alignment.CenterVertically) {
-            if(!active && !top) IconButton(onClick=::back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,"Geri",tint=colors.primary) }
-            else if(page==Screen.HOME || active) {
-                Icon(Icons.Rounded.Route,null,Modifier.size(29.dp),colors.primary)
-                Spacer(Modifier.width(9.dp))
-            }
-            Text(if(active || page==Screen.HOME) "Adım" else page.title,fontSize=25.sp,
+            if(!active) IconButton(onClick=::back,modifier=Modifier.size(64.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,"Geri",Modifier.size(36.dp),colors.primary) }
+            Text(if(active) "Adım" else page.title,fontSize=32.sp,lineHeight=38.sp,
                 fontWeight=Bold,modifier=Modifier.weight(1f).semantics { heading() })
             if(active) Text(when {
                 exporting || ui.saving -> "Kaydediliyor"
@@ -138,15 +144,13 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                 ui.checkDepth -> "Derinlik"
                 ui.replay -> "Karşılaştırma"
                 ui.capture -> "Kayıt"
-                ui.guiding -> if(ui.routed) "Hedefe git" else "Yönlendirme"
+                ui.guiding -> if(ui.routed) "Hedefe git" else "Yürüyüş"
                 ui.rgbOnly -> "Canlı kamera"
                 else -> "Saha testi"
-            },color=colors.primary,fontWeight=Bold,fontSize=14.sp)
-            else if(page==Screen.HOME) Text(ar.label,
-                modifier=Modifier.background(colors.surface,RoundedCornerShape(20.dp)).padding(horizontal=12.dp,vertical=7.dp),
-                color=if(ar==ArStatus.READY) colors.primary else colors.onSurfaceVariant,fontSize=13.sp)
+            },color=colors.primary,fontWeight=Bold,fontSize=18.sp)
         }
-        val body=Modifier.weight(1f).fillMaxWidth().padding(horizontal=18.dp)
+        Line()
+        val body=Modifier.weight(1f).fillMaxWidth().padding(horizontal=if(full) 0.dp else 18.dp)
         if(!active && page==Screen.HISTORY) {
             val history by produceState<List<SavedRun>?>(null,completed) {
                 value=withContext(Dispatchers.IO) { sessionHistory(context) }
@@ -170,14 +174,15 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         } else if(!active && page==Screen.STUDY) {
             Box(body) {
                 ListeningPanel(profile,{
-                    proposed=it; audioOrigin=Screen.SETTINGS; page=Screen.AUDIO
+                    proposed=it; page=Screen.AUDIO
                 },{
                     storeProfile(context,profile.copy(calibrated=false)); back()
                 })
             }
         } else key(page,ui.running,ui.replay) {
-            Column(body.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(13.dp)) {
-                ui.error?.let { Text(it,color=colors.error,modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite }) }
+            Column(body.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(if(full) 0.dp else 13.dp)) {
+                if(!full) Spacer(Modifier.height(1.dp))
+                ui.error?.let { Text(it,color=colors.error,modifier=Modifier.padding(horizontal=if(full) 24.dp else 0.dp,vertical=if(full) 12.dp else 0.dp).semantics { liveRegion=LiveRegionMode.Polite }) }
                 when {
                     ui.saving || exporting -> Block {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -187,10 +192,11 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     ui.running -> Running(ui,lab::mark)
                     page==Screen.RECEIPT -> {
                         ui.written?.let { id -> Receipt(ui) { export(id) } }
-                        TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana sayfaya dön") }
+                        TextButton(onClick={go(Screen.HOME)},modifier=Modifier.fillMaxWidth()) { Text("Ana ekrana dön") }
                     }
-                    page==Screen.SETTINGS -> SettingsPage(prefs,save,profile,::go)
-                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
+                    page==Screen.SETTINGS -> SettingsPage(prefs,save,objects,if(ar==ArStatus.CAMERA) null else ({walk(true)}),::go)
+                    page==Screen.VOICE -> VoicePage(prefs.rate)
+                    page==Screen.TOOLS -> ToolsPage(prefs,{save(prefs.copy(observer=it))},::go,{ask=true},::camera,objects,profile.calibrated,{save(prefs.copy(model=it))},{save(prefs.copy(smallSwift=it))},advanced,{go(Screen.EXPERIMENT)},
                         {lab.start(prefs.model,false,false,false,options=FieldOptions(speedTest=true))},
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true))}),
                         if(ar==ArStatus.CAMERA) null else ({live(null,true,false,false,FieldOptions(compareDepth=true,previewAR=true,nearTest=true))}),
@@ -200,23 +206,20 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     }
                     page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
-                    page==Screen.ROUTE || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
-                    else -> Home(ar,
-                        {confirm=true},::camera,{go(Screen.ROUTE)},{ask=true},{go(Screen.AUDIO)},if(objects) ({go(Screen.OBJECTS)}) else null)
+                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)}) { path,again ->
+                        live(Model.LIVE,true,false,false,prefs.guidance(context,path,again))
+                    } }
+                    page==Screen.PLAN || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                 }
                 Spacer(Modifier.height(8.dp))
             }
         }
-        if(!active && top) {
-            HorizontalDivider(color=colors.surface)
-            BottomTabs(page,::go)
-        }
-        if (ui.running) Button(onClick={lab.stop()},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp).heightIn(min=56.dp),
-            shape=RoundedCornerShape(16.dp), colors=ButtonDefaults.buttonColors(containerColor=colors.error,contentColor=colors.background)) {
+        if (ui.running) Button(onClick={lab.stop()},modifier=Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=12.dp).heightIn(min=72.dp),
+            shape=RoundedCornerShape(4.dp), colors=ButtonDefaults.buttonColors(containerColor=colors.error,contentColor=colors.background)) {
             Icon(Icons.Rounded.Stop,null)
-            Text(if (ui.replay) "Karşılaştırmayı durdur" else "Durdur ve kaydet",fontSize=17.sp,fontWeight=Bold)
+            Text(if (ui.replay) "Karşılaştırmayı durdur" else "Durdur ve kaydet",fontSize=22.sp,fontWeight=Bold)
         }
-    }
+    } }
 }
 
 @Composable private fun Running(ui:Ui,mark:(String)->Unit) {

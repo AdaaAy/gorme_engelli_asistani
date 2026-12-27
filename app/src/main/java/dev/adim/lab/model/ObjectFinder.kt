@@ -16,17 +16,17 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 const val OBJECT_MODEL="yolo26n-320.onnx"
-/** The file is not in the repository, so a build without it only lacks the demo screen. */
+/** The file is not in the repository, so a build without it only lacks the demo screen and the spoken names. */
 fun Context.hasObjectModel()=assets.list("models")?.contains(OBJECT_MODEL)==true
 
 interface Finder : Closeable { fun find(source:Bitmap):List<Found> }
 
-/** Separate from [Engine] and from the guidance session. */
-class ObjectFinder(ctx:Context) : Finder {
+/** Separate from [Engine]. During a walk it gets fewer [threads], because the surface model and depth come first. */
+class ObjectFinder(ctx:Context,threads:Int=4) : Finder {
     private val side=Objects.SIDE
     private val env=OrtEnvironment.getEnvironment()
     private val session:OrtSession=OrtSession.SessionOptions().use { opt ->
-        opt.setIntraOpNumThreads(4)
+        opt.setIntraOpNumThreads(threads)
         opt.setInterOpNumThreads(1)
         opt.addConfigEntry("session.intra_op.allow_spinning","0")
         env.createSession(ctx.mappedGraph(OBJECT_MODEL),opt)

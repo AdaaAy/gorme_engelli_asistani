@@ -276,7 +276,8 @@ class OfflineFlowTest {
 
     private class Run3(val signals:List<String>,val events:List<String>,val said:List<String>,val ui:Ui)
     /** Main guidance with or without an offline Turkish voice. The surface model fails when [broken]. */
-    private fun guided(voice:Boolean,volume:Int,broken:Boolean=false,dark:Boolean=false,steps:Int=30):Run3 {
+    private fun guided(voice:Boolean,volume:Int,broken:Boolean=false,dark:Boolean=false,steps:Int=30,
+                       finder:(()->dev.adim.lab.model.Finder)?=null,names:Boolean=true,then:(Lab)->Unit={}):Run3 {
         val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity=controller.get()
         shadowOf(activity.getSystemService(android.os.VibratorManager::class.java).defaultVibrator).setHasVibrator(true)
@@ -291,9 +292,9 @@ class OfflineFlowTest {
             override val model=m
             override fun run(source:Bitmap)=if(broken) error("model") else Prediction(Mask(2,2,ByteArray(4)),1.0,2.0,1.0)
             override fun close() {}
-        }})
+        }},finder=finder)
         try {
-            lab.start(Model.LIVE,true,false,false,options=Preferences().guidance(activity))
+            lab.start(Model.LIVE,true,false,false,options=Preferences(names=names).guidance(activity))
             await(lab) { sink!=null && lab.ui.value.engine=="test" }
             val tts=shadowOf(org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance())
             tts.onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
@@ -309,10 +310,13 @@ class OfflineFlowTest {
                     s.near(true,id,id,dev.adim.core.NearView(1f,0f,0f,4,true,0f))
                     ShadowSystemClock.advanceBy(Duration.ofMillis(40))
                 }
-                s.frame(dev.adim.lab.capture.Sample(frame,id,now(),now()))
+                if(finder!=null) s.scan(person.copy(stamp=id),false)
+                s.frame(dev.adim.lab.capture.Sample(frame,id,now(),now(),if(finder!=null) lens else null,id))
                 Thread.sleep(70)
                 shadowOf(Looper.getMainLooper()).idle()
             }
+            then(lab)
+            shadowOf(Looper.getMainLooper()).idle()
             // Depth stops.
             ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
             repeat(200) { shadowOf(Looper.getMainLooper()).idle(); if(lab.ui.value.near!=dev.adim.core.NearState.BLIND) Thread.sleep(10) }
@@ -328,6 +332,47 @@ class OfflineFlowTest {
             lab.destroy()
             controller.pause().stop().destroy()
         }
+    }
+    private val view=dev.adim.core.View(floatArrayOf(1f,0f,0f,0f,0f,1f,0f,0f,0f,0f,1f,0f,0f,1.3f,0f,1f),1)
+    private val lens=dev.adim.core.Lens(view,dev.adim.core.Calibration(50f,50f,32f,32f),64,64,0)
+    /** Depth points of somebody two metres ahead. */
+    private val person=dev.adim.core.Cloud(1L,view,buildList { for(i in 0..9) for(j in 0..19) add(dev.adim.core.Point(-.2f+i*.04f,.5f+j*.08f,-2f)) },.9f)
+    private fun finds(broken:Boolean=false)={ object:dev.adim.lab.model.Finder {
+        override fun find(source:Bitmap)=if(broken) error("objects") else listOf(dev.adim.core.Found(dev.adim.core.Thing.PERSON,.8f,.4f,.17f,.6f,.83f))
+        override fun close() {}
+    } }
+    /** From the picture and the depth points to the voice, and the answer to a touch. */
+    @Test fun aPersonAheadIsNamedAndTheAnswerIsSpoken() {
+        val r=guided(voice=true,volume=80,finder=finds()) { it.describe() }
+        assertTrue(r.said.toString(),"Hemen önünde insan var" in r.said)
+        assertTrue(r.said.toString(),"Hemen önünde insan var." in r.said)
+        assertTrue(r.said.count { it=="Hemen önünde insan var" }<=2)
+        assertTrue(r.signals.any { "object_request_0" in it } && r.signals.any { "answer_request_0" in it })
+        assertTrue(r.ui.names)
+        // Losing depth is still announced.
+        assertEquals("Bekle. Tableti yavaşça yana kaydır.",r.said.last())
+    }
+    /** Depth keeps saying that everything is far, as in the records of 27 December. */
+    @Test fun aPersonWhomDepthMissesStillGetsBeepsAndStop() {
+        for(names in listOf(true,false)) {
+            val r=guided(voice=true,volume=80,names=names,finder={ object:dev.adim.lab.model.Finder {
+                override fun find(source:Bitmap)=listOf(dev.adim.core.Found(dev.adim.core.Thing.PERSON,.8f,.1f,0f,.9f,1f))
+                override fun close() {}
+            } })
+            assertTrue(r.events.toString(),r.events.any { it.endsWith(",near_NEAR") } && r.events.any { it.endsWith(",halt_ON") })
+            assertTrue(r.said.toString(),"Dur" in r.said); assertTrue(r.signals.joinToString("\n"),r.signals.any { "tick_" in it })
+            if(!names) assertTrue(r.said.toString(),r.said.none { "insan" in it })
+        }
+    }
+    @Test fun aFailedObjectModelIsNamedOnceAndTheWalkGoesOn() {
+        val r=guided(voice=true,volume=80,finder=finds(broken=true))
+        assertEquals(r.said.toString(),1,r.said.count { it.startsWith("Nesne tanıma durdu.") })
+        assertTrue(r.events.any { "error_objects_" in it } && r.events.none { it.endsWith(",surface_STOPPED") })
+    }
+    @Test fun withoutTheObjectModelNothingIsNamed() {
+        val r=guided(voice=true,volume=80) { it.describe() }
+        assertFalse(r.ui.names)
+        assertTrue(r.signals.none { "object_request" in it || "answer_request" in it })
     }
     @Test fun withoutAVoiceStartingAndNotSeeingSoundDifferent() {
         val r=guided(voice=false,volume=80)

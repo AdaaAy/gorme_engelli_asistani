@@ -25,6 +25,7 @@ class ScanReplayTest {
             return Triple((dx*m[0]+dy*m[1]+dz*m[2])/z,(dx*m[4]+dy*m[5]+dz*m[6])/z,z)
         }
         for((kind,c) in clouds) if(kind=="full") for(p in c.points) camera(p,c.view).let { mx=max(mx,abs(it.first)); my=max(my,abs(it.second)) }
+        if(mx==0f || my==0f) { File(dir.parentFile,"replay.txt").writeText("no smoothed depth\n"); return }
         val w=80; val h=(w*my/mx).roundToInt()
         val k=Calibration(w/2/mx,w/2/mx,w/2f,h/2f)
         val out=StringBuilder("fov %.0f x %.0f, %dx%d\n".format(Math.toDegrees(2*atan(mx).toDouble()),Math.toDegrees(2*atan(my).toDouble()),w,h))
