@@ -5,7 +5,7 @@
     <string name="read_now">Yazıyı oku</string>
     <string name="read_busy">Okunuyor…</string>
     <string name="read_hold">Sabit tut.</string>
-    <string name="read_check">Yanlış veya eksik okunmuş olabilir. İlaç ve tarih gibi önemli bilgileri birine de sor.</string>
+    <string name="read_check">Yanlış veya eksik okunmuş olabilir. El yazısını tanımaz. İlaç ve tarih gibi önemli bilgileri birine de sor.</string>
     <string name="read_none">Yazı bulamadım. Biraz uzaklaş veya yaklaş, sonra yeniden dene.</string>
     <string name="read_dark">Çok karanlık. Işığı aç ve yeniden dene.</string>
     <string name="read_failed">Fotoğraf okunamadı. Yeniden dene.</string>
@@ -15,6 +15,7 @@
     <string name="read_down">Yazının altı kesik olabilir. Tableti biraz aşağı indir.</string>
     <string name="read_back">Yazı görüntüye sığmamış olabilir. Biraz uzaklaş.</string>
     <string name="read_again">Tekrar oku</string>
+    <string name="read_anyway">Beklemeden oku</string>
     <string name="read_stop">Sustur</string>
     <string name="read_mute">Türkçe çevrimdışı ses bulunamadı. Yazı yalnız ekranda gösterilir.</string>
     <string name="read_permission">Yazı okumak için kamera izni gerekli. İzin penceresi açılmazsa Android Ayarları\'ndan ver.</string>

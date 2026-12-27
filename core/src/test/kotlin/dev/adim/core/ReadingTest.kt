@@ -8,23 +8,36 @@ class ReadingTest {
     @Test fun blocksAreReadFromTopToBottomAndThenFromLeft() {
         val menu=listOf(block("Kahve",left=.1f,right=.4f,top=.52f,bottom=.6f),block("90 TL",left=.6f,right=.8f,top=.5f,bottom=.58f),
             block("İçecekler",top=.1f,bottom=.2f))
-        assertEquals(listOf("İçecekler","Kahve","90 TL"),Reading.paragraphs(menu))
+        assertEquals(listOf("İçecekler","Kahve","90 TL"),texts(menu))
     }
     @Test fun linesJoinAndSplitWordsAreRepaired() {
-        assertEquals(listOf("Günde iki kez kullanılır"),Reading.paragraphs(listOf(block("Günde iki kez kulla-"," nılır"))))
-        assertEquals(listOf("2020- 2026 A- B"),Reading.paragraphs(listOf(block("2020-","2026","A-","B"))))
+        assertEquals(listOf("Günde iki kez kullanılır"),texts(listOf(block("Günde iki kez kulla-"," nılır"))))
+        assertEquals(listOf("2020- 2026 A- B"),texts(listOf(block("2020-","2026","A-","B"))))
     }
     @Test fun marksWithoutLettersAreNotText() {
         assertTrue(Reading.paragraphs(listOf(block("—","*"),block())).isEmpty())
-        assertEquals(listOf("Çıkış"),Reading.paragraphs(listOf(block("|","Çıkış"))))
+        assertEquals(listOf("Çıkış"),texts(listOf(block("|","Çıkış"))))
     }
     @Test fun speechPausesAfterParagraphsAndLosesNothing() {
-        assertEquals(listOf("ÇEKİNİZ.","Açık mı?"),Reading.parts(listOf("ÇEKİNİZ","Açık mı?")))
+        assertEquals(listOf("çekiniz.","Açık mı?"),said("ÇEKİNİZ","Açık mı?"))
         val long=List(400) { "kelime$it" }.joinToString(" ")
-        val parts=Reading.parts(listOf(long))
+        val parts=said(long)
         assertTrue(parts.all { it.length<=Reading.PART })
         assertEquals("$long.",parts.joinToString(" "))
-        assertEquals("x".repeat(1500)+".",Reading.parts(listOf("x".repeat(1500))).joinToString(""))
+        assertEquals("x".repeat(1500)+".",said("x".repeat(1500)).joinToString(""))
+    }
+    private fun texts(blocks:List<TextBlock>)=Reading.paragraphs(blocks).map { it.text }
+    private fun said(vararg text:String)=Reading.parts(text.map { ReadText(it) }).map { it.text }
+
+    @Test fun capitalsAreSaidAsWords() {
+        for((seen,said) in listOf("KAPI" to "kapı","DİKKAT Kaygan" to "dikkat Kaygan","EXIT" to "exit","Ç I K I Ş" to "çıkış",
+            "KDV PTT ABD" to "KDV PTT ABD","B12 A4 3 A" to "B12 A4 3 A","T.C." to "T.C.","İLAÇ-SU" to "ilaç-su")) assertEquals(said,Reading.aloud(seen,false),seen)
+        assertEquals("milk in",Reading.aloud("MILK IN",true))
+    }
+    @Test fun aTurkishLetterRulesOutEnglish() {
+        val b=block("Open").copy(english=true)
+        assertEquals(listOf(true,false),Reading.paragraphs(listOf(b,b.copy(lines=listOf("Açık"),top=.6f,bottom=.7f))).map { it.english })
+        assertTrue(Reading.parts(listOf(ReadText("Open",true))).single().english)
     }
     @Test fun textAtTheBorderAsksForAnotherView() {
         assertNull(Reading.reframe(listOf(block("Kapı"))))

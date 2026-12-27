@@ -23,11 +23,17 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.adim.core.ReadText
 import dev.adim.core.Reading
 import dev.adim.core.Reframe
 import dev.adim.lab.capture.LiveTextCamera
 import dev.adim.lab.capture.PhotoText
 import dev.adim.lab.capture.TextCamera
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Photos taken without a touch after the tablet was guided. */
+private const val RETAKES=2
 
 internal typealias OpenTextCamera=(Context,LifecycleOwner,PreviewView,(Throwable)->Unit)->TextCamera
 
@@ -53,34 +59,59 @@ private fun tip(r:Reframe)=when(r) {
     var speaking by remember { mutableStateOf(false) }
     var mute by remember { mutableStateOf(false) }
     var status by remember { mutableIntStateOf(R.string.read_intro) }
-    var text by remember { mutableStateOf<List<String>>(emptyList()) }
+    var text by remember { mutableStateOf<List<ReadText>>(emptyList()) }
     var advice by remember { mutableStateOf<Int?>(null) }
-    val reader=remember { Reader(ctx,rate,done={ speaking=false },mute={ mute=true; speaking=false }) }
+    // The text is cut, and a new photo follows by itself once the tablet was moved.
+    var guiding by remember { mutableStateOf(false) }
+    var after by remember { mutableStateOf<(()->Unit)?>(null) }
+    val tries=remember { intArrayOf(0) }
+    val scope=rememberCoroutineScope()
+    val reader=remember { Reader(ctx,rate,done={ speaking=false; after?.also { after=null }?.invoke() },mute={ mute=true; speaking=false }) }
     var camera by remember { mutableStateOf<TextCamera?>(null) }
     // Only the answer to the newest photo counts, and none after the app was left.
     val photo=remember { intArrayOf(0) }
 
     fun tell(id:Int) { status=id; reader.read(ctx.getString(id)) }
+    fun say(id:Int,then:()->Unit) { after=then; reader.say(ctx.getString(id)) }
     fun speak() {
+        photo[0]++; after=null; guiding=false; busy=false
+        status=R.string.read_check
         if(mute) return
         speaking=true
-        reader.sayAll(Reading.parts(text)+listOfNotNull(advice?.let(ctx::getString)))
+        reader.sayAll(Reading.parts(text)+listOfNotNull(advice?.let { ReadText(ctx.getString(it)) }))
     }
-    fun failed(e:Throwable) { Log.e("AdimLab","Reading",e); busy=false; tell(R.string.read_failed) }
-    fun found(photo:PhotoText) {
+    lateinit var take:()->Unit
+    // An earlier photo with a cut text is still better than nothing.
+    fun failed(e:Throwable) { Log.e("AdimLab","Reading",e); busy=false; if(text.isNotEmpty()) speak() else tell(R.string.read_failed) }
+    fun found(seen:PhotoText) {
         busy=false
-        text=Reading.paragraphs(photo.blocks)
-        advice=Reading.reframe(photo.blocks)?.let(::tip)
-        if(text.isEmpty()) tell(if(photo.dark) R.string.read_dark else R.string.read_none)
-        else { status=R.string.read_check; speak() }
+        val new=Reading.paragraphs(seen.blocks)
+        if(new.isEmpty()) { if(text.isNotEmpty()) speak() else tell(if(seen.dark) R.string.read_dark else R.string.read_none); return }
+        text=new
+        val move=Reading.reframe(seen.blocks)?.let(::tip)
+        advice=move
+        if(move==null || mute || tries[0]>=RETAKES) { speak(); return }
+        tries[0]++
+        guiding=true
+        status=move
+        val mine=photo[0]
+        say(move) { scope.launch {
+            // Time to move, then a still tablet for a sharp photo.
+            delay(1200)
+            if(mine==photo[0]) say(R.string.read_hold) { if(mine==photo[0]) take() }
+        } }
     }
-    fun shoot() {
-        val c=camera ?: return
-        busy=true; speaking=false
-        text=emptyList(); advice=null
-        tell(R.string.read_hold)
+    take={ camera?.let { c ->
+        busy=true
         val mine=++photo[0]
         c.read({ if(mine==photo[0]) found(it) },{ if(mine==photo[0]) failed(it) })
+    } }
+    fun shoot() {
+        speaking=false; guiding=false; after=null
+        tries[0]=0
+        text=emptyList(); advice=null
+        tell(R.string.read_hold)
+        take()
     }
 
     DisposableEffect(Unit) {
@@ -89,7 +120,7 @@ private fun tip(r:Reframe)=when(r) {
     }
     LaunchedEffect(allowed) { if(allowed) tell(R.string.read_intro) else permission.launch(Manifest.permission.CAMERA) }
     // A text must not go on, or start, after the app was left.
-    LifecycleResumeEffect(Unit) { onPauseOrDispose { photo[0]++; reader.stop(); speaking=false; busy=false } }
+    LifecycleResumeEffect(Unit) { onPauseOrDispose { photo[0]++; after=null; guiding=false; reader.stop(); speaking=false; busy=false } }
 
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -102,20 +133,20 @@ private fun tip(r:Reframe)=when(r) {
                 }
                 AndroidView({ preview },Modifier.fillMaxSize().clearAndSetSemantics {})
             }
-            if(text.isNotEmpty() || !allowed) Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).padding(24.dp),
+            if(text.isNotEmpty() && !guiding || !allowed) Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 if(!allowed) Body(stringResource(R.string.read_permission))
-                text.forEach { Body(it) }
+                text.forEach { Body(it.text) }
                 advice?.let { Body(stringResource(it),color=tactile) }
             }
         }
         Line()
         if(allowed) Body(stringResource(status),Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp)
-            .semantics { if(text.isEmpty()) liveRegion=LiveRegionMode.Polite })
+            .semantics { if(text.isEmpty() && !guiding) liveRegion=LiveRegionMode.Polite })
         if(mute) Body(stringResource(R.string.read_mute),Modifier.padding(horizontal=24.dp).padding(bottom=12.dp),tactile)
         if(allowed) Zone(stringResource(if(busy) R.string.read_busy else R.string.read_now),filled=true,enabled=!busy && camera!=null,min=150.dp,go=::shoot)
         else Zone(stringResource(R.string.read_allow),filled=true,min=150.dp) { permission.launch(Manifest.permission.CAMERA) }
-        if(text.isNotEmpty() && !mute) Zone(stringResource(if(speaking) R.string.read_stop else R.string.read_again),min=96.dp) {
+        if(text.isNotEmpty() && !mute) Zone(stringResource(if(guiding) R.string.read_anyway else if(speaking) R.string.read_stop else R.string.read_again),min=96.dp) {
             if(speaking) { reader.stop(); speaking=false } else speak()
         }
         Line()

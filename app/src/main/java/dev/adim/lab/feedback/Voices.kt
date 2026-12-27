@@ -26,6 +26,7 @@ internal fun speechEngine(ctx:Context,choice:VoiceChoice=VoiceChoice.load(ctx),r
     if(choice.engine.isNotEmpty() && engines(ctx).any { it.first==choice.engine }) TextToSpeech(ctx.applicationContext,ready,choice.engine)
     else TextToSpeech(ctx.applicationContext,ready)
 
-internal fun offlineTurkish(engine:TextToSpeech):List<Voice> =engine.voices.orEmpty().filter {
-    it.locale.language=="tr" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+internal fun offlineTurkish(engine:TextToSpeech)=offline(engine,"tr")
+internal fun offline(engine:TextToSpeech,language:String):List<Voice> =engine.voices.orEmpty().filter {
+    it.locale.language==language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
 }.sortedBy { it.name }

@@ -74,7 +74,7 @@ class LiveTextCamera(ctx:Context,owner:LifecycleOwner,view:PreviewView,broken:(T
             val error=task.exception
             if(!task.isSuccessful) failed(error ?: IllegalStateException("text"))
             else found(PhotoText(task.result.textBlocks.mapNotNull { b ->
-                b.boundingBox?.let { r -> TextBlock(b.lines.map { it.text },r.left/w,r.top/h,r.right/w,r.bottom/h) }
+                b.boundingBox?.let { r -> TextBlock(b.lines.map { it.text },r.left/w,r.top/h,r.right/w,r.bottom/h,b.recognizedLanguage=="en") }
             },picture.quality().dark))
         }
     }
