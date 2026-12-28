@@ -124,7 +124,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         told?.let { text -> key(text,Commands.asked) { dev.adim.lab.route.Announce(text,prefs) } }
         val noRoute=stringResource(R.string.voice_no_route)
         val remaining=ui.route.remaining?.let { stringResource(R.string.route_left,it)+ui.route.turn?.let { t -> ". "+t.prompt }.orEmpty() }
-        VoiceControl(prefs.rate) {
+        VoiceControl(prefs.rate,ui.running) {
             if(ui.running) listOf(aheadName to lab::describe,leftName to { told=remaining ?: noRoute })
             else if(journey==null) listOf(homeName to { go(Screen.HOME) })
             else emptyList()
@@ -148,7 +148,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
         return
     }
     if(!ui.running && !exporting) when(page) {
-        Screen.END -> { LaunchedEffect(Unit) { kotlinx.coroutines.delay(2500); Commands.ask(true) }; Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
+        Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
         Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME); asked=false })) }; return }
         Screen.READ -> { Roomy { ReadPage(prefs.rate) { go(Screen.HOME) } }; return }
         Screen.HOME -> {

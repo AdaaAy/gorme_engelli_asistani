@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -79,7 +81,11 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val limit=maxHeight*.7f
             // No live region: the app speaks these sentences itself.
-            Column(Modifier.fillMaxSize().then(if(ui.names) Modifier.clickable(onClickLabel=stringResource(R.string.describe),role=Role.Button,onClick=describe) else Modifier)
+            // A tap names what is ahead; a long press listens for a command.
+            val touch=if(ui.names) Modifier.combinedClickable(onClickLabel=stringResource(R.string.describe),onLongClickLabel=stringResource(R.string.voice_listening),
+                role=Role.Button,onLongClick={ Commands.ask() },onClick=describe)
+                else Modifier.pointerInput(Unit) { detectTapGestures(onLongPress={ Commands.ask() }) }
+            Column(Modifier.fillMaxSize().then(touch)
                 .semantics(mergeDescendants=true) {}) {
                 Tile(face.pattern,if(face==Face.BLIND || face==Face.PREPARING) Color.White else tactile,
                     Modifier.weight(1f).fillMaxWidth().padding(horizontal=20.dp,vertical=20.dp),closeness(ui.nearPace))

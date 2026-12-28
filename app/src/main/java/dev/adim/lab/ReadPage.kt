@@ -81,16 +81,16 @@ private fun tip(r:Reframe)=when(r) {
         if(mute) return
         speaking=true
         // After the text the next step is said, not tapped.
-        after={ say(R.string.read_next) { Commands.ask(true) } }
+        after={ say(R.string.read_next) {} }
         reader.sayAll(Reading.parts(text)+listOfNotNull(advice?.let { ReadText(resources.getString(it)) }))
     }
     lateinit var take:()->Unit
     // An earlier photo with a cut text is still better than nothing.
-    fun failed(e:Throwable) { Log.e("AdimLab","Reading",e); busy=false; if(text.isNotEmpty()) speak() else { status=R.string.read_failed; say(R.string.read_failed) { Commands.ask(true) } } }
+    fun failed(e:Throwable) { Log.e("AdimLab","Reading",e); busy=false; if(text.isNotEmpty()) speak() else { tell(R.string.read_failed) } }
     fun found(seen:PhotoText) {
         busy=false
         val new=Reading.paragraphs(seen.blocks)
-        if(new.isEmpty()) { if(text.isNotEmpty()) speak() else { val why=if(seen.dark) R.string.read_dark else R.string.read_none; status=why; say(why) { Commands.ask(true) } }
+        if(new.isEmpty()) { if(text.isNotEmpty()) speak() else { val why=if(seen.dark) R.string.read_dark else R.string.read_none; tell(why) }
             return }
         text=new
         val move=Reading.reframe(seen.blocks)?.let(::tip)
@@ -124,7 +124,7 @@ private fun tip(r:Reframe)=when(r) {
         onDispose { view.keepScreenOn=false; reader.close() }
     }
     LaunchedEffect(allowed) {
-        if(allowed) { status=R.string.read_intro; say(R.string.read_intro) { Commands.ask(true) } }
+        if(allowed) { tell(R.string.read_intro) }
         else permission.launch(Manifest.permission.CAMERA)
     }
     // Nothing may talk into the microphone.

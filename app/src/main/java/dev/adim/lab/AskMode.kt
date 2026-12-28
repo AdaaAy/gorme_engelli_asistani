@@ -19,11 +19,13 @@ import dev.adim.core.Choice
 import dev.adim.core.choice
 
 /** Listens for one short answer. */
-internal class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
+/** [question] is false for the ear that waits for commands; every other ear asks something and has priority. */
+internal class Ear(ctx:Context,private val question:Boolean=true,private val heard:(List<String>)->Unit) {
+    private fun done(results:List<String>) { if(question) Commands.questions.remove(this); heard(results) }
     private val recognizer=SpeechRecognizer.createSpeechRecognizer(ctx).apply {
         setRecognitionListener(object:RecognitionListener {
-            override fun onResults(results:Bundle?) = heard(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
-            override fun onError(error:Int) = heard(emptyList())
+            override fun onResults(results:Bundle?) = done(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())
+            override fun onError(error:Int) = done(emptyList())
             override fun onReadyForSpeech(params:Bundle?) {}
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(rmsdB:Float) {}
@@ -34,10 +36,10 @@ internal class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
         })
     }
     /** A place name is recognised better online; a yes or a mode name is short enough for the device. */
-    fun listen(offline:Boolean=true)=recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    fun listen(offline:Boolean=true) { if(question) Commands.questions.add(this); recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline))
-    fun close()=recognizer.destroy()
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline)) }
+    fun close() { Commands.questions.remove(this); recognizer.destroy() }
 }
 
 /**
