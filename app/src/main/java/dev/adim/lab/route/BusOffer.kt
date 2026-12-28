@@ -71,17 +71,11 @@ import kotlin.math.roundToInt
         else -> stringResource(R.string.bus_ask_no_walk,target.title)
     } + if(foot?.partial==true) " "+stringResource(R.string.bus_gap,
         foot.line.last().distance(target.point).roundToInt()) else ""
-    if(!agreed) {
-        if(!asked && prefs.ask && prefs.speech) AskWalk(prefs.rate,{asked=true},question,decline) { agreed=true }
-        BigTitle(question,pad)
-        walkFallback?.let { Body(if(foot!=null) stringResource(R.string.g_walk_fallback,stringResource(it)) else stringResource(it),pad) }
-        Zone(stringResource(if(provider.network) R.string.g_yes else R.string.bus_yes),filled=true) { agreed=true }
-        Zone(stringResource(if(foot!=null) R.string.bus_no else R.string.bus_cancel),go=decline)
-        Body(stringResource(if(provider.network) R.string.g_consent else R.string.bus_privacy),pad)
-        if(foot?.google==true) GoogleCredit()
-        return
-    }
-    LaunchedEffect(attempt) {
+    // Asked for while the question is still being read, so that the options are ready after the answer.
+    val scope=rememberCoroutineScope()
+    val early=remember { if(provider.network && !demo) scope.async(Dispatchers.IO) { runCatching { remote(origin,target.point) } } else null }
+    LaunchedEffect(attempt,agreed) {
+        if(!agreed) return@LaunchedEffect
         options=null
         network=null
         fallback=null
@@ -91,7 +85,7 @@ import kotlin.math.roundToInt
             if(provider.network) {
                 val selected=withContext(Dispatchers.IO) {
                     plan<List<TransitRoute>?>(provider,{
-                        remote(origin,target.point).also { if(it.isEmpty()) throw RouteProblem(R.string.g_no_transit) }
+                        ((if(attempt==0) early?.await()?.getOrThrow() else null) ?: remote(origin,target.point)).also { if(it.isEmpty()) throw RouteProblem(R.string.g_no_transit) }
                     },{ null })
                 }
                 fallback=selected.fallback
@@ -114,6 +108,16 @@ import kotlin.math.roundToInt
         } catch(e:CancellationException) { throw e }
         catch(e:RouteProblem) { error=resources.getString(e.notice) }
         catch(_:Exception) { error=resources.getString(R.string.bus_unavailable) }
+    }
+    if(!agreed) {
+        if(!asked && prefs.ask && prefs.speech) AskWalk(prefs.rate,{asked=true},question,decline) { agreed=true }
+        BigTitle(question,pad)
+        walkFallback?.let { Body(if(foot!=null) stringResource(R.string.g_walk_fallback,stringResource(it)) else stringResource(it),pad) }
+        Zone(stringResource(if(provider.network) R.string.g_yes else R.string.bus_yes),filled=true) { agreed=true }
+        Zone(stringResource(if(foot!=null) R.string.bus_no else R.string.bus_cancel),go=decline)
+        Body(stringResource(if(provider.network) R.string.g_consent else R.string.bus_privacy),pad)
+        if(foot?.google==true) GoogleCredit()
+        return
     }
     val plans=options
     if(demo) Body(question,pad)

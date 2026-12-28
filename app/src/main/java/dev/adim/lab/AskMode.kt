@@ -33,9 +33,10 @@ internal class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
             override fun onEvent(eventType:Int,params:Bundle?) {}
         })
     }
-    fun listen()=recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    /** A place name is recognised better online; a yes or a mode name is short enough for the device. */
+    fun listen(offline:Boolean=true)=recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true))
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE,"tr-TR").putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,offline))
     fun close()=recognizer.destroy()
 }
 
@@ -72,5 +73,32 @@ internal class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
         }
         say(question,::listen)
         onPauseOrDispose { alive=false; ear?.close(); reader?.close() }
+    }
+}
+
+/** Asks where to go and hands over what was heard. It asks twice at most, then [heard] gets null and touching works as before. */
+@Composable internal fun AskPlace(rate:Float,prompt:String,heard:(String?)->Unit) {
+    val ctx=LocalContext.current
+    if(!remember { SpeechRecognizer.isRecognitionAvailable(ctx) }) return
+    var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) allowed=true else heard(null) }
+    if(!allowed) { LaunchedEffect(Unit) { permission.launch(Manifest.permission.RECORD_AUDIO) }; return }
+    val again=stringResource(R.string.ask_target_again)
+    val done by rememberUpdatedState(heard)
+    LifecycleResumeEffect(prompt) {
+        var ear:Ear?=null
+        var reader:Reader?=null
+        var after:(()->Unit)?=null
+        var tries=0
+        var open=true
+        fun say(text:String,then:()->Unit) { after=then; reader?.say(text) }
+        fun listen() { if(open) ear?.listen(offline=false) }
+        reader=Reader(ctx,rate,done={ if(open) after?.also { after=null }?.invoke() })
+        ear=Ear(ctx) { results ->
+            val text=results.firstOrNull()?.trim()
+            if(open) if(!text.isNullOrEmpty()) done(text) else if(++tries<2) say(again,::listen) else done(null)
+        }
+        say(prompt,::listen)
+        onPauseOrDispose { open=false; ear?.close(); reader?.close() }
     }
 }

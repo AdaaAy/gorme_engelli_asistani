@@ -17,6 +17,16 @@ class WalkTrialTest {
         assertEquals("Rota üzerinde sola dönüş noktası",v.speak(3*s,follow(3.0)))
         assertEquals("20 metre sonra sola dönüş",v.speak(4*s,follow(20.0,2)))
     }
+    @Test fun theStartAndAFarTurnAreSpoken() {
+        val v=RouteVoice()
+        val far=RouteHint(RouteState.FOLLOW,remaining=300,turn=Turn(1,-90,120.0))
+        assertEquals("Rota başladı. Yaklaşık 300 metre. 120 metre sonra sola dönüş.",v.speak(s,far))
+        assertNull(v.speak(2*s,far))
+        assertEquals("80 metre sonra sağa dönüş",v.speak(3*s,RouteHint(RouteState.FOLLOW,remaining=180,turn=Turn(2,90,80.0))))
+        // Without a compass the route length is said, but no side.
+        assertEquals("Rota başladı. Yaklaşık 300 metre.",RouteVoice().speak(s,far.copy(state=RouteState.COMPASS)))
+        assertNull(RouteVoice().speak(s,far.copy(state=RouteState.OFF)))
+    }
     @Test fun warningSilencesRouteAndTheTurnComesBack() {
         val v=RouteVoice()
         assertNull(v.next(s,follow(11.0),NearState.NEAR))

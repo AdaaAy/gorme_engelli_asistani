@@ -88,4 +88,8 @@
     <string name="bus_time_gap">Bu araç için süre çok kısa olabilir. Sonraki seferlere bak.</string>
     <string name="bus_walk_consent">Yürüyüş yolunu alırken konum ve hedef FOSSGIS ile paylaşılır. Araç bilgisi için yalnız durak kodu gönderilir.</string>
     <string name="ask_yes_no">Anlayamadım. Evet veya hayır de.</string>
+    <string name="ask_target">Nereye gitmek istiyorsun?</string>
+    <string name="ask_target_again">Duyamadım. Nereye gitmek istiyorsun?</string>
+    <string name="ask_here">%1$s. Buraya mı gidelim?</string>
+    <string name="g_brief">%1$s. Biniş %2$s, saat %3$s. Durağa yaklaşık %4$d metre.</string>
 </resources>

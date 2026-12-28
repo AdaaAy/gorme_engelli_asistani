@@ -36,7 +36,8 @@ internal fun VehicleLeg.description(ctx:Context):String {
 @Composable internal fun OnlineOptions(routes:List<TransitRoute>,target:Destination,prefs:Preferences,choose:(Trip)->Unit) {
     val ctx=LocalContext.current
     val resources=LocalResources.current
-    var confirm by remember(routes) { mutableStateOf<TransitRoute?>(null) }
+    // The first option is asked about at once. The spoken form is short; the full one stays on screen.
+    var confirm by remember(routes) { mutableStateOf(routes.firstOrNull().takeIf { prefs.ask && prefs.speech }) }
     GoogleCredit()
     Body(stringResource(R.string.g_estimates),Modifier.padding(horizontal=22.dp,vertical=8.dp))
     for((i,route) in routes.withIndex()) {
@@ -56,12 +57,16 @@ internal fun VehicleLeg.description(ctx:Context):String {
             }
             addAll(route.warnings)
         }.joinToString("\n")
+        val first=route.vehicles.first()
+        val brief=resources.getString(R.string.g_brief,label,first.board.name,time(first.departure),
+            first.approach?.length?.roundToInt() ?: 0)
         if(i==0 && confirm==null) {
-            Announce(resources.getString(R.string.bus_best,summary),prefs)
+            Announce(resources.getString(R.string.bus_best,brief),prefs)
             if(prefs.ask && prefs.speech) Zone(stringResource(R.string.bus_ask_voice),min=72.dp) { confirm=route }
         }
         Zone(label,note=summary,filled=i==0) { confirm=route }
-        if(confirm===route) ConfirmTravel(summary+" "+stringResource(R.string.bus_plan_question),prefs,true,{confirm=null}) {
+        val ask=stringResource(R.string.bus_plan_question)
+        if(confirm===route) ConfirmTravel(summary+" "+ask,prefs,true,{confirm=null},spoken=brief+" "+ask) {
             choose(Trip.start(target,route))
         }
         val agencies=route.vehicles.flatMap { it.agencies }.distinct().filter(String::isNotBlank)
@@ -74,7 +79,7 @@ internal fun VehicleLeg.description(ctx:Context):String {
     var ask by remember(station) { mutableStateOf(false) }
     Zone(stringResource(R.string.g_check_board),enabled=allowed,note=stringResource(R.string.g_check_board_note),min=72.dp) { ask=true }
     if(!allowed) Body(stringResource(R.string.g_far_transfer),color=tactile)
-    if(ask) ConfirmTravel(stringResource(R.string.g_check_board_question,station),prefs,allowed,{ask=false},onConfirmed)
+    if(ask) ConfirmTravel(stringResource(R.string.g_check_board_question,station),prefs,allowed,{ask=false},yes=onConfirmed)
 }
 
 @Composable internal fun VehicleWait(trip:Trip,prefs:Preferences,change:(Trip)->Unit,replan:(Geo)->Unit) {

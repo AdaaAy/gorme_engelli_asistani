@@ -49,6 +49,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     var ask by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(if(prefs.welcomed) Screen.HOME else Screen.WELCOME) }
     var journey by remember { mutableStateOf(dev.adim.lab.route.RideService.active) }
+    var walked by remember { mutableStateOf<String?>(null) }
     var proposed by remember { mutableStateOf<SoundProfile?>(null) }
     // Whoever touches anything has found the way without the question.
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -123,8 +124,10 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     val currentTrip=journey
     if(currentTrip!=null && !active) {
         Roomy {
+            val leg="${currentTrip.index}-${currentTrip.leg}"
             dev.adim.lab.route.JourneyScreen(currentTrip,prefs,ar,ui.error,
-                change={ journey=it },finish={ journey=null; go(Screen.HOME) },
+                change={ journey=it },finish={ journey=null; walked=null; go(Screen.HOME) },
+                auto=walked!=leg,started={ walked=leg },
                 launchWalk={ path -> live(Model.LIVE,true,false,false,prefs.guidance(context,path)) })
         }
         return
@@ -223,7 +226,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     }
                     page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
-                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)},prefs,ar,{ journey=it }) { path,again ->
+                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)},prefs,ar,{ walked=null; journey=it }) { path,again ->
                         live(Model.LIVE,true,false,false,prefs.guidance(context,path,again))
                     } }
                     page==Screen.PLAN || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
