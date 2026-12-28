@@ -78,7 +78,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     }
     override fun onSensorChanged(e:SensorEvent) {
         if(closed || fix==null || e.accuracy<SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ||
-            (e.values.size>=5 && e.values[4] !in 0f.. .35f)) { heading=null; return }
+            (e.values.size>=5 && e.values[4]>.35f)) { heading=null; return } // -1: the device gives no error estimate
         SensorManager.getRotationMatrixFromVector(rotation,e.values)
         // The rear camera faces -Z in device coordinates. Android world axes are east/north/up.
         val east=-rotation[2].toDouble()
