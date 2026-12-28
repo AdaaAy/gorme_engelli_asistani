@@ -140,7 +140,7 @@ import kotlin.math.roundToInt
     var mono by remember { mutableStateOf(false) }
     var outdoor by remember { mutableStateOf(hasOutdoor) }
     var gps by remember { mutableStateOf(!experiment) }
-    var reroute by remember { mutableStateOf(false) }
+    var reroute by remember { mutableStateOf(p.reroute) }
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var confirm by remember { mutableStateOf(false) }
     val ready=!gps || route!=null
@@ -160,13 +160,13 @@ import kotlin.math.roundToInt
             Text(if(outdoor) "Kameranın orta alanını ölçer." else "Tam görüntüden tahmin eder.",fontSize=14.sp)
         }
         Toggle("GPS ile rota izle","Deneye hedef ve konum ekler.",gps) {
-            route=null; reroute=false; gps=it
+            route=null; reroute=p.reroute; gps=it
         }
     }
     if(gps) Block {
         Text("Yürüyüş rotası",fontWeight=Bold,fontSize=18.sp)
         Text("Hedefini söyle, yaz veya GPX rota dosyası seç. Başlamak için konumun ve rota başlangıcı eşleşmeli.")
-        RouteSetup { if(it==null) reroute=false; route=it }
+        RouteSetup { route=it }
         if(route?.onlineTarget!=null) Toggle("Otomatik rota yenile",
             "Rotadan uzaklaşırsan konum ve hedef FOSSGIS sunucusuna tekrar gönderilir.",reroute) { reroute=it }
     }

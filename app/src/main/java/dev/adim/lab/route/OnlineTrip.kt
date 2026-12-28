@@ -1,10 +1,6 @@
 package dev.adim.lab.route
 
-import android.Manifest
 import android.content.Context
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,12 +9,9 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.adim.core.*
 import dev.adim.lab.*
 import dev.adim.lab.R
-import dev.adim.lab.model.now
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -85,43 +78,14 @@ internal fun VehicleLeg.description(ctx:Context):String {
 @Composable internal fun VehicleWait(trip:Trip,prefs:Preferences,change:(Trip)->Unit,replan:(Geo)->Unit) {
     val ctx=LocalContext.current
     val vehicle=requireNotNull(trip.vehicle)
-    var fix by remember { mutableStateOf<Fix?>(null) }
-    var tick by remember { mutableLongStateOf(now()) }
+    val watch=rememberBoarding(trip)
     var confirm by remember { mutableStateOf(false) }
-    var warning by remember { mutableStateOf(false) }
-    var manual by remember { mutableStateOf(false) }
-    LifecycleStartEffect(Unit) {
-        val source=Gps(ctx) { fix=it }
-        source.start(ctx)
-        onStopOrDispose { source.close(); fix=null }
-    }
-    LaunchedEffect(Unit) { while(true) { tick=now(); delay(750) } }
-    val here=fix?.takeIf { it.usable(tick) }
     val info=vehicle.description(ctx)
     BigTitle(vehicle.board.name)
     Body(info)
     if(!confirm) Announce(info,prefs)
     Body(stringResource(R.string.g_check))
-    if(Instant.now().epochSecond>vehicle.departure) Body(stringResource(R.string.bus_late),color=tactile)
-    val allowed=trip.canConfirmBoard(here?.point,manual)
-    if(trip.stationConfirmed) {
-        Body(stringResource(if(allowed) R.string.g_checked else R.string.g_far_transfer),color=tactile)
-    } else if(here==null) {
-        Body(stringResource(R.string.g_no_fix))
-        Zone(stringResource(R.string.g_manual),min=72.dp) { manual=true }
-    } else if(!allowed) Body(stringResource(R.string.bus_board_gps),color=tactile)
-    fun begin() {
-        val riding=trip.copy(leg=Leg.RIDE)
-        if(RideService.begin(ctx,riding)) change(riding) else warning=true
-    }
-    val notify=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { begin() }
-    if(warning) Body(stringResource(R.string.bus_track_error),color=tactile)
-    Zone(stringResource(R.string.g_boarded),filled=allowed,enabled=allowed) { confirm=true }
-    if(here!=null) Zone(stringResource(R.string.bus_retry_plan),min=72.dp) { replan(here.point) }
-    if(confirm) ConfirmTravel(stringResource(R.string.g_confirm,info),prefs,allowed,{confirm=false}) {
-        confirm=false
-        if(Build.VERSION.SDK_INT>=33) notify.launch(Manifest.permission.POST_NOTIFICATIONS) else begin()
-    }
+    BoardAction(trip,prefs,watch,stringResource(R.string.g_confirm,info),confirm,{confirm=it},change,replan)
 }
 
 @Composable internal fun VehicleRide(trip:Trip,prefs:Preferences,change:(Trip)->Unit) {

@@ -34,7 +34,7 @@ object FootService {
         require(start.distance(end) in 15.0..30000.0) { "15 m ile 30 km arasında bir hedef seçin." }
         last=now
         val url=URL("https://routing.openstreetmap.de/routed-foot/route/v1/foot/"+
-            "${start.lon},${start.lat};${end.lon},${end.lat}?overview=full&geometries=geojson&steps=true")
+            "${start.lon},${start.lat};${end.lon},${end.lat}?overview=full&geometries=geojson&steps=true&alternatives=true")
         val conn=url.openConnection() as HttpsURLConnection
         return try {
             conn.instanceFollowRedirects=false
@@ -61,7 +61,23 @@ object FootService {
     fun parse(body:String,start:Geo,end:Geo,nearbyEndpoint:Boolean=false):FootRoute {
         val json=JSONObject(body)
         require(json.optString("code")=="Ok") { "Yaya rotası bulunamadı." }
-        val shape=json.getJSONArray("routes").getJSONObject(0).getJSONObject("geometry")
+        val routes=json.getJSONArray("routes")
+        val valid=(0 until minOf(routes.length(),5)).mapNotNull { i ->
+            try { parseCandidate(routes.getJSONObject(i),start,end,nearbyEndpoint) } catch(_:Exception) { null }
+        }
+        if(valid.isEmpty()) return parseCandidate(routes.getJSONObject(0),start,end,nearbyEndpoint)
+        // Çizgiyi düzleştirme. Yalnız servisin döndürdüğü benzer uzunlukta tam yolları karşılaştır.
+        val candidates=valid.filterNot { it.partial }.ifEmpty { valid }
+        val shortest=candidates.minBy { it.length }
+        val maxLength=shortest.length+minOf(20.0,shortest.length*.05)
+        return candidates.filter { it.length<=maxLength &&
+            it.line.first().distance(start)<=shortest.line.first().distance(start)+2 &&
+            it.line.last().distance(end)<=shortest.line.last().distance(end)+2 }
+            .minWith(compareBy<FootRoute> { it.maneuverCount }.thenBy { it.length })
+    }
+
+    private fun parseCandidate(route:JSONObject,start:Geo,end:Geo,nearbyEndpoint:Boolean):FootRoute {
+        val shape=route.getJSONObject("geometry")
         require(shape.getString("type")=="LineString")
         val array=shape.getJSONArray("coordinates")
         require(array.length() in 2..10000)
@@ -69,12 +85,12 @@ object FootService {
             val pair=array.getJSONArray(it)
             Geo(pair.getDouble(1),pair.getDouble(0))
         }
-        // Only the final transit leg may offer an explicitly labelled nearby endpoint.
+        // Yalnız son yürüyüşte kullanıcıya eksik tarif açıkça önerilebilir.
         val gap=end.distance(line.last())
         require(start.distance(line.first())<=25 && gap<=(if(nearbyEndpoint) 60 else 25)) {
             "Başlangıç veya hedef yaya ağına uzak. Yakın bir nokta seçin."
         }
-        val steps=json.getJSONArray("routes").getJSONObject(0).optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
+        val steps=route.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
         val turns=buildList {
             if(steps!=null) for(i in 0 until steps.length()) {
                 val m=steps.getJSONObject(i).getJSONObject("maneuver")
@@ -83,7 +99,7 @@ object FootService {
                 add(Geo(xy.getDouble(1),xy.getDouble(0)))
             }
         }
-        return FootRoute(line,if(gap>25) null else end,turns,partial=gap>25)
+        return FootRoute(line,if(gap>25) null else end,turns,partial=gap>25,refreshTarget=end)
     }
 }
 

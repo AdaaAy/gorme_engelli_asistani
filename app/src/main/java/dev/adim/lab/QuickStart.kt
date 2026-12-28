@@ -241,8 +241,8 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     }
                     page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
-                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)},prefs,ar,{ walked=null; journey=it }) { path,again ->
-                        live(Model.LIVE,true,false,false,prefs.guidance(context,path,again))
+                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)},prefs,ar,save,{ walked=null; journey=it }) { path ->
+                        live(Model.LIVE,true,false,false,prefs.guidance(context,path))
                     } }
                     page==Screen.PLAN || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
                 }

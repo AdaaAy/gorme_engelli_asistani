@@ -1,7 +1,6 @@
 package dev.adim.lab.route
 
 import android.Manifest
-import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -98,6 +97,7 @@ import kotlin.math.roundToInt
     var problem by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf(false) }
     var active by remember { mutableStateOf(trip.leg==Leg.GPS_WALK) }
+    var activePath by remember(path) { mutableStateOf(path) }
     var hint by remember { mutableStateOf(RouteHint(RouteState.FIX)) }
     var resumed by remember { mutableStateOf(false) }
     var gps by remember { mutableStateOf<Gps?>(null) }
@@ -106,7 +106,7 @@ import kotlin.math.roundToInt
     val distance=here?.point?.distance(destination)
     if(!trip.demo) {
         LifecycleStartEffect(path,active) {
-            val source=Gps(ctx,path.takeIf { active }) { fix=it; tick=now() }
+            val source=Gps(ctx,activePath.takeIf { active },prefs.reroute) { fix=it; tick=now() }
             gps=source
             source.start(ctx)
             resumed=true
@@ -120,7 +120,9 @@ import kotlin.math.roundToInt
                     while(isActive) {
                         tick=now()
                         if(active) {
-                            hint=gps?.hint(tick) ?: RouteHint(RouteState.FIX)
+                            val source=gps
+                            hint=source?.hint(tick) ?: RouteHint(RouteState.FIX)
+                            source?.currentPath?.let { activePath=it }
                             val text=turns.next(tick,hint,NearState.WATCH)
                             if(text!=null && voice?.say(text)==true) { turns.started(); turns.finished() }
                         }
@@ -155,7 +157,7 @@ import kotlin.math.roundToInt
         if(pending) LinearProgressIndicator(Modifier.fillMaxWidth())
         if(problem) Body(stringResource(failedNotice ?: R.string.bus_path_fail),
             Modifier.semantics { liveRegion=LiveRegionMode.Polite },color=tactile)
-        val walk=path
+        val walk=if(active) activePath else path
         val gap=walk?.line?.last()?.distance(destination) ?: 0.0
         val stale=walk!=null && here!=null && here.point.distance(walk.line.first())>25
         val exitUnknown=trip.checkExit && !active && (here==null || stale)
@@ -184,7 +186,10 @@ import kotlin.math.roundToInt
         }
         if(google && !active && !exitUnknown && !trip.checkBoard && (walk==null || stale))
             Body(stringResource(R.string.g_verify_path),color=tactile)
-        if(!pending && (!google || (distance ?: 0.0)>=25) && (problem || walk!=null && (active || stale) || google && walk==null))
+        if(active && walk?.refreshTarget!=null) {
+            Zone(stringResource(R.string.bus_new_path),enabled=here!=null && hint.refresh!=Refresh.REQUEST,
+                min=70.dp) { gps?.refreshNow() }
+        } else if(!pending && (!google || (distance ?: 0.0)>=25) && (problem || walk!=null && (active || stale) || google && walk==null))
             Zone(stringResource(R.string.bus_new_path),min=70.dp) {
                 if(google) refresh++ else { path=null; active=false }
                 problem=false
@@ -225,34 +230,26 @@ import kotlin.math.roundToInt
 }
 
 @Composable private fun Waiting(trip:Trip,prefs:Preferences,change:(Trip)->Unit,replan:(Geo)->Unit) {
-    val ctx=LocalContext.current
     val ride=requireNotNull(trip.ride)
     val resources=LocalResources.current
-    val riding=trip.copy(leg=Leg.RIDE)
-    var warning by remember { mutableStateOf(false) }
+    val watch=rememberBoarding(trip)
     var live by remember { mutableStateOf<String?>(null) }
     var resumed by remember { mutableStateOf(false) }
     var cameraDenied by remember { mutableStateOf(false) }
     var scan by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
-    var fix by remember { mutableStateOf<Fix?>(null) }
-    var tick by remember { mutableLongStateOf(now()) }
-    fun begin() {
-        if(trip.demo || RideService.begin(ctx,riding)) change(riding) else warning=true
-    }
-    val notify=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { begin() }
     val camera=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { scan=it; cameraDenied=!it }
     BigTitle(stringResource(R.string.bus_wait,ride.start.name,ride.start.code))
     Body(stringResource(R.string.bus_board_note,ride.time(ride.departure),ride.end.name))
+    if(!scan) {
+        Body(stringResource(R.string.bus_verify))
+        BoardAction(trip,prefs,watch,stringResource(R.string.bus_board_confirm,ride.line,ride.direction),
+            confirm,{confirm=it},change,replan)
+    }
     if(!trip.demo) {
         LifecycleStartEffect(Unit) {
-            val source=Gps(ctx) { fix=it }
-            source.start(ctx)
             resumed=true
-            onStopOrDispose { resumed=false; source.close(); fix=null }
-        }
-        LaunchedEffect(resumed) {
-            if(resumed) while(isActive) { tick=now(); delay(1000) }
+            onStopOrDispose { resumed=false }
         }
         LaunchedEffect(resumed,scan) {
             if(resumed && !scan) while(isActive) {
@@ -278,20 +275,6 @@ import kotlin.math.roundToInt
             if(cameraDenied) Body(stringResource(R.string.bus_permissions),color=tactile)
             Zone(stringResource(R.string.bus_scan),min=80.dp) { camera.launch(Manifest.permission.CAMERA) }
         } else BusScan(ride.line,prefs) { scan=false }
-        if(Instant.now().epochSecond>ride.departure) Body(stringResource(R.string.bus_late),color=tactile)
-    }
-    Body(stringResource(R.string.bus_verify))
-    if(warning) Body(stringResource(R.string.bus_track_error),color=tactile)
-    val near=trip.demo || fix?.let { it.usable(tick) && it.point.distance(ride.start.point)<=85 }==true
-    if(!near) Body(stringResource(R.string.bus_board_gps),color=tactile)
-    if(!scan) Zone(stringResource(R.string.bus_boarded),filled=near,enabled=near) { confirm=true }
-    if(!trip.demo && !scan) fix?.takeIf { it.usable(tick) }?.let { here ->
-        Zone(stringResource(R.string.bus_retry_plan),min=72.dp) { replan(here.point) }
-    }
-    if(confirm) ConfirmTravel(stringResource(R.string.bus_board_confirm,ride.line,ride.direction),prefs,near,{ confirm=false }) {
-        confirm=false
-        if(!trip.demo && Build.VERSION.SDK_INT>=33) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else begin()
     }
 }
 

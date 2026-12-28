@@ -25,6 +25,9 @@
     <string name="g_no_walk">Google’dan doğrulanabilir yürüyüş rotası alınamadı.</string>
     <string name="g_no_transit">Google’dan eksiksiz bir toplu taşıma planı alınamadı.</string>
     <string name="g_options">Toplu taşıma seçenekleri</string>
+    <string name="trip_recommendation">Önerilen yolculuk</string>
+    <string name="boarding_locating">Durak için konum alınıyor.</string>
+    <string name="boarding_near">Durak yakınında görünüyorsun. Binmeden önce aracı doğrula.</string>
     <string name="g_ask">%1$s. Yürüyüş yaklaşık %2$d metre. Toplu taşıma ister misin?</string>
     <string name="g_ask_no_walk">Yaya rotası alınamadı. Hedef 500 metreden uzakta. Toplu taşıma aransın mı?</string>
     <string name="g_yes">Evet, toplu taşıma ara</string>
