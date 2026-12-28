@@ -80,6 +80,7 @@ wandb/
 __pycache__/
 /app/src/main/assets/models/*
 /app/src/androidTest/assets/reference/
+/app/src/main/assets/eshot.gtfs
 /sanpo_colab/data/
 /sanpo_colab/*.pt
 /sanpo_colab/*.pdparams

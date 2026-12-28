@@ -28,7 +28,7 @@ fun destinations(ctx:Context,text:String):List<Destination> {
 
 object FootService {
     private var last=0L
-    @Synchronized fun fetch(start:Geo,end:Geo):FootRoute {
+    @Synchronized fun fetch(start:Geo,end:Geo,nearbyEndpoint:Boolean=false):FootRoute {
         val now=android.os.SystemClock.elapsedRealtime()
         check(last==0L || now-last>=1500) { "Tekrar denemeden önce iki saniye bekleyin." }
         require(start.distance(end) in 15.0..30000.0) { "15 m ile 30 km arasında bir hedef seçin." }
@@ -54,11 +54,11 @@ object FootService {
                 }
                 result.toString()
             }
-            parse(body,start,end)
+            parse(body,start,end,nearbyEndpoint)
         } finally { conn.disconnect() }
     }
 
-    fun parse(body:String,start:Geo,end:Geo):FootRoute {
+    fun parse(body:String,start:Geo,end:Geo,nearbyEndpoint:Boolean=false):FootRoute {
         val json=JSONObject(body)
         require(json.optString("code")=="Ok") { "Yaya rotası bulunamadı." }
         val shape=json.getJSONArray("routes").getJSONObject(0).getJSONObject("geometry")
@@ -69,7 +69,9 @@ object FootService {
             val pair=array.getJSONArray(it)
             Geo(pair.getDouble(1),pair.getDouble(0))
         }
-        require(start.distance(line.first())<=25 && end.distance(line.last())<=25) {
+        // Only the final transit leg may offer an explicitly labelled nearby endpoint.
+        val gap=end.distance(line.last())
+        require(start.distance(line.first())<=25 && gap<=(if(nearbyEndpoint) 60 else 25)) {
             "Başlangıç veya hedef yaya ağına uzak. Yakın bir nokta seçin."
         }
         val steps=json.getJSONArray("routes").getJSONObject(0).optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
@@ -81,7 +83,7 @@ object FootService {
                 add(Geo(xy.getDouble(1),xy.getDouble(0)))
             }
         }
-        return FootRoute(line,end,turns)
+        return FootRoute(line,if(gap>25) null else end,turns,partial=gap>25)
     }
 }
 

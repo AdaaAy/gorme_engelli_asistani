@@ -93,7 +93,7 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
                     if(face==Face.MEASURING) ui.route.remaining?.let { Body(stringResource(R.string.route_left,it)) }
                     // Without a Turkish voice the two sign tones have to be explained.
                     if(ui.feedback==stringResource(R.string.no_voice) && face!=Face.STOP && face!=Face.NEAR) Body(ui.feedback)
-                    if(ui.routed) Attribution()
+                    if(ui.routed) Attribution(ui.google)
                 }
             }
         }

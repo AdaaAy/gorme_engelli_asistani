@@ -116,7 +116,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
             TextButton(onClick={mark("undo")}) { Text("Geri al · ${incidentLabels[last]}") }
         }
     }
-    if(ui.routed) Attribution()
+    if(ui.routed) Attribution(ui.google)
     LiveMetrics(ui)
     DiagnosticsPanel(ui)
     if(scene!=null) MapPanel(ui)

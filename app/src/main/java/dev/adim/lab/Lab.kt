@@ -42,7 +42,7 @@ data class Ui(
     val marker:String?=null,val saving:Boolean=false,val written:String?=null,
     val incidents:List<String> = emptyList(),
     val benchmark:Boolean=false,val checkDepth:Boolean=false,val capture:Boolean=false,val rgbOnly:Boolean=false,val elapsed:Int=0,val hasDepth:Boolean=false,
-    val guiding:Boolean=false,val routed:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
+    val guiding:Boolean=false,val routed:Boolean=false,val google:Boolean=false,val calibrated:Boolean=false,val monoStatus:String?=null,
     val nearTest:Boolean=false,val near:NearState?=null,val nearStop:Boolean=false,val tooLow:Boolean=false,val quiet:Boolean=false,val nearPace:Long?=null,val loss:Loss?=null,val cut:Boolean=false,val nearReady:Boolean=false,val ground:Risk?=null,val pairDepth:Boolean=false,val pairStatus:String?=null,
     val scanTest:Boolean=false,val scan:ScanResult?=null,val route:RouteHint=RouteHint(),
     /** Objects are named in this session, and the sentence said last. */
@@ -118,7 +118,7 @@ class Lab(private val activity: ComponentActivity,
         val title = if (clip != null) "Karşılaştırma" else model?.title ?: "Yalnız sensör"
         ui.value = Ui(true,clip!=null,title,"Hazırlanıyor…", steps = (clip?.frames?.size ?: 0)*Model.entries.size,
             accessible=options.accessible,width=options.settings.radius*2,capture=options.quickCapture,benchmark=options.speedTest,checkDepth=model==null && options.compareDepth,stage=options.guiding && options.previewAR,nearTest=options.nearTest,names=naming,scanTest=options.scanTest,pairDepth=options.pairDepth,rgbOnly=clip?.rgbOnly ?: !ar,
-            guiding=options.guiding,routed=options.route!=null,calibrated=options.profile.calibrated && !options.monocular,
+            guiding=options.guiding,routed=options.route!=null,google=options.route?.google==true,calibrated=options.profile.calibrated && !options.monocular,
             monoStatus=if(options.monocular) "AR noktaları bekleniyor" else null)
         try {
             val run = Run(model,ar,gpu,save,clip,options.copy(names=naming,objects=objects))

@@ -6,9 +6,11 @@
     <string name="voice_none">İnternetsiz çalışan başka Türkçe ses bulunamadı.</string>
     <string name="voice_add">Yeni ses için: Android Ayarları, Metin okuma, Türkçe ses verisini yükle.</string>
     <string name="set_ask">Açılışta sesle sor</string>
-    <string name="set_ask_note">\"Yürüyüş başlasın mı?\" diye sorar, \"evet\" deyince başlatır. Mikrofon izni ister. Türkçe konuşma paketi yoksa ses tanınmak için Google\'a gidebilir.</string>
-    <string name="ask_walk">Yürüyüş başlasın mı?</string>
-    <string name="ask_again">Anlayamadım. Başlatmak için evet de.</string>
+    <string name="set_ask_note">Hangi modu kullanmak istediğini sorar; söylediğin modu açar. Mikrofon izni ister. Türkçe konuşma paketi yoksa ses tanınmak için Google\'a gidebilir.</string>
+    <string name="ask_mode">Hangi modu kullanmak istersiniz? Yürü, hedefe git veya yazı oku.</string>
+    <string name="ask_again">Anlayamadım. Yürü, hedefe git veya yazı oku de.</string>
     <string name="ask_starting">Yürüyüş başlatılıyor.</string>
-    <string name="ask_not">Tamam, başlatmıyorum.</string>
+    <string name="ask_not">Tamam.</string>
+    <string name="ask_route">Hedefe git açılıyor.</string>
+    <string name="ask_read">Yazı oku açılıyor.</string>
 </resources>
