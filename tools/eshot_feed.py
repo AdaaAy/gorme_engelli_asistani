@@ -4,6 +4,10 @@ from collections import defaultdict
 from pathlib import Path
 
 URL = "https://www.eshot.gov.tr/gtfs/bus-eshot-gtfs.zip"
+# Fixed places, so the tool never reads or replaces another file.
+ROOT = Path(__file__).resolve().parent.parent
+SOURCE = ROOT/"reports"/"bus.zip"
+TARGET = ROOT/"app"/"src"/"main"/"assets"/"eshot.gtfs"
 
 def build(source, target):
     archive = zipfile.ZipFile(source)
@@ -68,8 +72,5 @@ def build(source, target):
     print("zip",hashlib.sha256(source.read_bytes()).hexdigest(),"asset",hashlib.sha256(target.read_bytes()).hexdigest())
 
 if __name__=="__main__":
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("zip",type=Path,help=URL)
-    parser.add_argument("--output",type=Path,default=Path("app/src/main/assets/eshot.gtfs"))
-    args=parser.parse_args()
-    build(args.zip,args.output)
+    argparse.ArgumentParser(description=__doc__,epilog=f"Reads {SOURCE} ({URL}) and writes {TARGET}.").parse_args()
+    build(SOURCE,TARGET)

@@ -35,7 +35,7 @@ Tarife ve model dosyaları Git dışında kalır. Proje kökünde standart Pytho
 ```powershell
 New-Item -ItemType Directory -Force reports | Out-Null
 Invoke-WebRequest -Uri "https://www.eshot.gov.tr/gtfs/bus-eshot-gtfs.zip" -OutFile reports/bus.zip
-python tools/eshot_feed.py reports/bus.zip
+python tools/eshot_feed.py
 ```
 
 Ürün `app/src/main/assets/eshot.gtfs` içindeki sıkıştırılmış özel tarife dosyasını okur. Otomatik tarife güncellemesi yoktur. Dosya eksik veya tarih dışındaysa mevcut yaya akışı kullanılabilir. Prova tarihi ve hattı sabit olduğundan tarife değişince prova da yeniden doğrulanmalıdır. Kaynak arşivin bu denemedeki SHA-256 özeti `62be6744842bedc3a8f12e2fbea130b592410b1e8dbfa98047fa57c9faa2a69e`.
