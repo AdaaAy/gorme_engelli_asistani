@@ -123,7 +123,7 @@ private fun tip(r:Reframe)=when(r) {
 
     fun hush() { after=null; guiding=false; photo[0]++; busy=false; reader.stop(); speaking=false }
     // One word ends it: the first time the reading, then the page.
-    for(word in listOf("dur","durdur","sus","sustur","kapat","çık","okumayı durdur","yazı okumayı durdur","yazı okumayı kapat",
+    for(word in listOf("dur","durdur","sus","sustur","yeter","kapat","çık","okumayı durdur","yazı okumayı durdur","yazı okumayı kapat",
         "yazı okuma modunu durdur","yazı okuma modunu kapat")) Sayable(word) {
         if(speaking || guiding || busy) { hush(); say(R.string.read_stopped) {} } else leave()
     }
