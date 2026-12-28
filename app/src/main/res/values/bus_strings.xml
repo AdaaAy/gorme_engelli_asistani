@@ -92,4 +92,9 @@
     <string name="ask_target_again">Duyamadım. Nereye gitmek istiyorsun?</string>
     <string name="ask_here">%1$s. Buraya mı gidelim?</string>
     <string name="g_brief">%1$s. Biniş %2$s, saat %3$s. Durağa yaklaşık %4$d metre.</string>
+    <string name="voice_listening">Dinliyorum.</string>
+    <string name="voice_unknown">Anlamadım. Şunları söyleyebilirsin:</string>
+    <string name="voice_ahead">Ne var</string>
+    <string name="voice_left">Ne kadar kaldı</string>
+    <string name="voice_no_route">Şu anda rota bilgisi yok.</string>
 </resources>

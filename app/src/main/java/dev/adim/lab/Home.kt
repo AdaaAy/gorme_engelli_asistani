@@ -86,6 +86,7 @@ internal enum class Screen(val title:String) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         problem?.let { Body(it,Modifier.padding(horizontal=24.dp,vertical=16.dp).semantics { liveRegion=LiveRegionMode.Polite },MaterialTheme.colorScheme.error) }
         if(works) {
+            Sayable(stringResource(R.string.walk),run=walk)
             Column(Modifier.fillMaxWidth().background(tactile).clickable(role=Role.Button,onClick=walk).heightIn(min=h*.49f)
                 .padding(horizontal=24.dp).padding(bottom=20.dp)) {
                 Tile(Pattern.BARS,ink,Modifier.fillMaxWidth().height(h*.2f))

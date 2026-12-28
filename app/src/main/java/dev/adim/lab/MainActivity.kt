@@ -51,6 +51,13 @@ class MainActivity : ComponentActivity() {
         lab.start(model,ar,gpu,record,options=options)
     }
 
+    /** Volume down starts a voice command from every screen, also during a walk. Volume up still raises the sound. */
+    override fun dispatchKeyEvent(event:android.view.KeyEvent):Boolean {
+        if(event.keyCode!=android.view.KeyEvent.KEYCODE_VOLUME_DOWN) return super.dispatchKeyEvent(event)
+        if(event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0) Commands.ask()
+        return true
+    }
+
     override fun onStart() {
         super.onStart()
         lab.resume()

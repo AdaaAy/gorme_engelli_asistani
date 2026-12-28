@@ -32,6 +32,16 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     private var refresh=Refresh.IDLE
     private var refreshedAt=0L
     private val fusion=HeadingFusion()
+    private val lookup=route?.takeIf { it.crossingsAt==null }?.let { wanted ->
+        Executors.newSingleThreadExecutor().also { pool ->
+            pool.execute {
+                runCatching { CrossingService.fetch(wanted.line) }
+                    .onSuccess { wanted.crossingsAt=it; wanted.crossingsFailed=false }
+                    .onFailure { wanted.crossingsFailed=true }
+            }
+            pool.shutdown()
+        }
+    }
     fun pose(p:Odom) { fusion.pose(p) }
     fun trackingLost() {
         fusion.clear()
@@ -122,6 +132,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         closed=true
         request?.cancel(true)
         worker?.shutdownNow()
+        lookup?.shutdownNow()
         runCatching { lm.removeUpdates(this) }
         sm.unregisterListener(this)
         fix=null

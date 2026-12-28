@@ -33,7 +33,9 @@ enum class Refresh { IDLE, REQUEST, FAILED, UPDATED }
 data class RouteHint(val state:RouteState=RouteState.LOCAL,val aim:Int?=null,
                      val remaining:Int?=null,val deviation:Int?=null,val accuracy:Int?=null,
                      val turn:Turn?=null,val correction:Double=0.0,val alignment:Alignment?=null,
-                     val refresh:Refresh=Refresh.IDLE,val alignedSamples:Int=0,val travel:Double=0.0) {
+                     val refresh:Refresh=Refresh.IDLE,val alignedSamples:Int=0,val travel:Double=0.0,
+                     /** Metres to the next place where the route may cross a road, and whether that data is missing. */
+                     val crossing:Int?=null,val crossingUnknown:Boolean=false) {
     val canGuide get() = state==RouteState.LOCAL || (state==RouteState.FOLLOW && aim!=null)
     /** Says where the route lies when it is out of view. It comes from GPS and the compass and says nothing about obstacles. */
     val label get() = if(state!=RouteState.ALIGN || aim==null) state.label else when {
@@ -57,6 +59,9 @@ class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = em
         require(length in 15.0..30000.0) { "Deney rotası 15 m ile 30 km arasında olmalı" }
     }
     val length get()=offsets.last()
+    /** Metres along the route, filled in once the map has been asked. Null while it has not answered. */
+    @Volatile var crossingsAt:List<Double>?=null
+    @Volatile var crossingsFailed=false
     private val turns:List<Pair<Int,Int>> = buildList {
         val chosen=mutableSetOf<Int>()
         var cursor=1
@@ -182,7 +187,9 @@ class RouteTracker(private val route:FootRoute) {
         val along=(progress+correction+bridge).coerceIn(0.0,route.length)
         val turn=route.nextTurn(along)
         val base=RouteHint(state,null,(route.length-along).roundToInt(),deviation,fix.accuracy.roundToInt(),
-            turn=if(state==RouteState.FOLLOW) turn else null,correction=correction,travel=bridge)
+            turn=if(state==RouteState.FOLLOW) turn else null,correction=correction,travel=bridge,
+            crossing=if(state==RouteState.FOLLOW) route.crossingsAt?.firstOrNull { it>along-2 }?.let { maxOf(0.0,it-along).roundToInt() } else null,
+            crossingUnknown=route.crossingsFailed)
         if (state!=RouteState.FOLLOW) return base
         if (heading==null || !heading.degrees.isFinite() || now-heading.time !in 0..650_000_000L)
             return base.copy(state=RouteState.COMPASS)

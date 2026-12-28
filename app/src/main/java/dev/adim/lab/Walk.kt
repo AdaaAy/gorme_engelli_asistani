@@ -106,8 +106,9 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
 @Composable internal fun EndZone(min:Dp,stop:()->Unit) {
     var armed by remember { mutableStateOf(false) }
     fun end() { if(armed) stop() else armed=true }
-    LaunchedEffect(armed) { if(armed) { delay(5000); armed=false } }
+    LaunchedEffect(armed) { if(armed) { delay(15000); armed=false } }
     BackHandler { end() }
+    Sayable(stringResource(R.string.end),run=::end)
     Zone(stringResource(if(armed) R.string.end_again else R.string.end),filled=armed,min=min,live=armed,
         note=if(armed) stringResource(R.string.end_running) else null,go=::end)
 }

@@ -5,7 +5,8 @@ package dev.adim.core
  * nothing is said during an obstacle warning or within three seconds of any warning.
  */
 class RouteVoice {
-    private data class Told(val step:Int=-1,val phase:Int=0,val status:String?=null,val statusAt:Long?=null,val begun:Boolean=false)
+    private data class Told(val step:Int=-1,val phase:Int=0,val status:String?=null,val statusAt:Long?=null,val begun:Boolean=false,
+                            val crossing:Int=0,val unknown:Boolean=false)
     private var told=Told()
     private var before:Told?=null
     private var pending:Told?=null
@@ -31,6 +32,21 @@ class RouteVoice {
         refresh=hint.refresh
         pending=null
         if(before!=null || !permits(t,near)) return null
+        // A road crossing comes before the turn. It is named ahead and once more at the place.
+        val cross=hint.crossing
+        if(cross==null || cross>30) { if(cross!=null) told=told.copy(crossing=0) }
+        else {
+            val stage=if(cross<=7) 2 else if(cross<=20) 1 else 0
+            if(stage>told.crossing) {
+                pending=told.copy(crossing=stage)
+                return if(stage==2) "Yol geçişi olabilir. Dur, dinle ve kontrol et."
+                    else "$cross metre sonra karşıdan karşıya geçiş olabilir. Yaklaşınca dur."
+            }
+        }
+        if(hint.crossingUnknown && !told.unknown && told.begun) {
+            pending=told.copy(unknown=true)
+            return "Yol geçişi bilgisi alınamadı. Geçişleri kendin kontrol et."
+        }
         val turn=hint.turn
         // The first sentence says that the route runs, however far the first turn is.
         val length=hint.remaining

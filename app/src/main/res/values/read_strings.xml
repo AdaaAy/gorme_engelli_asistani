@@ -1,7 +1,7 @@
 <resources>
     <string name="read">Yazı oku</string>
     <string name="read_note">Tabela, kutu veya kâğıt.</string>
-    <string name="read_intro">Dur ve telefonu yazıya doğru tut. Sonra alttaki sarı alana dokun. Bu ekranda engel uyarısı yok.</string>
+    <string name="read_intro">Dur ve telefonu yazıya doğru tut. Sonra oku de ya da alttaki sarı alana dokun. Bu ekranda engel uyarısı yok.</string>
     <string name="read_now">Yazıyı oku</string>
     <string name="read_busy">Okunuyor…</string>
     <string name="read_hold">Sabit tut.</string>
@@ -20,4 +20,5 @@
     <string name="read_mute">Türkçe çevrimdışı ses bulunamadı. Yazı yalnız ekranda gösterilir.</string>
     <string name="read_permission">Yazı okumak için kamera izni gerekli. İzin penceresi açılmazsa Android Ayarları\'ndan ver.</string>
     <string name="read_allow">Kameraya izin ver</string>
+    <string name="read_next">Yeni yazı için oku, yeniden dinlemek için tekrar, çıkmak için ana ekran de.</string>
 </resources>

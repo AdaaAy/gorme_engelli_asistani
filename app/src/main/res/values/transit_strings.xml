@@ -9,7 +9,7 @@
     <string name="g_off">Toplu taşıma kapalı</string>
     <string name="g_off_note">Yürüyüş rotası FOSSGIS üzerinden alınır.</string>
     <string name="g_selected">Seçili sağlayıcı • %1$s</string>
-    <string name="g_consent">Google seçeneğinde hedefi seçince konum ve hedef Google’a gider. Otomatik modda yaya rotası alınamazsa FOSSGIS’e de gönderilir. Yerel ESHOT seçeneğinde durak kodu belediyeye gider. Hizmetler istekleri kaydedebilir.</string>
+    <string name="g_consent">Google seçeneğinde hedefi seçince konum ve hedef Google’a gider. Otomatik modda yaya rotası alınamazsa FOSSGIS’e de gönderilir. Yerel ESHOT seçeneğinde durak kodu belediyeye gider. Yürürken yol geçişlerini bulmak için rota çizgisi OpenStreetMap sunucusuna gider. Hizmetler istekleri kaydedebilir.</string>
     <string name="g_missing">Bu sürümde Google bağlantısı yok.</string>
     <string name="g_ready">Bu oturum için bilgi girildi. İlk rota isteğinde bağlantı sınanacak.</string>
     <string name="g_pin">USB kodu veya demo anahtarı</string>
