@@ -19,7 +19,7 @@ import dev.adim.core.Choice
 import dev.adim.core.choice
 
 /** Listens for one short answer. */
-private class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
+internal class Ear(ctx:Context,private val heard:(List<String>)->Unit) {
     private val recognizer=SpeechRecognizer.createSpeechRecognizer(ctx).apply {
         setRecognitionListener(object:RecognitionListener {
             override fun onResults(results:Bundle?) = heard(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty())

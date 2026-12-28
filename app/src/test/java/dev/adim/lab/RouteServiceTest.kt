@@ -38,6 +38,16 @@ class RouteServiceTest {
         assertTrue(runCatching { FootService.parse(fixture.replace("Ok","NoRoute"),a,b) }.isFailure)
         assertEquals(a,destinations(ctx,"38.0, 27.0").single().point)
     }
+    @Test fun transitLastWalkMayOfferAnExplicitNearbyPointOnly() {
+        val start=Geo(38.0,27.0)
+        val end=Geo(38.00133,27.0)
+        assertTrue(runCatching { FootService.parse(fixture,start,end) }.isFailure)
+        val partial=FootService.parse(fixture,start,end,true)
+        assertNull(partial.onlineTarget)
+        assertTrue(partial.partial)
+        assertTrue(partial.line.last().distance(end) in 35.0..38.0)
+        assertTrue(runCatching { FootService.parse(fixture,start,Geo(38.002,27.0),true) }.isFailure)
+    }
     @Test fun gpxAcceptsSingleConnectedTrack() {
         val segment="""<trkseg><trkpt lat="38" lon="27"/><trkpt lat="38.001" lon="27"/></trkseg>"""
         val xml="<gpx><trk>$segment</trk></gpx>"

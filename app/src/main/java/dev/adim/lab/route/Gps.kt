@@ -24,6 +24,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     private val sm=ctx.getSystemService(SensorManager::class.java)
     @Volatile private var tracker=route?.let(::RouteTracker)
     private val destination=route?.onlineTarget?.takeIf { reroute }
+    private val google=route?.google==true
     private val worker=destination?.let { Executors.newSingleThreadExecutor() }
     private var request:Future<FootRoute>?=null
     private val gate=DetourGate()
@@ -103,7 +104,9 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         } else if(pending==null && t-refreshedAt>8_000_000_000L) refresh=Refresh.IDLE
         if(destination!=null && worker!=null && request==null && gate.shouldRefresh(hint.state,f,t) && f!=null) {
             refresh=Refresh.REQUEST
-            request=worker.submit<FootRoute> { FootService.fetch(f.point,destination) }
+            request=worker.submit<FootRoute> {
+                if(google) RouteAccess.walk(f.point,destination,finalWalk=false) else FootService.fetch(f.point,destination)
+            }
         }
         return hint.copy(alignment=if(fitted!=null) fusion.alignment else null,
             refresh=refresh,alignedSamples=fusion.count)

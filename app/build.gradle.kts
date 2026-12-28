@@ -1,4 +1,5 @@
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -7,6 +8,12 @@ plugins {
 }
 // Opt in to running the real Engine against desktop ONNX Runtime under Robolectric.
 val sanpoHost = providers.gradleProperty("sanpoHost").isPresent
+// The key stays out of Git: google.routes.key in local.properties. An empty key builds the app without Google routes.
+val routesKey = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}.getProperty("google.routes.key", "").trim().also {
+    require(it.isEmpty() || it.matches(Regex("[A-Za-z0-9_-]{20,160}"))) { "google.routes.key geçerli değil." }
+}
 android {
     if (sanpoHost) sourceSets.getByName("test").java.srcDir("src/hostTest/java")
     namespace = "dev.adim.lab"
@@ -16,9 +23,10 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 41
-        versionName = "0.15.0"
+        versionCode = 42
+        versionName = "0.16.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        buildConfigField("String", "ROUTES_KEY", "\"$routesKey\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures {

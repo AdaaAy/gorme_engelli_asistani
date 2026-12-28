@@ -64,7 +64,7 @@ internal fun tag(s:Spot)=s.thing.title+(s.measured?.let { " · "+String.format(L
             // Two lines are kept free, so the picture does not jump with every sentence.
             Text((note(ui,face)?.let { it.res?.let { id -> stringResource(id) } ?: it.text }).orEmpty(),color=front,fontSize=22.sp,lineHeight=28.sp,
                 fontWeight=Bold,minLines=2,maxLines=3)
-            if(ui.routed) Attribution()
+            if(ui.routed) Attribution(ui.google)
         }
         Line()
         EndZone(88.dp,stop)

@@ -48,6 +48,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     val scope = rememberCoroutineScope()
     var ask by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(if(prefs.welcomed) Screen.HOME else Screen.WELCOME) }
+    var journey by remember { mutableStateOf(dev.adim.lab.route.RideService.active) }
     var proposed by remember { mutableStateOf<SoundProfile?>(null) }
     // Whoever touches anything has found the way without the question.
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -119,6 +120,15 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
     }
     // These screens are for the person who walks. Nothing technical may appear on them.
     if(ui.running && plain) { Roomy { if(ui.stage) StageScreen(ui) { lab.stop() } else WalkScreen(ui,lab::describe) { lab.stop() } }; return }
+    val currentTrip=journey
+    if(currentTrip!=null && !active) {
+        Roomy {
+            dev.adim.lab.route.JourneyScreen(currentTrip,prefs,ar,ui.error,
+                change={ journey=it },finish={ journey=null; go(Screen.HOME) },
+                launchWalk={ path -> live(Model.LIVE,true,false,false,prefs.guidance(context,path)) })
+        }
+        return
+    }
     if(!ui.running && !exporting) when(page) {
         Screen.END -> { Roomy { EndScreen(ui,{ if(ui.routed) go(Screen.ROUTE) else walk() }) { go(Screen.HOME) } }; return }
         Screen.WELCOME -> { Roomy { Welcome(prefs.speech,prefs.rate,::back,if(prefs.welcomed) null else ({ save(prefs.copy(welcomed=true)); go(Screen.HOME); asked=false })) }; return }
@@ -213,7 +223,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
                     }
                     page==Screen.OBJECTS -> ObjectsPage()
                     page==Screen.WALK -> WalkPage(prefs,live)
-                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)}) { path,again ->
+                    page==Screen.ROUTE -> { Spacer(Modifier.height(16.dp)); dev.adim.lab.route.RouteSteps({go(Screen.HOME)},prefs,ar,{ journey=it }) { path,again ->
                         live(Model.LIVE,true,false,false,prefs.guidance(context,path,again))
                     } }
                     page==Screen.PLAN || page==Screen.EXPERIMENT -> RoutePage(prefs,page==Screen.EXPERIMENT,ar,live)
