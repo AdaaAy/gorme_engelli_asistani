@@ -168,7 +168,7 @@ import kotlin.math.roundToInt
         if(note!=null) Body(note,color=tactile)
         if(active) {
             Body(stringResource(R.string.bus_no_ar),color=tactile)
-            Body(hint.turn?.takeIf { hint.state==RouteState.FOLLOW }?.prompt ?: hint.state.label)
+            Body(hint.turn?.takeIf { hint.state==RouteState.FOLLOW }?.prompt ?: hint.label)
             hint.remaining?.let { Body(stringResource(R.string.route_left,it)) }
         } else if(walk!=null && here!=null && here.point.distance(walk.line.first())<=25) {
             Body(stringResource(R.string.route_summary,if(note!=null) stringResource(R.string.bus_map_end) else label,walk.length.roundToInt()))

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ internal fun VehicleLeg.description(ctx:Context):String {
 
 @Composable internal fun OnlineOptions(routes:List<TransitRoute>,target:Destination,prefs:Preferences,choose:(Trip)->Unit) {
     val ctx=LocalContext.current
+    val resources=LocalResources.current
     var confirm by remember(routes) { mutableStateOf<TransitRoute?>(null) }
     GoogleCredit()
     Body(stringResource(R.string.g_estimates),Modifier.padding(horizontal=22.dp,vertical=8.dp))
@@ -42,20 +44,20 @@ internal fun VehicleLeg.description(ctx:Context):String {
         val summary=buildList {
             for((j,v) in route.vehicles.withIndex()) {
                 val walk=v.approach
-                if(route.exitGap(j)) add(ctx.getString(R.string.g_exit_gap))
-                if(walk!=null) add(ctx.getString(if(j==0) R.string.g_first_walk else R.string.g_transfer,walk.length.roundToInt()))
-                else if(j>0) add(ctx.getString(R.string.g_nearby))
-                if(walk?.partial==true) add(ctx.getString(R.string.g_board_gap,v.board.name))
+                if(route.exitGap(j)) add(resources.getString(R.string.g_exit_gap))
+                if(walk!=null) add(resources.getString(if(j==0) R.string.g_first_walk else R.string.g_transfer,walk.length.roundToInt()))
+                else if(j>0) add(resources.getString(R.string.g_nearby))
+                if(walk?.partial==true) add(resources.getString(R.string.g_board_gap,v.board.name))
                 add(v.description(ctx))
             }
             route.lastWalk?.let {
-                add(ctx.getString(R.string.g_last_walk,it.length.roundToInt()))
-                if(it.partial) add(ctx.getString(R.string.bus_gap,it.line.last().distance(target.point).roundToInt()))
+                add(resources.getString(R.string.g_last_walk,it.length.roundToInt()))
+                if(it.partial) add(resources.getString(R.string.bus_gap,it.line.last().distance(target.point).roundToInt()))
             }
             addAll(route.warnings)
         }.joinToString("\n")
         if(i==0 && confirm==null) {
-            Announce(ctx.getString(R.string.bus_best,summary),prefs)
+            Announce(resources.getString(R.string.bus_best,summary),prefs)
             if(prefs.ask && prefs.speech) Zone(stringResource(R.string.bus_ask_voice),min=72.dp) { confirm=route }
         }
         Zone(label,note=summary,filled=i==0) { confirm=route }

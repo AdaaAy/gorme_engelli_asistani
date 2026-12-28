@@ -54,7 +54,7 @@ internal fun note(ui:Ui,face:Face=face(ui)):Note? = when(face) {
             r.refresh==Refresh.REQUEST -> Note(R.string.route_searching)
             r.state==RouteState.LOCAL -> null
             r.state==RouteState.FOLLOW -> r.turn?.let { Note(text=it.prompt) }
-            else -> Note(text=r.state.label)
+            else -> Note(text=r.label)
         }
         when {
             ui.ground!=null -> Note(text=ui.ground.text)
