@@ -31,6 +31,12 @@ data class RouteHint(val state:RouteState=RouteState.LOCAL,val aim:Int?=null,
                      val turn:Turn?=null,val correction:Double=0.0,val alignment:Alignment?=null,
                      val refresh:Refresh=Refresh.IDLE,val alignedSamples:Int=0,val travel:Double=0.0) {
     val canGuide get() = state==RouteState.LOCAL || (state==RouteState.FOLLOW && aim!=null)
+    /** Says where the route lies when it is out of view. It comes from GPS and the compass and says nothing about obstacles. */
+    val label get() = if(state!=RouteState.ALIGN || aim==null) state.label else when {
+        abs(aim)>=135 -> "Rota arkanda"
+        aim<0 -> "Rota solunda"
+        else -> "Rota sağında"
+    }
 }
 
 class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = emptyList(),val partial:Boolean=false,

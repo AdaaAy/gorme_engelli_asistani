@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -51,6 +52,7 @@ private fun tip(r:Reframe)=when(r) {
  */
 @Composable internal fun ReadPage(rate:Float,open:OpenTextCamera=::LiveTextCamera,leave:()->Unit) {
     val ctx=LocalContext.current
+    val resources=LocalResources.current
     val view=LocalView.current
     val owner=LocalLifecycleOwner.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx,Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) }
@@ -71,14 +73,14 @@ private fun tip(r:Reframe)=when(r) {
     // Only the answer to the newest photo counts, and none after the app was left.
     val photo=remember { intArrayOf(0) }
 
-    fun tell(id:Int) { status=id; reader.read(ctx.getString(id)) }
-    fun say(id:Int,then:()->Unit) { after=then; reader.say(ctx.getString(id)) }
+    fun tell(id:Int) { status=id; reader.read(resources.getString(id)) }
+    fun say(id:Int,then:()->Unit) { after=then; reader.say(resources.getString(id)) }
     fun speak() {
         photo[0]++; after=null; guiding=false; busy=false
         status=R.string.read_check
         if(mute) return
         speaking=true
-        reader.sayAll(Reading.parts(text)+listOfNotNull(advice?.let { ReadText(ctx.getString(it)) }))
+        reader.sayAll(Reading.parts(text)+listOfNotNull(advice?.let { ReadText(resources.getString(it)) }))
     }
     lateinit var take:()->Unit
     // An earlier photo with a cut text is still better than nothing.

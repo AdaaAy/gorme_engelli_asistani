@@ -252,13 +252,13 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             Text("${if(ui.scanTest) "Rota ve tarama" else "Engel uyarısı"} denemesi · ${ui.elapsed} sn",fontSize=21.sp,fontWeight=Bold)
             NearHeadline(ui)
             ui.route.takeIf { it.state!=dev.adim.core.RouteState.LOCAL }?.let { r -> Block {
-                Text(r.turn?.takeIf { r.state==dev.adim.core.RouteState.FOLLOW }?.prompt ?: r.state.label,fontWeight=Bold,fontSize=18.sp)
+                Text(r.turn?.takeIf { r.state==dev.adim.core.RouteState.FOLLOW }?.prompt ?: r.label,fontWeight=Bold,fontSize=18.sp)
                 Text(listOfNotNull(r.remaining?.let { "Kalan $it m" },r.accuracy?.let { "GPS ±$it m" }).joinToString(" · "),color=colors.onSurfaceVariant)
             } }
             if(ui.scanTest) ScanPanel(ui.scan,mark)
             if(ui.pairDepth) PlacePanel(ui.pairStatus,mark)
             if(ui.tooLow) Text(dev.adim.core.TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=colors.tertiary)
-            Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
+            Text("Telefonu göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}
             DiagnosticsPanel(ui)

@@ -5,12 +5,12 @@ package dev.adim.core
  * nothing is said during an obstacle warning or within three seconds of any warning.
  */
 class RouteVoice {
-    private data class Told(val step:Int=-1,val phase:Int=0,val state:RouteState?=null,val statusAt:Long?=null)
+    private data class Told(val step:Int=-1,val phase:Int=0,val status:String?=null,val statusAt:Long?=null)
     private var told=Told()
     private var before:Told?=null
     private var pending:Told?=null
     private var warnedAt:Long?=null
-    private var seen:RouteState?=null
+    private var seen:String?=null
     private var since=0L
     private var refresh=Refresh.IDLE
 
@@ -25,7 +25,8 @@ class RouteVoice {
         near!=NearState.NEAR && warnedAt.let { it==null || t-it>=QUIET }
 
     @Synchronized fun next(t:Long,hint:RouteHint,near:NearState):String? {
-        if(hint.state!=seen) { seen=hint.state; since=t }
+        val status=hint.label
+        if(status!=seen) { seen=status; since=t }
         if(hint.refresh==Refresh.UPDATED && refresh!=hint.refresh) told=told.copy(step=-1,phase=0)
         refresh=hint.refresh
         pending=null
@@ -36,10 +37,10 @@ class RouteVoice {
             pending=told.copy(step=turn.index,phase=turn.phase)
             return turn.prompt
         }
-        if(hint.state!=told.state && hint.state!=RouteState.LOCAL && t-since>=2_000_000_000L &&
+        if(status!=told.status && hint.state!=RouteState.LOCAL && t-since>=2_000_000_000L &&
             told.statusAt.let { it==null || t-it>=8_000_000_000L }) {
-            pending=told.copy(state=hint.state,statusAt=t)
-            return hint.state.label
+            pending=told.copy(status=status,statusAt=t)
+            return status
         }
         return null
     }

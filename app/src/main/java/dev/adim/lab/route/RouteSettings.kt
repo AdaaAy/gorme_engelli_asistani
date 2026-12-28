@@ -25,7 +25,7 @@ internal val Routing.title get()=when(this) {
 }
 
 @Composable internal fun GoogleCredit() {
-    Column(Modifier.padding(12.dp)) {
+    Column(Modifier.padding(horizontal=22.dp,vertical=12.dp)) {
         Text(stringResource(R.string.g_credit))
         Text(stringResource(R.string.g_warning))
     }

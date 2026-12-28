@@ -47,6 +47,25 @@ class WalkTrialTest {
             assertNull(RouteVoice().next(s,RouteHint(state,turn=Turn(1,90,3.0)),NearState.WATCH))
     }
 
+    @Test fun routeOutOfViewIsNamedWithItsSide() {
+        fun away(aim:Int?)=RouteHint(RouteState.ALIGN,aim=aim)
+        assertEquals("Rota solunda",away(-90).label)
+        assertEquals("Rota sağında",away(60).label)
+        assertEquals("Rota arkanda",away(-150).label)
+        assertEquals("Rota arkanda",away(180).label)
+        assertEquals(RouteState.ALIGN.label,away(null).label)
+        assertEquals(RouteState.OFF.label,RouteHint(RouteState.OFF,aim=90).label)
+        val v=RouteVoice()
+        assertNull(v.speak(s,away(-90)))
+        assertNull(v.speak(2*s,away(-90),NearState.NEAR))
+        assertEquals("Rota solunda",v.speak(3*s,away(-90)))
+        assertNull(v.speak(6*s,away(-80)))
+        // The user turned too far. The new side is spoken once it is stable and not right after the last sentence.
+        assertNull(v.speak(7*s,away(80)))
+        assertNull(v.speak(10*s,away(80)))
+        assertEquals("Rota sağında",v.speak(11*s,away(80)))
+    }
+
     private fun view(yaw:Double=0.0,x:Float=0f,session:Int=1):View {
         val r=Math.toRadians(yaw)
         val c=cos(r).toFloat()

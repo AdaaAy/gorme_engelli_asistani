@@ -69,7 +69,7 @@ class ReadPageTest {
         ui.runOnIdle { check(left==1) }
     }
     private val cut=PhotoText(listOf(TextBlock(listOf("Eczane"),.5f,.2f,1f,.4f)))
-    private val move="Yazının sağı kesik olabilir. Tableti biraz sağa kaydır."
+    private val move="Yazının sağı kesik olabilir. Telefonu biraz sağa kaydır."
     /** The voice finishes what it says, the tablet is moved, and "Sabit tut." is said. */
     private fun moved() {
         ui.waitForIdle()

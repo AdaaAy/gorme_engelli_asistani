@@ -37,7 +37,7 @@ internal val incidentLabels=mapOf("contact" to "Temas","intervention" to "Müdah
             ui.ground?.takeIf { ui.near!=NearState.BLIND }?.let { Text(it.text,fontSize=19.sp,fontWeight=Bold) }
             if(ui.quiet) Text(stringResource(R.string.low_volume_note),fontWeight=Bold,fontSize=20.sp,color=palette.tertiary)
             if(ui.tooLow) Text(TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=palette.tertiary)
-            Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
+            Text("Telefonu göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
         } else {
             Text(alert?.message ?: "Ölçüm bekleniyor",fontSize=21.sp,fontWeight=Bold,
                 color=if(danger) palette.error else palette.onSurface)

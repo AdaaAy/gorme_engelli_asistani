@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,7 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
 /** One question per screen: where to, which one, start. GPX and the sketch stay in the developer tools. */
 @Composable internal fun RouteSteps(leave:()->Unit,prefs:Preferences,ar:ArStatus,journey:(Trip)->Unit,start:(FootRoute,Boolean)->Unit) {
     val ctx=LocalContext.current
+    val resources=LocalResources.current
     val scope=rememberCoroutineScope()
     val table=remember { BusData.available(ctx) }
     var allowed by remember { mutableStateOf(hasGpsPermission(ctx)) }
@@ -53,7 +55,7 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
         problem=null
         job=scope.launch {
             try { block() } catch(e:CancellationException) { throw e }
-            catch(e:RouteProblem) { problem=ctx.getString(e.notice) }
+            catch(e:RouteProblem) { problem=resources.getString(e.notice) }
             catch(e:Exception) { problem=(e as? IllegalArgumentException ?: e as? IllegalStateException)?.message?.takeIf { it.length<100 } ?: failed }
             finally { job=null }
         }

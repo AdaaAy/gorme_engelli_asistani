@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="prototype_stop_scan">Bekle. Tableti yavaşça yana kaydır.</string>
+    <string name="prototype_stop_scan">Bekle. Telefonu yavaşça yana kaydır.</string>
+    <string name="app_name">Adım</string>
     <string name="prototype_live_description">PP Vistas · SANPO 9 + dikey 10. Segmentasyon ve derinlik ölçümü. Kaçınma yönleri kapalıdır.</string>
     <string name="prototype_model">Zemin: PP Vistas · Nesne: YOLO26n</string>
     <string name="prototype_safety">Kaçınma yönü ve mesafe anonsu doğrulama tamamlanana kadar kapalıdır. Kaldırım maskesi geçiş izni değildir.</string>
@@ -19,7 +20,7 @@
     <string name="face_near">Engel yakın</string>
     <string name="face_stop">Dur</string>
     <string name="face_blind">Göremiyorum</string>
-    <string name="note_preparing">Tableti yavaşça yana kaydır. Yalnız döndürmek yetmez.</string>
+    <string name="note_preparing">Telefonu yavaşça yana kaydır. Yalnız döndürmek yetmez.</string>
     <string name="note_stop">Önünde engel var</string>
     <string name="note_near">Bip sıklaştıkça engel daha yakın.</string>
     <string name="silence_note">Sessizlik, yolun boş olduğunu göstermez.</string>
@@ -47,8 +48,8 @@
     <string name="accept">Anladım, kabul ediyorum</string>
     <string name="close">Kapat</string>
     <string name="step_of">%1$d / %2$d</string>
-    <string name="intro_hold">Tableti göğsünde tut</string>
-    <string name="intro_hold_text">Dik tut, arka kamera önünü görsün. Başlarken tableti yavaşça yana kaydır. Yalnız döndürmek yetmez.</string>
+    <string name="intro_hold">Telefonu göğsünde tut</string>
+    <string name="intro_hold_text">Dik tut, arka kamera önünü görsün. Başlarken telefonu yavaşça yana kaydır. Yalnız döndürmek yetmez.</string>
     <string name="intro_sounds">İki sesi tanı</string>
     <string name="intro_sounds_text">Yaklaşık bir buçuk metre içinde bir şey varsa bip duyarsın. Yaklaştıkça bip sıklaşır. Bir metre kadar kalınca uygulama \"Dur\" der. Kalın iki ses, önünü göremediği anlamına gelir.</string>
     <string name="hear_beep">Bip sesini dinle</string>

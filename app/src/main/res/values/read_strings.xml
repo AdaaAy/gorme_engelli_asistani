@@ -1,7 +1,7 @@
 <resources>
     <string name="read">Yazı oku</string>
     <string name="read_note">Tabela, kutu veya kâğıt.</string>
-    <string name="read_intro">Dur ve tableti yazıya doğru tut. Sonra alttaki sarı alana dokun. Bu ekranda engel uyarısı yok.</string>
+    <string name="read_intro">Dur ve telefonu yazıya doğru tut. Sonra alttaki sarı alana dokun. Bu ekranda engel uyarısı yok.</string>
     <string name="read_now">Yazıyı oku</string>
     <string name="read_busy">Okunuyor…</string>
     <string name="read_hold">Sabit tut.</string>
@@ -9,10 +9,10 @@
     <string name="read_none">Yazı bulamadım. Biraz uzaklaş veya yaklaş, sonra yeniden dene.</string>
     <string name="read_dark">Çok karanlık. Işığı aç ve yeniden dene.</string>
     <string name="read_failed">Fotoğraf okunamadı. Yeniden dene.</string>
-    <string name="read_left">Yazının solu kesik olabilir. Tableti biraz sola kaydır.</string>
-    <string name="read_right">Yazının sağı kesik olabilir. Tableti biraz sağa kaydır.</string>
-    <string name="read_up">Yazının üstü kesik olabilir. Tableti biraz yukarı kaldır.</string>
-    <string name="read_down">Yazının altı kesik olabilir. Tableti biraz aşağı indir.</string>
+    <string name="read_left">Yazının solu kesik olabilir. Telefonu biraz sola kaydır.</string>
+    <string name="read_right">Yazının sağı kesik olabilir. Telefonu biraz sağa kaydır.</string>
+    <string name="read_up">Yazının üstü kesik olabilir. Telefonu biraz yukarı kaldır.</string>
+    <string name="read_down">Yazının altı kesik olabilir. Telefonu biraz aşağı indir.</string>
     <string name="read_back">Yazı görüntüye sığmamış olabilir. Biraz uzaklaş.</string>
     <string name="read_again">Tekrar oku</string>
     <string name="read_anyway">Beklemeden oku</string>
