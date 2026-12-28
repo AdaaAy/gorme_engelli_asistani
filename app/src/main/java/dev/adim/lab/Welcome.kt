@@ -46,7 +46,9 @@ internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=V
     /** Only the end of the newest text counts as done. */
     private var turn=0
     private var tts:TextToSpeech?=null
+    val speaking get()=tts?.isSpeaking==true
     init {
+        open.add(this)
         tts=speechEngine(ctx,choice) { status ->
             val engine=tts
             val voice=if(status==TextToSpeech.SUCCESS) runCatching { engine?.let { turkish(it,choice.name) } }.getOrNull() else null
@@ -81,7 +83,12 @@ internal class Reader(ctx:Context,private val rate:Float=1f,choice:VoiceChoice=V
     /** A long text goes in parts, because engines limit the length of one. */
     fun sayAll(parts:List<ReadText>):Boolean { if(ready) now(parts) else waiting=parts; return ready }
     fun stop() { waiting=null; tts?.stop() }
-    override fun close() { waiting=null; tts?.shutdown(); tts=null }
+    override fun close() { open.remove(this); waiting=null; tts?.shutdown(); tts=null }
+    companion object {
+        private val open=java.util.concurrent.CopyOnWriteArraySet<Reader>()
+        /** True while the app itself talks, so that it does not listen to itself. */
+        val anySpeaking get()=open.any { it.speaking }
+    }
 }
 
 /** First launch, and later from the settings. [accept] is null when it was accepted before. */

@@ -54,6 +54,8 @@ class ReadPageTest {
         ui.waitForIdle()
     }
     private fun tts()=shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+    /** What was spoken, without the sentence that names the next step. */
+    private fun read()=tts().spokenTextList.filterNot { it.startsWith("Yeni yazı için") }
     private fun answer(text:PhotoText) { ui.runOnIdle { camera.found!!(text) }; ui.waitForIdle() }
 
     @Test fun aPhotoIsShownAndSpoken() {
@@ -85,7 +87,7 @@ class ReadPageTest {
         moved()
         check(camera.photos==2)
         answer(sign)
-        check(tts().spokenTextList.last()=="dikkat Kaygan zemin.")
+        check(read().last()=="dikkat Kaygan zemin.")
         moved()
         check(camera.photos==2)
     }
@@ -95,7 +97,7 @@ class ReadPageTest {
         repeat(2) { answer(cut); moved() }
         check(camera.photos==3)
         answer(cut)
-        check(tts().spokenTextList.takeLast(2)==listOf("Eczane.",move))
+        check(read().takeLast(2)==listOf("Eczane.",move))
         moved()
         check(camera.photos==3)
     }

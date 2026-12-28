@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -80,15 +82,18 @@ private fun tip(r:Reframe)=when(r) {
         status=R.string.read_check
         if(mute) return
         speaking=true
+        // After the text the next step is said, not tapped.
+        after={ say(R.string.read_next) {} }
         reader.sayAll(Reading.parts(text)+listOfNotNull(advice?.let { ReadText(resources.getString(it)) }))
     }
     lateinit var take:()->Unit
     // An earlier photo with a cut text is still better than nothing.
-    fun failed(e:Throwable) { Log.e("AdimLab","Reading",e); busy=false; if(text.isNotEmpty()) speak() else tell(R.string.read_failed) }
+    fun failed(e:Throwable) { Log.e("AdimLab","Reading",e); busy=false; if(text.isNotEmpty()) speak() else { tell(R.string.read_failed) } }
     fun found(seen:PhotoText) {
         busy=false
         val new=Reading.paragraphs(seen.blocks)
-        if(new.isEmpty()) { if(text.isNotEmpty()) speak() else tell(if(seen.dark) R.string.read_dark else R.string.read_none); return }
+        if(new.isEmpty()) { if(text.isNotEmpty()) speak() else { val why=if(seen.dark) R.string.read_dark else R.string.read_none; tell(why) }
+            return }
         text=new
         val move=Reading.reframe(seen.blocks)?.let(::tip)
         advice=move
@@ -116,16 +121,32 @@ private fun tip(r:Reframe)=when(r) {
         take()
     }
 
+    fun hush() { after=null; guiding=false; photo[0]++; busy=false; reader.stop(); speaking=false }
+    // One word ends it: the first time the reading, then the page.
+    for(word in listOf("dur","durdur","sus","sustur","yeter","kapat","çık","okumayı durdur","yazı okumayı durdur","yazı okumayı kapat",
+        "yazı okuma modunu durdur","yazı okuma modunu kapat")) Sayable(word,
+        over={ if(speaking) text.joinToString(" ") { it.text } else null }) {
+        if(speaking || guiding || busy) { hush(); say(R.string.read_stopped) {} } else leave()
+    }
+
     DisposableEffect(Unit) {
         view.keepScreenOn=true
         onDispose { view.keepScreenOn=false; reader.close() }
     }
-    LaunchedEffect(allowed) { if(allowed) tell(R.string.read_intro) else permission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(allowed) {
+        if(allowed) { tell(R.string.read_intro) }
+        else permission.launch(Manifest.permission.CAMERA)
+    }
+    // Nothing may talk into the microphone.
+    val heardBefore=remember { Commands.asked }
+    LaunchedEffect(Commands.asked) { if(Commands.asked!=heardBefore) { after=null; reader.stop(); speaking=false } }
     // A text must not go on, or start, after the app was left.
     LifecycleResumeEffect(Unit) { onPauseOrDispose { photo[0]++; after=null; guiding=false; reader.stop(); speaking=false; busy=false } }
 
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // A word can be missed over the reading, so a touch anywhere on the picture stops it too.
+        val silence=if(speaking) Modifier.pointerInput(Unit) { detectTapGestures { hush() } } else Modifier
+        Box(Modifier.weight(1f).fillMaxWidth().then(silence)) {
             if(allowed) {
                 val preview=remember { PreviewView(ctx).apply { implementationMode=PreviewView.ImplementationMode.COMPATIBLE } }
                 DisposableEffect(owner) {
@@ -146,6 +167,8 @@ private fun tip(r:Reframe)=when(r) {
         if(allowed) Body(stringResource(status),Modifier.fillMaxWidth().padding(horizontal=24.dp,vertical=12.dp)
             .semantics { if(text.isEmpty() && !guiding) liveRegion=LiveRegionMode.Polite })
         if(mute) Body(stringResource(R.string.read_mute),Modifier.padding(horizontal=24.dp).padding(bottom=12.dp),tactile)
+        // "Oku" alone always means a new photo.
+        if(allowed) Sayable("oku",!busy && camera!=null,run=::shoot)
         if(allowed) Zone(stringResource(if(busy) R.string.read_busy else R.string.read_now),filled=true,enabled=!busy && camera!=null,min=150.dp,go=::shoot)
         else Zone(stringResource(R.string.read_allow),filled=true,min=150.dp) { permission.launch(Manifest.permission.CAMERA) }
         if(text.isNotEmpty() && !mute) Zone(stringResource(if(guiding) R.string.read_anyway else if(speaking) R.string.read_stop else R.string.read_again),min=96.dp) {

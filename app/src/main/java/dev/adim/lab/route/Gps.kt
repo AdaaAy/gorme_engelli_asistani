@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.hardware.*
 import android.location.*
+import android.os.Build
 import android.os.Bundle
 import android.os.Looper
 import dev.adim.core.*
@@ -31,6 +32,16 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     private var refresh=Refresh.IDLE
     private var refreshedAt=0L
     private val fusion=HeadingFusion()
+    private val lookup=route?.takeIf { it.crossingsAt==null }?.let { wanted ->
+        Executors.newSingleThreadExecutor().also { pool ->
+            pool.execute {
+                runCatching { CrossingService.fetch(wanted.line) }
+                    .onSuccess { wanted.crossingsAt=it; wanted.crossingsFailed=false }
+                    .onFailure { wanted.crossingsFailed=true }
+            }
+            pool.shutdown()
+        }
+    }
     fun pose(p:Odom) { fusion.pose(p) }
     fun trackingLost() {
         fusion.clear()
@@ -39,6 +50,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     fun observe(branch:Branch?,now:Long) { tracker?.observe(branch,now) }
     @Volatile private var fix:Fix?=null
     @Volatile private var heading:Heading?=null
+    @Volatile private var moving:Location?=null
     @Volatile private var denied=true
     private var closed=false
     private var declination=0f
@@ -65,9 +77,10 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
             location.altitude.toFloat(),System.currentTimeMillis()).declination
         val sample=Fix(Geo(location.latitude,location.longitude),location.accuracy,t)
         fix=sample
+        moving=location.takeIf { it.hasBearing() && it.hasSpeed() }
         report(sample)
     }
-    override fun onProviderDisabled(provider:String) { denied=true; fix=null; heading=null; report(null) }
+    override fun onProviderDisabled(provider:String) { denied=true; fix=null; heading=null; moving=null; report(null) }
     override fun onProviderEnabled(provider:String) { denied=false }
     @Deprecated("Android compatibility") override fun onStatusChanged(provider:String?,status:Int,extras:Bundle?) {}
     override fun onAccuracyChanged(sensor:Sensor?,accuracy:Int) {
@@ -75,7 +88,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     }
     override fun onSensorChanged(e:SensorEvent) {
         if(closed || fix==null || e.accuracy<SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ||
-            (e.values.size>=5 && e.values[4] !in 0f.. .35f)) { heading=null; return }
+            (e.values.size>=5 && e.values[4]>.35f)) { heading=null; return } // -1: the device gives no error estimate
         SensorManager.getRotationMatrixFromVector(rotation,e.values)
         // The rear camera faces -Z in device coordinates. Android world axes are east/north/up.
         val east=-rotation[2].toDouble()
@@ -88,7 +101,11 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         val f=fix
         if(f!=null && f.usable(t)) fusion.match(f)
         val fitted=fusion.heading(t)
-        val direction=fitted ?: heading
+        // A tablet held flat or a disturbed magnet sensor gives no compass heading; walking still gives one.
+        val course=moving?.let { courseHeading(it.bearing,it.speed,
+            if(Build.VERSION.SDK_INT>=26 && it.hasBearingAccuracy()) it.bearingAccuracyDegrees else null,
+            it.elapsedRealtimeNanos,t) }
+        val direction=fitted ?: heading ?: course
         var hint=tracker?.hint(t,f,direction,fusion.travel(t,f)) ?: RouteHint(RouteState.FIX)
         val pending=request
         if(pending!=null && pending.isDone) {
@@ -115,6 +132,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         closed=true
         request?.cancel(true)
         worker?.shutdownNow()
+        lookup?.shutdownNow()
         runCatching { lm.removeUpdates(this) }
         sm.unregisterListener(this)
         fix=null

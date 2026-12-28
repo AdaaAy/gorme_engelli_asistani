@@ -95,6 +95,7 @@ private fun DrawScope.dots(color:Color,cells:Int,fill:Float) {
 @Composable internal fun Zone(title:String,modifier:Modifier=Modifier,note:String?=null,filled:Boolean=false,enabled:Boolean=true,
                               min:Dp=120.dp,live:Boolean=false,mark:(@Composable BoxScope.()->Unit)?=null,go:()->Unit) {
     val fg=if(filled) ink else tactile
+    Sayable(title,enabled,run=go)
     Row(modifier.fillMaxWidth().background(if(filled) tactile else ink)
         .clickable(enabled=enabled,role=Role.Button,onClick=go)
         .semantics(mergeDescendants=true) { if(live) liveRegion=LiveRegionMode.Polite }

@@ -23,8 +23,8 @@ android {
         applicationId = "dev.adim.lab"
         minSdk = 28
         targetSdk = 36
-        versionCode = 44
-        versionName = "0.16.2"
+        versionCode = 50
+        versionName = "0.18.2"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         buildConfigField("String", "ROUTES_KEY", "\"$routesKey\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

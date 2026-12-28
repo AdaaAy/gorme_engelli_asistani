@@ -26,7 +26,7 @@ import kotlinx.coroutines.*
 import kotlin.math.roundToInt
 
 @Composable internal fun JourneyScreen(trip:Trip,prefs:Preferences,ar:ArStatus,error:String?,
-                                       change:(Trip)->Unit,finish:()->Unit,launchWalk:(FootRoute)->Unit) {
+                                       change:(Trip)->Unit,finish:()->Unit,auto:Boolean,started:()->Unit,launchWalk:(FootRoute)->Unit) {
     val ctx=LocalContext.current
     var replan by remember(trip) { mutableStateOf<Geo?>(null) }
     val from=replan
@@ -59,7 +59,7 @@ import kotlin.math.roundToInt
                 if(trip.index>0) Body(stringResource(R.string.bus_change))
             }
             when(trip.leg) {
-                Leg.TO_STOP,Leg.LAST_WALK,Leg.GPS_WALK -> WalkLeg(trip,ar,prefs,launchWalk,change,finish) { replan=it }
+                Leg.TO_STOP,Leg.LAST_WALK,Leg.GPS_WALK -> WalkLeg(trip,ar,prefs,auto,started,launchWalk,change,finish) { replan=it }
                 Leg.WAIT -> if(vehicle!=null) VehicleWait(trip,prefs,change) { replan=it }
                     else Waiting(trip,prefs,change) { replan=it }
                 Leg.RIDE -> if(vehicle!=null) VehicleRide(trip,prefs,change) else OnBus(trip,prefs,change)
@@ -70,7 +70,7 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable private fun WalkLeg(trip:Trip,ar:ArStatus,prefs:Preferences,launchWalk:(FootRoute)->Unit,
+@Composable private fun WalkLeg(trip:Trip,ar:ArStatus,prefs:Preferences,auto:Boolean,started:()->Unit,launchWalk:(FootRoute)->Unit,
                                 change:(Trip)->Unit,finish:()->Unit,replan:(Geo)->Unit) {
     val ctx=LocalContext.current
     val stop=trip.leg==Leg.TO_STOP
@@ -171,6 +171,11 @@ import kotlin.math.roundToInt
             Body(hint.turn?.takeIf { hint.state==RouteState.FOLLOW }?.prompt ?: hint.label)
             hint.remaining?.let { Body(stringResource(R.string.route_left,it)) }
         } else if(walk!=null && here!=null && here.point.distance(walk.line.first())<=25) {
+            // Once for each walking leg, and never where the path or the boarding point still has to be checked.
+            if(auto && !exitUnknown && !trip.checkBoard && note==null) LaunchedEffect(Unit) {
+                started()
+                if(ar!=ArStatus.CAMERA) launchWalk(walk) else active=true
+            }
             Body(stringResource(R.string.route_summary,if(note!=null) stringResource(R.string.bus_map_end) else label,walk.length.roundToInt()))
             if(ar!=ArStatus.CAMERA) Zone(stringResource(R.string.bus_ar_walk),note=stringResource(R.string.bus_ar_return),
                 filled=true) { launchWalk(walk) }
@@ -290,12 +295,12 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable internal fun ConfirmTravel(text:String,prefs:Preferences,allowed:Boolean,back:()->Unit,yes:()->Unit) {
+@Composable internal fun ConfirmTravel(text:String,prefs:Preferences,allowed:Boolean,back:()->Unit,spoken:String=text,yes:()->Unit) {
     var done by remember { mutableStateOf(false) }
     val currentAllowed by rememberUpdatedState(allowed)
     val action by rememberUpdatedState(yes)
     if(!done && prefs.ask && prefs.speech && allowed)
-        AskWalk(prefs.rate,{ done=true },text,back) { if(currentAllowed) action() }
+        AskWalk(prefs.rate,{ done=true },spoken,back) { if(currentAllowed) action() }
     AlertDialog(onDismissRequest=back,text={ Text(text,Modifier.verticalScroll(rememberScrollState())) },confirmButton={
         TextButton(enabled=allowed,onClick=yes,modifier=Modifier.heightIn(min=52.dp)) { Text(stringResource(R.string.bus_confirm)) }
     },dismissButton={TextButton(onClick=back,modifier=Modifier.heightIn(min=52.dp)) { Text(stringResource(R.string.bus_cancel)) }})

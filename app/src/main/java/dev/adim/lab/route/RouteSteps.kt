@@ -50,6 +50,14 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
     var job by remember { mutableStateOf<Job?>(null) }
     val failed=stringResource(R.string.route_failed); val none=stringResource(R.string.route_none)
     val denied=stringResource(R.string.gps_denied); val off=stringResource(R.string.gps_off); val prompt=stringResource(R.string.say_prompt); val noSpeech=stringResource(R.string.no_dictation)
+    // By voice: where to, then "buraya mı?" for one result at a time, then the walk starts by itself.
+    val voice=prefs.ask && prefs.speech
+    var listened by remember { mutableStateOf(false) }
+    var misses by remember { mutableIntStateOf(0) }
+    var choice by remember { mutableIntStateOf(0) }
+    var walking by remember { mutableStateOf(false) }
+    val where=stringResource(R.string.ask_target)
+    var question by remember { mutableStateOf(where) }
     fun work(block:suspend ()->Unit) {
         if(job!=null) return
         problem=null
@@ -66,7 +74,31 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
             if(local) BusData.places(ctx,text,user)
             else destinations(ctx,text)
         }
-        if(found.isEmpty()) problem=none else { stopsOnly=local; results=found }
+        if(found.isEmpty()) problem=none else { stopsOnly=local; choice=0; results=found }
+    }
+    fun choose(place:Destination) {
+        val origin=fix?.takeIf { it.usable(now()) }
+        if(origin!=null) work {
+            fallback=null
+            val found=try {
+                val result=withContext(Dispatchers.IO) {
+                    plan(prefs.routing,{RouteAccess.walk(origin.point,place.point)},
+                        {FootService.fetch(origin.point,place.point)})
+                }
+                fallback=result.fallback
+                result.result
+            }
+            catch(e:CancellationException) { throw e }
+            catch(e:Exception) {
+                if(!prefs.routing.transit || !offerTransit(origin.point.distance(place.point))) throw e
+                fallback=(e as? RouteProblem)?.notice
+                null
+            }
+            originPoint=origin.point
+            target=place
+            route=found
+            offer=prefs.routing.transit && (found==null || offerTransit(found.length))
+        }
     }
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         allowed=hasGpsPermission(ctx)
@@ -85,6 +117,19 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
         LaunchedEffect(Unit) { while(isActive) { ticks=now(); delay(500) } }
     }
     val here=fix?.takeIf { it.usable(ticks) }
+    LaunchedEffect(job,problem) {
+        val failure=problem
+        if(voice && listened && job==null && failure!=null && results.isEmpty() && route==null && misses<2) {
+            misses++
+            question=failure+" "+where
+            query=""
+            problem=null
+            listened=false
+        }
+    }
+    fun begin(path:FootRoute) {
+        if(ar==ArStatus.CAMERA) journey(Trip(requireNotNull(target),null,Leg.GPS_WALK,path=path)) else start(path,reroute)
+    }
     if(offer) {
         BusOffer(requireNotNull(originPoint),requireNotNull(target),route,prefs,
             decline={ offer=false; if(route==null) target=null },choose=journey,walkFallback=fallback)
@@ -118,6 +163,10 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
                 }
             }
             RouteStep.ASK -> {
+                if(voice && !listened && query.isBlank() && job==null) AskPlace(prefs.rate,question) { text ->
+                    listened=true
+                    if(text!=null) { query=text.take(180); search(query) }
+                }
                 Zone(stringResource(R.string.say_target),filled=true,min=170.dp,enabled=job==null) {
                     runCatching { dictation.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -133,33 +182,17 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
             RouteStep.PICK -> {
                 if(stopsOnly) Body(stringResource(R.string.bus_stop_results),pad)
                 Body(stringResource(if(prefs.routing.network) R.string.g_consent else R.string.pick_notice),pad)
-                if(prefs.speech && job==null) Announce(results.joinToString(". ") { it.title },prefs)
+                if(voice && here!=null && job==null && problem==null) results.getOrNull(choice)?.let { place ->
+                    val name=place.title.split(",").take(3).joinToString(",")
+                    key(choice,place) {
+                        AskWalk(prefs.rate,{},stringResource(R.string.ask_here,name),decline={
+                            if(choice<results.lastIndex) choice++ else { results=emptyList(); query=""; question=where; listened=false }
+                        }) { choose(place) }
+                    }
+                } else if(prefs.speech && job==null) Announce(problem ?: results.joinToString(". ") { it.title },prefs)
                 Column { for(place in results) {
                     Line()
-                    Zone(place.title,enabled=here!=null && job==null) {
-                        val origin=fix?.takeIf { it.usable(now()) }
-                        if(origin!=null) work {
-                            fallback=null
-                            val found=try {
-                                val result=withContext(Dispatchers.IO) {
-                                    plan(prefs.routing,{RouteAccess.walk(origin.point,place.point)},
-                                        {FootService.fetch(origin.point,place.point)})
-                                }
-                                fallback=result.fallback
-                                result.result
-                            }
-                            catch(e:CancellationException) { throw e }
-                            catch(e:Exception) {
-                                if(!prefs.routing.transit || !offerTransit(origin.point.distance(place.point))) throw e
-                                fallback=(e as? RouteProblem)?.notice
-                                null
-                            }
-                            originPoint=origin.point
-                            target=place
-                            route=found
-                            offer=prefs.routing.transit && (found==null || offerTransit(found.length))
-                        }
-                    }
+                    Zone(place.title,enabled=here!=null && job==null) { choose(place) }
                 } }
             }
             RouteStep.READY -> route?.let { path ->
@@ -178,6 +211,10 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
                     Announce(warning,prefs)
                 }
                 if(here!=null && !near) Body(stringResource(R.string.route_far),pad)
+                // Like a car navigator: once the route starts where the user stands, no further tap is asked for.
+                LaunchedEffect(near,path) {
+                    if(near && !path.partial && !walking) { walking=true; begin(path) }
+                }
                 if(prefs.routing.transit && offerTransit(path.length))
                     Zone(stringResource(if(prefs.routing.network) R.string.g_options else R.string.bus_options),min=84.dp) { offer=true }
                 if(ar==ArStatus.CAMERA) {
