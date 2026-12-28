@@ -26,7 +26,7 @@ class TiltGuide {
     @Synchronized fun spoken(t:Long) { spokenAt=t }
 
     companion object {
-        const val MESSAGE="Tableti biraz kaldır"
+        const val MESSAGE="Telefonu biraz kaldır"
         const val LIMIT=50f
         const val RELEASE=45f
         private const val HOLD=1_000_000_000L

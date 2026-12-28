@@ -231,7 +231,7 @@ class DashboardTest {
         var start:FieldOptions?=null; var selected:Model?=null; var stored:Preferences?=null
         simulated(ArStatus.READY,Preferences(),saved={ stored=it }) { m,ar,_,record,o -> check(ar && !record); start=o; selected=m }
         ui.onNodeWithText("Yürü").assertDoesNotExist()
-        for((i,title) in listOf("Tableti göğsünde tut","İki sesi tanı","Sessizlik güven değildir").withIndex()) {
+        for((i,title) in listOf("Telefonu göğsünde tut","İki sesi tanı","Sessizlik güven değildir").withIndex()) {
             ui.onNodeWithText(title).assertExists()
             capture("welcome$i")
             ui.onNodeWithText("Devam").performClick()
@@ -408,9 +408,9 @@ class DashboardTest {
         ui.onNodeWithText(dev.adim.core.NearGuard.PREPARING).assertExists()
         ui.onNodeWithText("Yön yok").assertDoesNotExist()
         ui.runOnIdle { data.value=data.value.copy(elapsed=6) }
-        ui.onNodeWithText("Bekle. Tableti yavaşça yana kaydır.").assertExists()
+        ui.onNodeWithText("Bekle. Telefonu yavaşça yana kaydır.").assertExists()
         ui.runOnIdle { data.value=data.value.copy(nearReady=true,near=dev.adim.core.NearState.BLIND) }
-        ui.onNodeWithText("Bekle. Tableti yavaşça yana kaydır.").assertExists()
+        ui.onNodeWithText("Bekle. Telefonu yavaşça yana kaydır.").assertExists()
         ui.runOnIdle { data.value=data.value.copy(near=dev.adim.core.NearState.NEAR,nearStop=true) }
         ui.onNodeWithText("Dur. Önünde engel var").assertExists()
         ui.onNodeWithText(Risk.STALE.text).assertDoesNotExist()

@@ -258,7 +258,7 @@ internal fun QuickStart(lab:Lab, ui:Ui, live:StartLive,prefs:Preferences,save:(P
             if(ui.scanTest) ScanPanel(ui.scan,mark)
             if(ui.pairDepth) PlacePanel(ui.pairStatus,mark)
             if(ui.tooLow) Text(dev.adim.core.TiltGuide.MESSAGE,fontWeight=Bold,fontSize=20.sp,color=colors.tertiary)
-            Text("Tableti göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
+            Text("Telefonu göğüs hizasında tut. Başlangıçta 20–30 cm yana kaydır, yalnız döndürme.")
             ui.feedback?.let { Text(it,color=colors.onSurfaceVariant) }
             Preview(ui,false) {}
             DiagnosticsPanel(ui)
