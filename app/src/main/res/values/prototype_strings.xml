@@ -1,11 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<<<<<<< HEAD
     <string name="prototype_stop_scan">Bekle. Telefonu yavaşça yana kaydır.</string>
-=======
     <string name="app_name">Adım</string>
-    <string name="prototype_stop_scan">Bekle. Tableti yavaşça yana kaydır.</string>
->>>>>>> origin/claude/adim-logo
     <string name="prototype_live_description">PP Vistas · SANPO 9 + dikey 10. Segmentasyon ve derinlik ölçümü. Kaçınma yönleri kapalıdır.</string>
     <string name="prototype_model">Zemin: PP Vistas · Nesne: YOLO26n</string>
     <string name="prototype_safety">Kaçınma yönü ve mesafe anonsu doğrulama tamamlanana kadar kapalıdır. Kaldırım maskesi geçiş izni değildir.</string>
