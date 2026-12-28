@@ -27,6 +27,13 @@ class WalkTrialTest {
         assertEquals("Rota başladı. Yaklaşık 300 metre.",RouteVoice().speak(s,far.copy(state=RouteState.COMPASS)))
         assertNull(RouteVoice().speak(s,far.copy(state=RouteState.OFF)))
     }
+    @Test fun walkingGivesADirectionWhenTheCompassCannot() {
+        assertEquals(Heading(90.0,3*s),courseHeading(90f,1.2f,10f,2*s,3*s))
+        assertEquals(Heading(90.0,3*s),courseHeading(90f,1.2f,null,2*s,3*s))
+        assertNull(courseHeading(90f,.3f,10f,2*s,3*s))
+        assertNull(courseHeading(90f,1.2f,60f,2*s,3*s))
+        assertNull(courseHeading(90f,1.2f,10f,s,5*s))
+    }
     @Test fun warningSilencesRouteAndTheTurnComesBack() {
         val v=RouteVoice()
         assertNull(v.next(s,follow(11.0),NearState.NEAR))

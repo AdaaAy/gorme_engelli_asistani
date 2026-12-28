@@ -14,8 +14,12 @@ data class Fix(val point:Geo,val accuracy:Float,val time:Long) {
     fun usable(now:Long)=accuracy>0 && accuracy<=12f && now-time in 0L..4_000_000_000L
 }
 data class Heading(val degrees:Double,val time:Long)
+/** Walking direction from GPS movement, for when the compass cannot be trusted. It says nothing while standing. */
+fun courseHeading(degrees:Float,speed:Float,error:Float?,time:Long,now:Long):Heading? =
+    if(!degrees.isFinite() || !(speed>=.7f) || error!=null && !(error<=35f) || now-time !in 0L..2_500_000_000L) null
+    else Heading(degrees.toDouble(),now)
 enum class RouteState(val label:String) {
-    LOCAL("Yerel deney"), FIX("Güncel ve hassas GPS bekleniyor"), COMPASS("Pusula doğrulanamadı"),
+    LOCAL("Yerel deney"), FIX("Güncel ve hassas GPS bekleniyor"), COMPASS("Yön bekleniyor. Yürüdükçe belirlenir."),
     FOLLOW("Rota izleniyor"), OFF("Rotadan uzaklaşıldı"), ARRIVAL("Hedef yakınında"),
     PATH_END("Haritadaki yol bitti. Hedefe kalan bölüm için tarif yok."),
     ALIGN("Rota görüş alanı dışında"), LOST("Konum tutarsız"), DENIED("Konum izni veya GPS kapalı")
