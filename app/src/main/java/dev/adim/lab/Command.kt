@@ -66,6 +66,7 @@ internal object Commands {
         val scope=MainScope()
         scope.launch {
             var quiet=0
+            var misses=0
             var ear:Ear?=null
             var busy=false
             try {
@@ -77,7 +78,11 @@ internal object Commands {
                         ear?.close()
                         busy=true
                         ear=Ear(ctx,question=false) { heard ->
-                            busy=false; quiet=0
+                            busy=false
+                            // Unheard speech waits longer before the next try, so the recogniser is not restarted without end.
+                            misses=if(heard.isEmpty()) minOf(misses+1,4) else 0
+                            quiet=-3*misses
+                            if(heard.isEmpty()) android.util.Log.i("AdimLab","Voice: nothing heard ($misses)")
                             val said=heard.firstOrNull().orEmpty().trim()
                             val named=said.startsWith("adım",ignoreCase=true)
                             if(said.isNotEmpty()) run(if(named) said.drop(4) else said,if(named) 1 else 3)

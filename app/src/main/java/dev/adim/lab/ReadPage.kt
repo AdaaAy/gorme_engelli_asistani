@@ -8,6 +8,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -119,6 +121,13 @@ private fun tip(r:Reframe)=when(r) {
         take()
     }
 
+    fun hush() { after=null; guiding=false; photo[0]++; busy=false; reader.stop(); speaking=false }
+    // One word ends it: the first time the reading, then the page.
+    for(word in listOf("dur","durdur","sus","sustur","kapat","çık","okumayı durdur","yazı okumayı durdur","yazı okumayı kapat",
+        "yazı okuma modunu durdur","yazı okuma modunu kapat")) Sayable(word) {
+        if(speaking || guiding || busy) { hush(); say(R.string.read_stopped) {} } else leave()
+    }
+
     DisposableEffect(Unit) {
         view.keepScreenOn=true
         onDispose { view.keepScreenOn=false; reader.close() }
@@ -134,7 +143,9 @@ private fun tip(r:Reframe)=when(r) {
     LifecycleResumeEffect(Unit) { onPauseOrDispose { photo[0]++; after=null; guiding=false; reader.stop(); speaking=false; busy=false } }
 
     Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        // While the app talks it cannot listen, so a touch anywhere on the picture stops it.
+        val silence=if(speaking) Modifier.pointerInput(Unit) { detectTapGestures { hush() } } else Modifier
+        Box(Modifier.weight(1f).fillMaxWidth().then(silence)) {
             if(allowed) {
                 val preview=remember { PreviewView(ctx).apply { implementationMode=PreviewView.ImplementationMode.COMPATIBLE } }
                 DisposableEffect(owner) {

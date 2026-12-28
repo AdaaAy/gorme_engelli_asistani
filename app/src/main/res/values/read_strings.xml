@@ -21,4 +21,5 @@
     <string name="read_permission">Yazı okumak için kamera izni gerekli. İzin penceresi açılmazsa Android Ayarları\'ndan ver.</string>
     <string name="read_allow">Kameraya izin ver</string>
     <string name="read_next">Yeni yazı için oku, yeniden dinlemek için tekrar, çıkmak için ana ekran de.</string>
+    <string name="read_stopped">Durdu. Çıkmak için kapat de.</string>
 </resources>
