@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -35,7 +36,7 @@ internal fun VehicleLeg.description(ctx:Context):String {
     val ctx=LocalContext.current
     var confirm by remember(routes) { mutableStateOf<TransitRoute?>(null) }
     GoogleCredit()
-    Body(stringResource(R.string.g_estimates))
+    Body(stringResource(R.string.g_estimates),Modifier.padding(horizontal=22.dp,vertical=8.dp))
     for((i,route) in routes.withIndex()) {
         val label=route.vehicles.joinToString(" → ") { it.title() }
         val summary=buildList {
@@ -62,7 +63,7 @@ internal fun VehicleLeg.description(ctx:Context):String {
             choose(Trip.start(target,route))
         }
         val agencies=route.vehicles.flatMap { it.agencies }.distinct().filter(String::isNotBlank)
-        if(agencies.isNotEmpty()) Body(agencies.joinToString("\n"))
+        if(agencies.isNotEmpty()) Body(agencies.joinToString("\n"),Modifier.padding(horizontal=22.dp))
         Line()
     }
 }
