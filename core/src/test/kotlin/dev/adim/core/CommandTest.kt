@@ -11,4 +11,11 @@ class CommandTest {
         assertEquals(0,matches("bitirme","Bitir"))
         assertEquals(0,matches("","Bitir"))
     }
+
+    @Test fun aStopWordCountsOverTheReadingUnlessTheTextHoldsIt() {
+        assertTrue(saidOver("bugün hava güzel dur","dur","Bugün hava güzel."))
+        assertFalse(saidOver("sonraki durak","dur","Sonraki durak."))
+        assertFalse(saidOver("lütfen dur","dur","Lütfen dur."))
+        assertFalse(saidOver("yazı okumayı durdur","yazı okumayı durdur",""))
+    }
 }

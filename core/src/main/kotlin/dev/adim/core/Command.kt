@@ -17,3 +17,12 @@ fun matches(heard:String,label:String):Int {
         else -> 0
     }
 }
+
+/**
+ * Whether [word] was said over the app's own reading. The microphone then hears the reading too, so the word counts
+ * anywhere in [heard], but never when the text being read holds it.
+ */
+fun saidOver(heard:String,word:String,reading:String):Boolean {
+    val name=words(word).singleOrNull() ?: return false
+    return name in words(heard) && name !in words(reading)
+}

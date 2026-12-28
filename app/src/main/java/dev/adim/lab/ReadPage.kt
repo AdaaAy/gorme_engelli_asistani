@@ -124,7 +124,8 @@ private fun tip(r:Reframe)=when(r) {
     fun hush() { after=null; guiding=false; photo[0]++; busy=false; reader.stop(); speaking=false }
     // One word ends it: the first time the reading, then the page.
     for(word in listOf("dur","durdur","sus","sustur","yeter","kapat","çık","okumayı durdur","yazı okumayı durdur","yazı okumayı kapat",
-        "yazı okuma modunu durdur","yazı okuma modunu kapat")) Sayable(word) {
+        "yazı okuma modunu durdur","yazı okuma modunu kapat")) Sayable(word,
+        over={ if(speaking) text.joinToString(" ") { it.text } else null }) {
         if(speaking || guiding || busy) { hush(); say(R.string.read_stopped) {} } else leave()
     }
 
@@ -143,7 +144,7 @@ private fun tip(r:Reframe)=when(r) {
     LifecycleResumeEffect(Unit) { onPauseOrDispose { photo[0]++; after=null; guiding=false; reader.stop(); speaking=false; busy=false } }
 
     Column(Modifier.fillMaxSize()) {
-        // While the app talks it cannot listen, so a touch anywhere on the picture stops it.
+        // A word can be missed over the reading, so a touch anywhere on the picture stops it too.
         val silence=if(speaking) Modifier.pointerInput(Unit) { detectTapGestures { hush() } } else Modifier
         Box(Modifier.weight(1f).fillMaxWidth().then(silence)) {
             if(allowed) {
@@ -167,7 +168,7 @@ private fun tip(r:Reframe)=when(r) {
             .semantics { if(text.isEmpty() && !guiding) liveRegion=LiveRegionMode.Polite })
         if(mute) Body(stringResource(R.string.read_mute),Modifier.padding(horizontal=24.dp).padding(bottom=12.dp),tactile)
         // "Oku" alone always means a new photo.
-        if(allowed) Sayable("oku",!busy && camera!=null,::shoot)
+        if(allowed) Sayable("oku",!busy && camera!=null,run=::shoot)
         if(allowed) Zone(stringResource(if(busy) R.string.read_busy else R.string.read_now),filled=true,enabled=!busy && camera!=null,min=150.dp,go=::shoot)
         else Zone(stringResource(R.string.read_allow),filled=true,min=150.dp) { permission.launch(Manifest.permission.CAMERA) }
         if(text.isNotEmpty() && !mute) Zone(stringResource(if(guiding) R.string.read_anyway else if(speaking) R.string.read_stop else R.string.read_again),min=96.dp) {

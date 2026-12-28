@@ -14,3 +14,7 @@ Tarih: 2026-12-28. Durum: kabul (Can'ın isteği), tablette ve dışarıda doğr
 ## Sınırlar
 Yol kesişimi geometriden bulunur: rota yolun ortasından çizilmişse yan sokak geçişleri kaçabilir. Rota çizgisi
 Overpass sunucusuna gider. Sürekli dinlemede tanıyıcının kendi sesi ve pil tüketimi tablette ölçülmeli.
+
+**0.18.2:** Yazı oku metni okurken mikrofon açık kalır ve yalnız durdurma sözlerini ("dur", "sus", "yeter",
+"kapat" gibi) kabul eder. Okunan metinde geçen söz komut sayılmaz. Ekrandaki görüntüye dokunmak da keser.
+Cihazda kendi sesinin üstünden duyup duymadığı henüz ölçülmedi.

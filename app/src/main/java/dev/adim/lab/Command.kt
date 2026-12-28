@@ -13,9 +13,12 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.*
 import dev.adim.core.matches
+import dev.adim.core.saidOver
 
 /** One thing that can be said on the screen that is shown. */
-internal class Spoken(val label:()->String,val enabled:()->Boolean,val run:()->Unit)
+internal class Spoken(val label:()->String,val enabled:()->Boolean,val run:()->Unit,
+    /** The text the app is reading, when the word also counts while it reads; null otherwise. */
+    val over:()->String?)
 
 /** Every button on screen is listed here, so that it can be pressed by saying its name. */
 internal object Commands {
@@ -28,12 +31,13 @@ internal object Commands {
     fun ask() { asked++ }
 }
 
-@Composable internal fun Sayable(label:String,enabled:Boolean=true,run:()->Unit) {
+@Composable internal fun Sayable(label:String,enabled:Boolean=true,over:()->String?={ null },run:()->Unit) {
     val name by rememberUpdatedState(label)
     val on by rememberUpdatedState(enabled)
     val go by rememberUpdatedState(run)
+    val reading by rememberUpdatedState(over)
     DisposableEffect(Unit) {
-        val it=Spoken({ name },{ on },{ go() })
+        val it=Spoken({ name },{ on },{ go() },{ reading() })
         Commands.list.add(it)
         onDispose { Commands.list.remove(it) }
     }
@@ -69,16 +73,30 @@ internal object Commands {
             var misses=0
             var ear:Ear?=null
             var busy=false
+            // True while the ear listens over the app's own reading, for the stop words only.
+            var over=false
+            fun stopped(heard:List<String>):Boolean {
+                val said=heard.firstOrNull() ?: return false
+                val word=Commands.list.lastOrNull { c -> c.enabled() && c.over()?.let { saidOver(said,c.label(),it) }==true } ?: return false
+                word.run(); return true
+            }
             try {
                 while(isActive) {
                     delay(300)
-                    if(Reader.anySpeaking || Commands.questions.isNotEmpty()) {
-                        ear?.close(); ear=null; busy=false; quiet=0
-                    } else if(!busy && ++quiet>=4) {
+                    val talking=Reader.anySpeaking
+                    val stoppable=talking && Commands.list.any { it.enabled() && it.over()!=null }
+                    // An ear that heard the reading is not used for commands, and the other way round.
+                    if(Commands.questions.isNotEmpty() || talking && !stoppable || busy && over!=stoppable) {
+                        ear?.close(); ear=null; busy=false; quiet=0; over=false
+                    } else if(!busy && (++quiet>=4 || stoppable)) {
                         ear?.close()
                         busy=true
-                        ear=Ear(ctx,question=false) { heard ->
+                        over=stoppable
+                        val overReading=stoppable
+                        var handled=false
+                        ear=Ear(ctx,question=false,partial={ if(overReading && !handled && stopped(it)) handled=true }) { heard ->
                             busy=false
+                            if(overReading) { if(!handled) stopped(heard); quiet=0; return@Ear }
                             // Unheard speech waits longer before the next try, so the recogniser is not restarted without end.
                             misses=if(heard.isEmpty()) minOf(misses+1,4) else 0
                             quiet=-3*misses
