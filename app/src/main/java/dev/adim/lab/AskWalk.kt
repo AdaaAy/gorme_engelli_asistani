@@ -21,11 +21,17 @@ import dev.adim.core.answer
  * Asks one yes-or-no question by voice. It asks twice at most and then stays quiet, so touching works as before.
  * It never listens during a walk. [finished] is called once nothing more will be asked.
  */
-@Composable internal fun AskWalk(rate:Float,finished:()->Unit,prompt:String,decline:(()->Unit)?=null,start:()->Unit) {
+@Composable internal fun AskWalk(rate:Float,finished:()->Unit,prompt:String,decline:(()->Unit)?=null,
+                                 unavailable:(()->Unit)?=null,start:()->Unit) {
     val ctx=LocalContext.current
-    if(!remember { SpeechRecognizer.isRecognitionAvailable(ctx) }) return
+    if(!remember { SpeechRecognizer.isRecognitionAvailable(ctx) }) {
+        LaunchedEffect(Unit) { unavailable?.invoke() }
+        return
+    }
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) }
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) allowed=true else finished() }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if(it) allowed=true else (unavailable ?: finished)()
+    }
     if(!allowed) { LaunchedEffect(Unit) { permission.launch(Manifest.permission.RECORD_AUDIO) }; return }
     val question=prompt
     val again=stringResource(R.string.ask_yes_no)

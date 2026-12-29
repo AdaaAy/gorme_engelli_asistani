@@ -64,6 +64,24 @@ class RoutesTest {
         assertEquals(b,end.path!!.line.last())
         assertEquals(Geo(38.409,27.1),end.path!!.line.first())
     }
+    @Test fun boardingRequiresFreshProximityOrExplicitConfirmation() {
+        val trip=Trip.start(Destination(b,"Son"),example()).atStop()
+        val watch=BoardingWatch(trip)
+        val s=1_000_000_000L
+        watch.reset(s)
+        assertFalse(watch.enabled)
+        repeat(10) { i ->
+            val t=(i+2)*s
+            watch.update(Fix(trip.vehicle!!.board.point,3f,t),t)
+            assertTrue(watch.verify(t))
+        }
+        assertFalse(watch.verify(16*s))
+        watch.confirmStation()
+        assertTrue(watch.verify(16*s))
+        watch.update(Fix(b,3f,17*s),17*s)
+        assertFalse(watch.verify(17*s))
+        assertEquals(Leg.WAIT,trip.leg)
+    }
     @Test fun sameStationStillRequiresUser() {
         val r=route(first,bus,vehicle("M1",38.404,38.409,25,"Metro"),last)
         val t=Trip.start(Destination(b,"Son"),RoutesParser.transit(response(r),a,b).single())
@@ -116,6 +134,7 @@ class RoutesTest {
         val walk=RoutesParser.walking(reply,a,finish)
         assertTrue(walk.partial)
         assertNull(walk.onlineTarget)
+        assertEquals(finish,walk.refreshTarget)
         assertEquals(Geo(38.401,27.1),walk.line.last())
         val tracker=RouteTracker(walk)
         for(i in 0..11) {
@@ -134,6 +153,7 @@ class RoutesTest {
         val walk=RoutesParser.transit(response(partial),a,b).single().vehicles[1].approach!!
         assertTrue(walk.partial)
         assertNull(walk.onlineTarget)
+        assertNull(walk.refreshTarget)
         assertEquals(Geo(38.40472,27.1),walk.line.last())
         val broken=route(first,bus,foot(38.404,38.4043),foot(38.4045,38.405),metro,last)
         assertTrue(RoutesParser.transit(response(broken),a,b).isEmpty())
@@ -261,7 +281,7 @@ class OnlineJourneyTest {
         var trip:Trip?=null
         ui.runOnIdle {
             ui.activity.setContent { AdimTheme { Column(Modifier.verticalScroll(rememberScrollState())) {
-                BusOffer(a,Destination(b,"Son"),null,prefs,{}, {trip=it},remote={_,_->listOf(example())})
+                BusOffer(a,Destination(b,"Son"),null,prefs,{}, {trip=it},remote={_,_->listOf(example(),example())})
             } } }
         }
         click("Evet, toplu taşıma ara")
@@ -270,6 +290,7 @@ class OnlineJourneyTest {
         assertNull(trip)
         ui.onNodeWithText("Evet, onaylıyorum").performClick()
         assertEquals(Leg.TO_STOP,trip!!.leg)
+        assertEquals(2,trip!!.network!!.vehicles.size)
     }
     @Test fun withoutTheTimetableNothingAboutEshotIsOffered() {
         org.junit.Assume.assumeFalse(BusData.available(ui.activity))

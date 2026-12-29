@@ -37,6 +37,7 @@ Böylece "bunu neden böyle yaptık?" sorusunun cevabı repoda kalır (tez yazı
 | 0027 | [İzmir otobüs yolculuğu](0027-eshot-deneyi.md) | Deney; ana sürümde kapalı |
 | 0028 | [Google Routes ve yürüyerek aktarma](0028-google-transit.md) | Deney; 0029 ile ana uygulamaya alındı |
 | 0029 | [Google rotaları Adım içinde](0029-google-rotalari-adim-icinde.md) | Denemede; cihaz denemesi bekliyor |
+| 0032 | [Sapmada yaya rotasını yenileme](0032-arcore-rota-yenileme.md) | İncelemede |
 
 Güncel prototip ONNX Runtime ve PP Vistas kullanır. Nesne modeli ad söyler (ADR 0022) ve yürüyen insan için bip ekler (ADR 0023),
 uyarı kararına girmez. Ana ürünün harita

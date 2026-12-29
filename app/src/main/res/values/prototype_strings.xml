@@ -95,7 +95,7 @@
     <string name="find_target">Hedefi bul</string>
     <string name="search_notice">Sesin ve yazdığın adres, cihazındaki arama hizmetlerine gider. Bu hizmetler onları kendi sunucularına gönderebilir.</string>
     <string name="pick_notice">Birine dokununca konumun ve hedefin FOSSGIS rota sunucusuna gönderilir. Sunucu istekleri kaydeder.</string>
-    <string name="reroute">Rotayı yenile</string>
+    <string name="reroute">Sapınca rotayı otomatik yenile</string>
     <string name="reroute_note">Rotadan çıkarsan konumun ve hedefin aynı sunucuya yeniden gönderilir.</string>
     <string name="objects_stopped">Nesne tanıma durdu. Yürüyen insanı kaçırabilirim.</string>
     <string name="describe">Çevremi anlat</string>

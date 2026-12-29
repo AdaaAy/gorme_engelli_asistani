@@ -6,7 +6,9 @@ package dev.adim.core
  */
 class RouteVoice {
     private data class Told(val step:Int=-1,val phase:Int=0,val status:String?=null,val statusAt:Long?=null,val begun:Boolean=false,
-                            val crossing:Int=0,val unknown:Boolean=false)
+                            val crossing:Int=0,val unknown:Boolean=false,val renewed:Boolean=false,
+                            val failed:Boolean=false,val offReported:Boolean=false,
+                            val remaining:Int?=null,val distanceAt:Long=0L)
     private var told=Told()
     private var before:Told?=null
     private var pending:Told?=null
@@ -28,7 +30,11 @@ class RouteVoice {
     @Synchronized fun next(t:Long,hint:RouteHint,near:NearState):String? {
         val status=hint.label
         if(status!=seen) { seen=status; since=t }
-        if(hint.refresh==Refresh.UPDATED && refresh!=hint.refresh) told=told.copy(step=-1,phase=0)
+        if(hint.refresh==Refresh.UPDATED && refresh!=hint.refresh) {
+            // Yeni yolun geçişleri ve dönüşleri önceki yolun sıra numaralarıyla karışmasın.
+            told=Told(renewed=true)
+            if(before!=null) before=told
+        }
         refresh=hint.refresh
         pending=null
         if(before!=null || !permits(t,near)) return null
@@ -48,22 +54,40 @@ class RouteVoice {
             return "Yol geçişi bilgisi alınamadı. Geçişleri kendin kontrol et."
         }
         val turn=hint.turn
+        if(hint.refresh==Refresh.FAILED && !told.failed && hint.state==RouteState.OFF) {
+            pending=told.copy(failed=true,offReported=true,status=status,statusAt=t)
+            return "Yeni rota alınamadı. Konumunu kontrol et."
+        }
+        // GPS kısa süre kaybolunca aynı sapmayı baştan duyurma.
+        if(hint.state==RouteState.OFF && told.offReported) return null
+        if(hint.state==RouteState.FOLLOW && t-since>=3_000_000_000L && told.offReported)
+            told=told.copy(failed=false,offReported=false,status=if(told.status==RouteState.OFF.label) null else told.status)
         // The first sentence says that the route runs, however far the first turn is.
         val length=hint.remaining
         if(!told.begun && length!=null && hint.state in STARTED) {
             val first=turn?.takeIf { hint.state==RouteState.FOLLOW }
-            pending=told.copy(begun=true,step=first?.index ?: told.step,phase=first?.phase ?: told.phase)
-            return "Rota başladı. Yaklaşık $length metre."+first?.let { " ${it.prompt}." }.orEmpty()
+            pending=told.copy(begun=true,step=first?.index ?: told.step,phase=first?.phase ?: told.phase,
+                status=if(told.renewed && hint.state==RouteState.FOLLOW) status else told.status,
+                distanceAt=t,remaining=length)
+            val opening=if(told.renewed) "Rota yenilendi." else "Rota başladı."
+            val limit=if(hint.partial) " Son bölüm için tarif yok." else ""
+            return "$opening Yaklaşık $length metre."+first?.let { " ${it.prompt}." }.orEmpty()+limit
         }
         // A new turn is named once at any distance, then again as it comes closer.
         if(turn!=null && (hint.state==RouteState.FOLLOW || hint.state==RouteState.ALIGN && turn.phase==3) &&
             (turn.index!=told.step || turn.phase>told.phase)) {
-            pending=told.copy(step=turn.index,phase=turn.phase)
+            pending=told.copy(step=turn.index,phase=turn.phase,distanceAt=t,remaining=length)
             return turn.prompt
+        }
+        if(hint.state==RouteState.FOLLOW && length!=null && (turn?.distance ?: length.toDouble())>100 &&
+            kotlin.math.abs(hint.aim ?: 180)<=30 && (hint.accuracy ?: 99)<=8 && (hint.deviation ?: 99)<=6 &&
+            t-told.distanceAt>=40_000_000_000L && (told.remaining ?: length)-length>=25) {
+            pending=told.copy(distanceAt=t,remaining=length)
+            return turn?.prompt ?: "Tarifin sonuna yaklaşık $length metre kaldı."
         }
         if(status!=told.status && hint.state!=RouteState.LOCAL && t-since>=2_000_000_000L &&
             told.statusAt.let { it==null || t-it>=8_000_000_000L }) {
-            pending=told.copy(status=status,statusAt=t)
+            pending=told.copy(status=status,statusAt=t,offReported=told.offReported || hint.state==RouteState.OFF)
             return status
         }
         return null

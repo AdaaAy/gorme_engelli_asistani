@@ -9,6 +9,10 @@ numarası okuma, ESHOT verisi ve 619 durak takibi kapsam dışıdır:
 
 Google ile yürüyüş ve toplu taşıma rotası 0.16.0 ile Adım'a alındı: [ADR 0029](adr/0029-google-rotalari-adim-icinde.md).
 
+[Sapmada yaya rotasını yenileme](adr/0032-arcore-rota-yenileme.md) varsayılan olarak açık.
+Hedef seçiminden önce kapatılabilir. Yenilemede konum ve yürüyüş hedefi aynı sağlayıcıya gider.
+Aktarma ve araç onayları korunur. ARCore destekli telefonda saha doğrulaması bekleniyor.
+
 ## Deney dalı
 
 `deney/adim-google-transit` üzerindeki [Adım Rota kurulumu ve sınırları](adr/0028-google-transit.md)

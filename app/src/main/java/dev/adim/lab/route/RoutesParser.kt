@@ -56,7 +56,8 @@ internal object RoutesParser {
         // entrance. Keep that shape verbatim. No straight-line links through a station.
         val gap=end.distance(points.last())
         if(!transfer) require(start.distance(points.first())<=25 && gap<=(if(finalWalk) 60 else 25))
-        return FootRoute(points,if(gap>25) null else end,partial=gap>25,google=true,maneuvers=maneuvers)
+        return FootRoute(points,if(gap>25) null else end,partial=gap>25,google=true,maneuvers=maneuvers,
+            refreshTarget=end.takeIf { gap<=25 || finalWalk && !transfer })
     }
 
     fun walking(json:JSONObject,start:Geo,end:Geo,finalWalk:Boolean=true):FootRoute {

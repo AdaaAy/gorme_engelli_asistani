@@ -110,7 +110,11 @@ import kotlin.math.roundToInt
         catch(_:Exception) { error=resources.getString(R.string.bus_unavailable) }
     }
     if(!agreed) {
-        if(!asked && prefs.ask && prefs.speech) AskWalk(prefs.rate,{asked=true},question,decline) { agreed=true }
+        var buttonsOnly by remember { mutableStateOf(!prefs.ask) }
+        if(!asked && prefs.speech) {
+            if(buttonsOnly) Announce(question,prefs)
+            else AskWalk(prefs.rate,{asked=true},question,decline,unavailable={buttonsOnly=true}) { agreed=true }
+        }
         BigTitle(question,pad)
         walkFallback?.let { Body(if(foot!=null) stringResource(R.string.g_walk_fallback,stringResource(it)) else stringResource(it),pad) }
         Zone(stringResource(if(provider.network) R.string.g_yes else R.string.bus_yes),filled=true) { agreed=true }
@@ -121,7 +125,7 @@ import kotlin.math.roundToInt
     }
     val plans=options
     if(demo) Body(question,pad)
-    BigTitle(stringResource(if(provider.network) R.string.g_options else R.string.bus_options),pad)
+    BigTitle(stringResource(R.string.trip_recommendation),pad)
     val notice=fallback?.let { stringResource(R.string.g_fallback,stringResource(it)) }
     if(notice!=null) Body(notice,pad.semantics { liveRegion=LiveRegionMode.Polite })
     when {
@@ -129,7 +133,7 @@ import kotlin.math.roundToInt
             Body(error!!,pad)
             Announce(listOfNotNull(notice,error).joinToString(" "),prefs)
         }
-        network!=null -> OnlineOptions(network!!,target,prefs,choose)
+        network!=null -> OnlineOptions(network!!.take(1),target,prefs,choose)
         plans==null -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Body(stringResource(R.string.bus_loading),pad) }
         else -> {
             Body(stringResource(R.string.bus_estimates),pad)
@@ -138,20 +142,20 @@ import kotlin.math.roundToInt
                 if(prefs.speech && prefs.ask && !confirmPlan)
                     Zone(stringResource(R.string.bus_ask_voice),min=76.dp) { confirmPlan=true }
             }
-            plans.forEachIndexed { i,plan ->
+            plans.take(1).forEach { plan ->
                 val header=plan.rides.joinToString(" → ") { it.line }
                 val rows=plan.rides.joinToString("\n") {
                     resources.getString(R.string.bus_plan,it.time(it.departure),it.start.name,it.start.code,it.line,it.direction,it.end.name,it.time(it.arrival))
                 }
                 val detail=resources.getString(R.string.bus_legs,plan.before,rows,plan.after)
-                if(i==0 && !confirmPlan) Announce(listOfNotNull(notice,resources.getString(R.string.bus_best,detail)).joinToString(" "),prefs)
-                if(i==0 && confirmPlan) {
+                if(!confirmPlan) Announce(listOfNotNull(notice,resources.getString(R.string.bus_best,detail)).joinToString(" "),prefs)
+                if(confirmPlan) {
                     val question=resources.getString(R.string.bus_best,detail)+" "+stringResource(R.string.bus_plan_question)
                     AskWalk(prefs.rate,{ confirmPlan=false },question,{ confirmPlan=false }) {
                         choose(Trip(target,plan,Leg.TO_STOP))
                     }
                 }
-                Zone(header,note=detail,filled=i==0,min=110.dp) {
+                Zone(header,note=detail,filled=true,min=110.dp) {
                     choose(Trip(target,plan,Leg.TO_STOP,demo=demo))
                 }
                 Line()

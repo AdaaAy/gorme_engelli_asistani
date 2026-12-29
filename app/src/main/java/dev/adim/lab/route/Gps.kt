@@ -19,27 +19,39 @@ fun hasGpsPermission(ctx:Context) =
     ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
 
 /** Only foreground subscriptions. Coordinates and bearings are never sent to SessionLog. */
-class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val report:(Fix?)->Unit={}):
+class Gps(ctx:Context,route:FootRoute?=null,private val reroute:Boolean=false,
+          private val fetch:(Geo,Geo,Boolean,Boolean)->FootRoute=::refreshWalk,
+          private val crossings:(List<Geo>)->List<Double> = CrossingService::fetch,
+          private val report:(Fix?)->Unit={}):
     Closeable,LocationListener,SensorEventListener {
     private val lm=ctx.getSystemService(LocationManager::class.java)
     private val sm=ctx.getSystemService(SensorManager::class.java)
     @Volatile private var tracker=route?.let(::RouteTracker)
-    private val destination=route?.onlineTarget?.takeIf { reroute }
-    private val google=route?.google==true
-    private val worker=destination?.let { Executors.newSingleThreadExecutor() }
+    @Volatile internal var currentPath=route
+        private set
+    private val worker=route?.refreshTarget?.let { Executors.newSingleThreadExecutor() }
+    private var manual=false
+    private var requested=false
+    internal fun refreshNow() {
+        if(!closed && worker!=null && request==null) requested=true
+    }
     private var request:Future<FootRoute>?=null
-    private val gate=DetourGate()
+    private val renewal=RouteRenewal()
     private var refresh=Refresh.IDLE
     private var refreshedAt=0L
     private val fusion=HeadingFusion()
-    private val lookup=route?.takeIf { it.crossingsAt==null }?.let { wanted ->
-        Executors.newSingleThreadExecutor().also { pool ->
-            pool.execute {
-                runCatching { CrossingService.fetch(wanted.line) }
-                    .onSuccess { wanted.crossingsAt=it; wanted.crossingsFailed=false }
-                    .onFailure { wanted.crossingsFailed=true }
+    // Eski rotanın geçişleri yeni rotaya taşınmaz. Ağ işi algılamadan ve rota isteğinden ayrıdır.
+    private val lookup=route?.let { Executors.newSingleThreadExecutor() }
+    private var lookupTask:Future<*>?=null
+    private fun loadCrossings(wanted:FootRoute) {
+        lookupTask?.cancel(true)
+        if(wanted.crossingsAt!=null || closed) return
+        lookupTask=lookup?.submit {
+            val found=runCatching { crossings(wanted.line) }
+            if(!closed && currentPath===wanted) {
+                wanted.crossingsAt=found.getOrNull()
+                wanted.crossingsFailed=found.isFailure
             }
-            pool.shutdown()
         }
     }
     fun pose(p:Odom) { fusion.pose(p) }
@@ -52,7 +64,8 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
     @Volatile private var heading:Heading?=null
     @Volatile private var moving:Location?=null
     @Volatile private var denied=true
-    private var closed=false
+    @Volatile private var closed=false
+    init { if(route!=null) loadCrossings(route) }
     private var declination=0f
     private val rotation=FloatArray(9)
     @SuppressLint("MissingPermission")
@@ -105,24 +118,33 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         val course=moving?.let { courseHeading(it.bearing,it.speed,
             if(Build.VERSION.SDK_INT>=26 && it.hasBearingAccuracy()) it.bearingAccuracyDegrees else null,
             it.elapsedRealtimeNanos,t) }
-        val direction=fitted ?: heading ?: course
+        val direction=fitted ?: heading?.takeIf { t-it.time in 0L..650_000_000L } ?: course
         var hint=tracker?.hint(t,f,direction,fusion.travel(t,f)) ?: RouteHint(RouteState.FIX)
         val pending=request
+        val current=currentPath
         if(pending!=null && pending.isDone) {
             request=null
             val replacement=runCatching { pending.get() }.getOrNull()
-            if(replacement!=null && f!=null && f.usable(t) && hint.state==RouteState.OFF &&
-                f.point.distance(replacement.line.first())<20) {
+            val needed=manual || hint.state==RouteState.OFF
+            if(needed && replacement!=null && f!=null && f.usable(t) && current?.accepts(replacement,f.point)==true) {
+                currentPath=replacement
                 tracker=RouteTracker(replacement)
+                loadCrossings(replacement)
                 hint=tracker!!.hint(t,f,direction)
                 refresh=Refresh.UPDATED
-            } else refresh=if(hint.state==RouteState.OFF) Refresh.FAILED else Refresh.IDLE
+            } else refresh=if(needed) Refresh.FAILED else Refresh.IDLE
+            if(needed) renewal.complete(t,refresh==Refresh.UPDATED)
+            manual=false
             refreshedAt=t
         } else if(pending==null && t-refreshedAt>8_000_000_000L) refresh=Refresh.IDLE
-        if(destination!=null && worker!=null && request==null && gate.shouldRefresh(hint.state,f,t) && f!=null) {
+        val destination=current?.refreshTarget
+        if(!closed && pending==null && destination!=null && worker!=null &&
+            (requested && f?.usable(t)==true || reroute && renewal.due(hint.state,f,t)) && f!=null) {
+            manual=requested
+            requested=false
             refresh=Refresh.REQUEST
             request=worker.submit<FootRoute> {
-                if(google) RouteAccess.walk(f.point,destination,finalWalk=false) else FootService.fetch(f.point,destination)
+                fetch(f.point,destination,current.google,current.partial)
             }
         }
         return hint.copy(alignment=if(fitted!=null) fusion.alignment else null,
@@ -132,6 +154,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         closed=true
         request?.cancel(true)
         worker?.shutdownNow()
+        lookupTask?.cancel(true)
         lookup?.shutdownNow()
         runCatching { lm.removeUpdates(this) }
         sm.unregisterListener(this)
@@ -139,3 +162,7 @@ class Gps(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,private val re
         heading=null
     }
 }
+
+internal fun refreshWalk(from:Geo,goal:Geo,google:Boolean,allowGap:Boolean):FootRoute =
+    if(google) RouteAccess.walk(from,goal,finalWalk=allowGap)
+    else FootService.fetch(from,goal,nearbyEndpoint=allowGap)

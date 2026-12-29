@@ -35,7 +35,7 @@ data class RouteHint(val state:RouteState=RouteState.LOCAL,val aim:Int?=null,
                      val turn:Turn?=null,val correction:Double=0.0,val alignment:Alignment?=null,
                      val refresh:Refresh=Refresh.IDLE,val alignedSamples:Int=0,val travel:Double=0.0,
                      /** Metres to the next place where the route may cross a road, and whether that data is missing. */
-                     val crossing:Int?=null,val crossingUnknown:Boolean=false) {
+                     val crossing:Int?=null,val crossingUnknown:Boolean=false,val partial:Boolean=false) {
     val canGuide get() = state==RouteState.LOCAL || (state==RouteState.FOLLOW && aim!=null)
     /** Says where the route lies when it is out of view. It comes from GPS and the compass and says nothing about obstacles. */
     val label get() = if(state!=RouteState.ALIGN || aim==null) state.label else when {
@@ -46,7 +46,9 @@ data class RouteHint(val state:RouteState=RouteState.LOCAL,val aim:Int?=null,
 }
 
 class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = emptyList(),val partial:Boolean=false,
-                val google:Boolean=false, maneuvers:Map<Int,Int> = emptyMap()) {
+                val google:Boolean=false, maneuvers:Map<Int,Int> = emptyMap(),
+                // Eksik son yürüyüşün gerçek hedefi. GPX ve eksik aktarmalarda boş kalır.
+                val refreshTarget:Geo?=onlineTarget) {
     val line=points.toList()
     private val offsets=DoubleArray(line.size)
     init {
@@ -88,6 +90,7 @@ class FootRoute(points:List<Geo>,val onlineTarget:Geo?=null,steps:List<Geo> = em
             add(i to angle)
         }
     }
+    val maneuverCount get()=turns.size
     fun nextTurn(progress:Double):Turn? {
         val (i,a)=turns.firstOrNull { offsets[it.first]>progress+1 } ?: return null
         return Turn(i,a,offsets[i]-progress)
@@ -189,7 +192,7 @@ class RouteTracker(private val route:FootRoute) {
         val base=RouteHint(state,null,(route.length-along).roundToInt(),deviation,fix.accuracy.roundToInt(),
             turn=if(state==RouteState.FOLLOW) turn else null,correction=correction,travel=bridge,
             crossing=if(state==RouteState.FOLLOW) route.crossingsAt?.firstOrNull { it>along-2 }?.let { maxOf(0.0,it-along).roundToInt() } else null,
-            crossingUnknown=route.crossingsFailed)
+            crossingUnknown=route.crossingsFailed,partial=route.partial)
         if (state!=RouteState.FOLLOW) return base
         if (heading==null || !heading.degrees.isFinite() || now-heading.time !in 0..650_000_000L)
             return base.copy(state=RouteState.COMPASS)

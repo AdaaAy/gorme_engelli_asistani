@@ -80,7 +80,7 @@ class HeadingFusion {
 }
 
 /** A persistent deviation requires independent GPS updates. No retry storm on failure. */
-class DetourGate {
+class DetourGate(private val cooldown:Long=45_000_000_000L) {
     private var lastFix=0L
     private var start=0L
     private var count=0
@@ -94,7 +94,7 @@ class DetourGate {
         lastFix=fix.time
         if(count++==0) start=now
         if(count<3 || now-start<4_000_000_000L || now<nextAttempt) return false
-        nextAttempt=now+45_000_000_000L
+        nextAttempt=now+cooldown
         count=0
         return true
     }

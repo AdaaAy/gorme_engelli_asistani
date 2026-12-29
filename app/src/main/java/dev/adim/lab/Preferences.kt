@@ -33,7 +33,8 @@ internal data class Preferences(
     val rate:Float=1f,
     /** Ask by voice on the home screen whether to start. */
     val ask:Boolean=true,
-    val routing:Routing=startRouting
+    val routing:Routing=startRouting,
+    val reroute:Boolean=true
 ) {
     val corridor get()=Settings(bodyWidth=width/100f)
     val feedback get()=Feedback(speech,true,vibration,rate)
@@ -50,6 +51,7 @@ internal data class Preferences(
             putFloat("rate",rate)
             putBoolean("ask",ask)
             putString("routing",routing.name)
+            putBoolean("reroute",reroute)
         }
     }
     companion object {
@@ -60,7 +62,8 @@ internal data class Preferences(
                 p.getBoolean("speech",true),p.getBoolean("vibration",true),
                 p.getBoolean("welcomed",false),p.getBoolean("observer",false),
                 p.getBoolean("names",true),p.getFloat("rate",1f).takeIf { r -> rates.any { it.first==r } } ?: 1f,p.getBoolean("ask",true),
-                Routing.entries.firstOrNull { it.name==p.getString("routing",null) }?.takeIf { it!=Routing.LOCAL || BusData.available(ctx) } ?: startRouting)
+                Routing.entries.firstOrNull { it.name==p.getString("routing",null) }?.takeIf { it!=Routing.LOCAL || BusData.available(ctx) } ?: startRouting,
+                reroute=p.getBoolean("reroute",true))
         }
     }
 }
@@ -104,10 +107,10 @@ internal fun arStatus(ctx:Context):ArStatus = try {
 
 internal typealias StartLive = (Model?,Boolean,Boolean,Boolean,FieldOptions)->Unit
 
-internal fun Preferences.guidance(ctx:Context,route:FootRoute?=null,reroute:Boolean=false,
+internal fun Preferences.guidance(ctx:Context,route:FootRoute?=null,reroute:Boolean=this.reroute,
                                   mono:Boolean=false,outdoor:Boolean=false) =
     FieldOptions(feedback=feedback,settings=corridor,guiding=true,route=route,
-        profile=loadProfile(ctx),reroute=reroute && route?.onlineTarget!=null,
+        profile=loadProfile(ctx),reroute=reroute && route?.refreshTarget!=null,
         monocular=mono,outdoor=mono && outdoor,
         // Beeps and "Dur" need ARCore depth. The single camera experiment only measures.
         nearTest=!mono,compareDepth=!mono,names=names && speech && !mono,

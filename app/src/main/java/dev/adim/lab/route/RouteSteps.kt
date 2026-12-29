@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
 internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
 
 /** One question per screen: where to, which one, start. GPX and the sketch stay in the developer tools. */
-@Composable internal fun RouteSteps(leave:()->Unit,prefs:Preferences,ar:ArStatus,journey:(Trip)->Unit,start:(FootRoute,Boolean)->Unit) {
+@Composable internal fun RouteSteps(leave:()->Unit,prefs:Preferences,ar:ArStatus,save:(Preferences)->Unit,
+                                   journey:(Trip)->Unit,start:(FootRoute)->Unit) {
     val ctx=LocalContext.current
     val resources=LocalResources.current
     val scope=rememberCoroutineScope()
@@ -46,7 +47,6 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
     var originPoint by remember { mutableStateOf<Geo?>(null) }
     var route by remember { mutableStateOf<FootRoute?>(null) }
     var fallback by remember { mutableStateOf<Int?>(null) }
-    var reroute by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     val failed=stringResource(R.string.route_failed); val none=stringResource(R.string.route_none)
     val denied=stringResource(R.string.gps_denied); val off=stringResource(R.string.gps_off); val prompt=stringResource(R.string.say_prompt); val noSpeech=stringResource(R.string.no_dictation)
@@ -83,7 +83,7 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
             val found=try {
                 val result=withContext(Dispatchers.IO) {
                     plan(prefs.routing,{RouteAccess.walk(origin.point,place.point)},
-                        {FootService.fetch(origin.point,place.point)})
+                        {FootService.fetch(origin.point,place.point,nearbyEndpoint=true)})
                 }
                 fallback=result.fallback
                 result.result
@@ -128,7 +128,7 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
         }
     }
     fun begin(path:FootRoute) {
-        if(ar==ArStatus.CAMERA) journey(Trip(requireNotNull(target),null,Leg.GPS_WALK,path=path)) else start(path,reroute)
+        if(ar==ArStatus.CAMERA) journey(Trip(requireNotNull(target),null,Leg.GPS_WALK,path=path)) else start(path)
     }
     if(offer) {
         BusOffer(requireNotNull(originPoint),requireNotNull(target),route,prefs,
@@ -139,11 +139,12 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
     BackHandler {
         problem=null
         if(job!=null) { job?.cancel(); job=null }
-        else when(step) { RouteStep.READY -> { route=null; target=null; reroute=false }; RouteStep.PICK -> results=emptyList(); else -> leave() }
+        else when(step) { RouteStep.READY -> { route=null; target=null }; RouteStep.PICK -> results=emptyList(); else -> leave() }
     }
     val pad=Modifier.padding(horizontal=24.dp)
     if(step==RouteStep.PERMISSION || step==RouteStep.ASK) {
         Body(stringResource(R.string.g_selected,stringResource(prefs.routing.title)),pad)
+        Switcher(stringResource(R.string.reroute),stringResource(R.string.reroute_note),prefs.reroute) { save(prefs.copy(reroute=it)) }
         if(prefs.routing.transit && table) BusDemo(prefs,journey)
     }
     Column(verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -221,8 +222,7 @@ internal enum class RouteStep { PERMISSION, ASK, PICK, READY }
                     Zone(stringResource(R.string.bus_gps_walk),filled=near,enabled=near,note=stringResource(R.string.bus_no_ar)) {
                         journey(Trip(requireNotNull(target),null,Leg.GPS_WALK,path=path))
                     }
-                } else Zone(stringResource(R.string.walk),filled=near,enabled=near,min=200.dp,note=stringResource(R.string.route_turns)) { start(path,reroute) }
-                if(ar!=ArStatus.CAMERA && path.onlineTarget!=null) Switcher(stringResource(R.string.reroute),stringResource(R.string.reroute_note),reroute) { reroute=it }
+                } else Zone(stringResource(R.string.walk),filled=near,enabled=near,min=200.dp,note=stringResource(R.string.route_turns)) { start(path) }
             }
         }
         if(step!=RouteStep.PERMISSION && (!prefs.routing.network || route!=null)) Row(pad) { Attribution(route?.google==true) }
